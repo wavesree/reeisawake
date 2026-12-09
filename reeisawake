@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """
-Reeisawake - keep AI coding agents working with the MacBook lid closed, safely.
+Reeisawake - keep your Mac awake, even with the lid closed, so you can keep using
+Claude from your phone.
 
-Watches Claude Code, OpenAI Codex CLI and Grok Build through their official hooks.
-Keeps the Mac awake only while an agent is actually working, lets it sleep when
-the work is done, and sends approvals and alerts to your phone (ntfy / Telegram).
+Keeps the Mac awake while the Claude desktop app is open, when you switch on
+"stay awake", or while Claude Code (or Grok) is working (through their official hooks).
+Lets it sleep when it's no longer needed, and sends alerts and approvals to your
+phone (ntfy / Telegram).
 
 Security extras: risky-command guard (mapped to MITRE ATT&CK), secret redaction
 before anything leaves the Mac, and a tamper-evident (hash-chained) audit log.
@@ -32,7 +34,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -51,6 +53,7 @@ HEARTBEAT = os.path.join(STATE, "daemon.heartbeat")
 HOLD_FLAG = os.path.join(STATE, "holding.json")
 PAUSE_FLAG = os.path.join(STATE, "paused")
 AWAY_FLAG = os.path.join(STATE, "away")
+STAY_FLAG = os.path.join(STATE, "stay.json")
 LOCK = os.path.join(STATE, ".lock")
 
 PMSET = "/usr/bin/pmset"
@@ -59,6 +62,8 @@ IOREG = "/usr/sbin/ioreg"
 PYTHON = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
 
 DEFAULT_CONFIG = {
+    "claude_app_mode": True,        # keep the Mac awake (lid closed too) while the Claude app is open
+    "stay_hours": 0,                # default length of "stay awake" (0 = until you stop it)
     "battery_floor": 10,            # % - always let the Mac sleep at or below this (on battery)
     "allow_on_battery": True,       # keep working when unplugged
     "heat_guard": True,             # let the Mac sleep if macOS reports heat throttling
@@ -551,7 +556,7 @@ def short(text, n=300):
     return text if len(text) <= n else text[:n - 1] + "…"
 
 
-AGENT_NAMES = {"claude": "Claude Code", "codex": "Codex", "grok": "Grok"}
+AGENT_NAMES = {"claude": "Claude Code", "grok": "Grok"}
 
 
 # ---------------------------------------------------------------------------
@@ -790,9 +795,10 @@ def cmd_hook(args):
 # ---------------------------------------------------------------------------
 # Awake decision (pure function, easy to test)
 # ---------------------------------------------------------------------------
-def decide(sessions, cfg, batt, hot, paused, t):
+def decide(sessions, cfg, batt, hot, paused, t, stay=False, claude_app=False):
     """Returns (want_awake, reason, alerts, session_updates).
-    alerts: list of (kind, session) ; session_updates: {key: changes}"""
+    Reasons to stay awake: an agent is working, "stay awake" is on, or the Claude app is open
+    (with claude_app_mode). alerts: list of (kind, session) ; session_updates: {key: changes}"""
     active, alerts, updates = [], [], {}
     for s in sessions:
         if s.get("status") not in ("working", "needs_you"):
@@ -806,7 +812,13 @@ def decide(sessions, cfg, batt, hot, paused, t):
             updates[s["_key"]] = {"stuck_alerted": True}
             alerts.append(("stuck", s))
         active.append(s)
-    if not active:
+    if active:
+        why = "working"
+    elif stay:
+        why = "stay"
+    elif claude_app and cfg.get("claude_app_mode", True):
+        why = "claude_app"
+    else:
         return False, "no_work", alerts, updates
     if paused:
         return False, "paused", alerts, updates
@@ -817,7 +829,65 @@ def decide(sessions, cfg, batt, hot, paused, t):
             return False, "battery_floor", alerts, updates
     if cfg["heat_guard"] and hot:
         return False, "heat", alerts, updates
-    return True, "working", alerts, updates
+    return True, why, alerts, updates
+
+
+# ---------------------------------------------------------------------------
+# Stay awake mode + Claude app mode
+# ---------------------------------------------------------------------------
+def claude_app_open():
+    """True while the Claude desktop app is running (so it can be used from your phone)."""
+    code, _ = run(["/usr/bin/pgrep", "-x", "Claude"])
+    return code == 0
+
+
+def stay_info():
+    """None when off, else {'since': ts, 'until': ts or 0 (0 = until you stop it)}."""
+    info = read_json(STAY_FLAG)
+    return info if isinstance(info, dict) else None
+
+
+def stay_active(t=None):
+    info = stay_info()
+    if not info:
+        return False
+    until = info.get("until") or 0
+    return until == 0 or (t or now()) < until
+
+
+def start_stay(hours=None, via="mac"):
+    cfg = load_config()
+    hours = cfg.get("stay_hours", 0) if hours is None else hours
+    until = now() + hours * 3600 if hours and hours > 0 else 0
+    ensure_dirs()
+    write_json(STAY_FLAG, {"since": now(), "until": until})
+    try:
+        os.remove(PAUSE_FLAG)
+    except OSError:
+        pass
+    audit("stay_on", hours=hours or 0, via=via)
+    if until:
+        return "☀️ Staying awake until %s (lid closed too)." % datetime.fromtimestamp(until).strftime("%H:%M")
+    return "☀️ Staying awake until you stop it (lid closed too). Battery floor and heat guard still apply."
+
+
+def stop_stay(via="mac"):
+    if not stay_info():
+        return "Stay awake was already off."
+    try:
+        os.remove(STAY_FLAG)
+    except OSError:
+        pass
+    audit("stay_off", via=via)
+    return "Stay awake is off. Your Mac can sleep normally again."
+
+
+def stay_text():
+    info = stay_info()
+    if not info or not stay_active():
+        return "off"
+    until = info.get("until") or 0
+    return "until %s" % datetime.fromtimestamp(until).strftime("%H:%M") if until else "on, until you stop it"
 
 
 # ---------------------------------------------------------------------------
@@ -831,7 +901,7 @@ def sudo_pmset(value):
     return code == 0
 
 
-def hold(cfg):
+def hold(cfg, reason="working"):
     global _caffeinate
     b = battery()
     method = "pmset"
@@ -841,8 +911,8 @@ def hold(cfg):
         if _caffeinate is None or _caffeinate.poll() is not None:
             _caffeinate = subprocess.Popen(["/usr/bin/caffeinate", "-i", "-m"])
         log("sudo rule missing - using caffeinate fallback (lid must stay open)")
-    write_json(HOLD_FLAG, {"since": now(), "battery": b["pct"], "method": method})
-    audit("awake_start", method=method, battery=b["pct"])
+    write_json(HOLD_FLAG, {"since": now(), "battery": b["pct"], "method": method, "reason": reason})
+    audit("awake_start", method=method, battery=b["pct"], reason=reason)
 
 
 def release(reason):
@@ -874,9 +944,10 @@ def holding():
 # ---------------------------------------------------------------------------
 # Commands from the phone (/status, /pause, ...)
 # ---------------------------------------------------------------------------
-HELP = ("Reeisawake commands:\n/allow - approve the latest request\n/deny - deny the latest request\n"
+HELP = ("Reeisawake commands:\n/stay - keep the Mac awake until you stop it (/stay 4 = 4 hours)\n"
+        "/stopstay - stop staying awake\n/allow - approve the latest request\n/deny - deny the latest request\n"
         "/status - what is running\n/pause - let the Mac sleep normally\n"
-        "/resume - keep working again\n/sleep - pause and put the Mac to sleep now\n"
+        "/resume - keep working again\n/sleep - put the Mac to sleep now\n"
         "/away - send approvals to the phone even with the lid open\n/back - stop forcing away mode\n"
         "/report - today's summary\n/audit - check the audit log is untouched")
 
@@ -888,11 +959,15 @@ def status_text(cfg):
     if b["pct"] is not None:
         lines.append("🔋 Battery: %d%% (%s)" % (b["pct"], "plugged in" if b["on_ac"] else "on battery"))
     lines.append("🌡 Heat warning: %s" % ("yes" if thermal_hot() else "no"))
+    lines.append("☀️ Stay awake: %s" % stay_text())
+    cfg_on = cfg.get("claude_app_mode", True)
+    lines.append("🖥 Claude app: %s%s" % ("open" if claude_app_open() else "closed",
+                                         " (keeps Mac awake)" if cfg_on else " (keep-awake mode off)"))
     if os.path.exists(PAUSE_FLAG):
         lines.append("⏸ Paused")
     sessions = load_sessions()
     if not sessions:
-        lines.append("No agent sessions.")
+        lines.append("No Claude Code sessions.")
     for s in sessions:
         ago = int((now() - s.get("last_activity", now())) / 60)
         lines.append("• %s in %s: %s (last activity %d min ago, %d tool uses)" % (
@@ -935,6 +1010,15 @@ def handle_command(cfg, text, via="phone"):
         if submit_answer("latest", verdict, via):
             return "✅ Allowed the latest request." if verdict == "allow" else "❌ Denied the latest request."
         return "Nothing to answer: no request is waiting, or more than one is (then use the buttons)."
+    if cmd == "/stay":
+        parts = text.split()
+        try:
+            hours = float(parts[1]) if len(parts) > 1 else None
+        except ValueError:
+            return "Use /stay or /stay 4 (hours)."
+        return start_stay(hours, via)
+    if cmd in ("/stopstay", "/unstay"):
+        return stop_stay(via)
     if cmd == "/status":
         return status_text(cfg)
     if cmd == "/pause":
@@ -949,12 +1033,15 @@ def handle_command(cfg, text, via="phone"):
         audit("resumed", via="phone")
         return "▶️ Resumed."
     if cmd == "/sleep":
-        open(PAUSE_FLAG, "w").close()
+        if stay_info():
+            stop_stay(via)
+        with open(PAUSE_FLAG, "w") as f:
+            f.write("sleep")
         if holding():
             release("phone_sleep")
         audit("sleep_now", via="phone")
         threading.Timer(3, lambda: run([PMSET, "sleepnow"])).start()
-        return "😴 Putting your Mac to sleep. It stays paused until you type a new prompt or send /resume."
+        return "😴 Putting your Mac to sleep. Open the lid to use it again (it wakes up normally)."
     if cmd == "/away":
         open(AWAY_FLAG, "w").close()
         return "📱 Away mode on: approvals come to your phone."
@@ -1009,8 +1096,21 @@ def ntfy_listener(stop):
         stop.wait(3)
 
 
+TG_COMMANDS = [("stay", "Keep the Mac awake (lid closed too)"), ("stopstay", "Stop staying awake"),
+               ("sleep", "Sleep the Mac now"), ("status", "What is running"),
+               ("allow", "Approve the latest request"), ("deny", "Deny the latest request"),
+               ("pause", "Let the Mac sleep normally"), ("resume", "Undo pause"),
+               ("away", "Send approvals here even with lid open"), ("back", "Stop away mode"),
+               ("report", "Today's summary"), ("audit", "Check the audit log")]
+
+
+def tg_set_commands(cfg):
+    tg_api(cfg, "setMyCommands", {"commands": [{"command": c, "description": d} for c, d in TG_COMMANDS]})
+
+
 def telegram_listener(stop):
     offset = None
+    commands_set = False
     while not stop.is_set():
         cfg = load_config()
         t = cfg["telegram"]
@@ -1018,6 +1118,9 @@ def telegram_listener(stop):
             stop.wait(10)
             continue
         try:
+            if not commands_set:
+                tg_set_commands(cfg)  # keeps the / menu in Telegram up to date
+                commands_set = True
             payload = {"timeout": 25, "allowed_updates": ["message", "callback_query"]}
             if offset is not None:
                 payload["offset"] = offset
@@ -1086,6 +1189,10 @@ def cmd_daemon(_args):
     audit("daemon_start", version=VERSION)
     heat_until = 0
     last_reason = None
+    last_lid = lid_closed()
+    lid_alerted = False
+    REASON_TEXT = {"working": "an agent is working", "stay": "Stay awake is on",
+                   "claude_app": "the Claude app is open"}
     while True:
         cfg = load_config()
         with open(HEARTBEAT, "w") as f:
@@ -1094,8 +1201,21 @@ def cmd_daemon(_args):
             sessions = load_sessions()
             batt = battery()
             hot = cfg["heat_guard"] and (thermal_hot() or now() < heat_until)
-            want, reason, alerts, updates = decide(sessions, cfg, batt, hot,
-                                                   os.path.exists(PAUSE_FLAG), now())
+            lid = lid_closed()
+            # A /sleep pause ends by itself when you open the lid again.
+            if last_lid and not lid and os.path.exists(PAUSE_FLAG):
+                try:
+                    if open(PAUSE_FLAG).read().strip() == "sleep":
+                        os.remove(PAUSE_FLAG)
+                except OSError:
+                    pass
+            info = stay_info()
+            if info and not stay_active():
+                stop_stay("timer")
+                notify(cfg, "☀️ Stay awake ended", "The time you set is over. Your Mac can sleep normally now.",
+                       priority=3)
+            want, reason, alerts, updates = decide(sessions, cfg, batt, hot, os.path.exists(PAUSE_FLAG), now(),
+                                                   stay=stay_active(), claude_app=claude_app_open())
             for key, ch in updates.items():
                 update_session(key, **ch)
             for kind, s in alerts:
@@ -1115,8 +1235,17 @@ def cmd_daemon(_args):
             if reason == "heat" and last_reason != "heat":
                 heat_until = now() + cfg["heat_cooldown_minutes"] * 60
             if want and not holding():
-                hold(cfg)
-            elif not want and holding():
+                hold(cfg, reason)
+            if want and lid and not lid_alerted:
+                lid_alerted = True
+                pct = "" if batt["pct"] is None else " Battery %d%%%s." % (
+                    batt["pct"], " (plugged in)" if batt["on_ac"] else "")
+                notify(cfg, "👀 Lid closed, Mac staying awake",
+                       "Because %s, you can keep using Claude from your phone.%s\nSend /sleep to let it sleep."
+                       % (REASON_TEXT.get(reason, reason), pct), priority=2, tags=["eyes"])
+            if not lid:
+                lid_alerted = False
+            if not want and holding():
                 release(reason)
                 if reason in ("battery_floor", "heat"):
                     msg = {"battery_floor": "Battery is at %s%%. Letting your Mac sleep to protect it." % batt["pct"],
@@ -1125,6 +1254,7 @@ def cmd_daemon(_args):
                 if lid_closed() and (not batt["on_ac"] or not external_display()):
                     run([PMSET, "sleepnow"])
             last_reason = reason
+            last_lid = lid
         except Exception as e:
             log("daemon loop error: %r" % e)
         cleanup_state()
@@ -1158,8 +1288,6 @@ HOOK_EVENTS = {
     "claude": [("SessionStart", 10), ("UserPromptSubmit", 10), ("PreToolUse", 600), ("PostToolUse", 10),
                ("PermissionRequest", 600), ("Notification", 10), ("Stop", 10), ("SubagentStop", 10),
                ("SessionEnd", 10)],
-    "codex": [("SessionStart", 10), ("UserPromptSubmit", 10), ("PreToolUse", 600), ("PostToolUse", 10),
-              ("PermissionRequest", 600), ("Stop", 10)],
     "grok": [("SessionStart", 10), ("UserPromptSubmit", 10), ("PreToolUse", 600), ("PostToolUse", 10),
              ("Stop", 10), ("SessionEnd", 3)],
 }
@@ -1222,17 +1350,19 @@ def cmd_setup_hooks(args):
     agents = [a for a in args if a in HOOK_EVENTS] or list(HOOK_EVENTS)
     for a in agents:
         print("✔ %s hooks added to %s" % (AGENT_NAMES[a], install_hooks(a)))
-    if "codex" in agents:
-        print("  → Open Codex once and type /hooks to trust the new Reeisawake hooks.")
     if "grok" in agents:
         print("  → In Grok, run /hooks to check they loaded.")
 
 
+LEGACY_AGENTS = ["codex"]  # supported in older versions; still removable
+
+
 def cmd_remove_hooks(args):
-    for a in [a for a in args if a in HOOK_EVENTS] or list(HOOK_EVENTS):
+    known = list(HOOK_EVENTS) + LEGACY_AGENTS
+    for a in [a for a in args if a in known] or known:
         p = remove_hooks(a)
         if p:
-            print("✔ Removed %s hooks from %s" % (AGENT_NAMES[a], p))
+            print("✔ Removed %s hooks from %s" % (AGENT_NAMES.get(a, a.title()), p))
 
 
 # ---------------------------------------------------------------------------
@@ -1303,13 +1433,7 @@ def cmd_setup(args):
         cfg["telegram"]["enabled"] = True
         save_config(cfg)
         try:
-            tg_api(cfg, "setMyCommands", {"commands": [
-                {"command": c, "description": d} for c, d in [
-                    ("status", "What is running"), ("pause", "Let the Mac sleep normally"),
-                    ("allow", "Approve the latest request"), ("deny", "Deny the latest request"),
-                    ("resume", "Keep working again"), ("sleep", "Sleep the Mac now"),
-                    ("away", "Send approvals here even with lid open"), ("back", "Stop away mode"),
-                    ("report", "Today's summary"), ("audit", "Check the audit log")]]})
+            tg_set_commands(cfg)
         except Exception:
             pass
         print("Linked to chat %s. Sending a test…" % chat,
@@ -1753,6 +1877,15 @@ def cmd_menubar(_args):
         act("✅ Allow it", "allow")
         act("❌ Deny it", "deny")
     print("---")
+    if stay_active():
+        act("☀️ Stop staying awake", "stopstay")
+    else:
+        act("☀️ Stay awake (until I stop it)", "stay")
+        act("☀️ Stay awake for 4 hours", "stay", "4")
+    app_on = cfg.get("claude_app_mode", True)
+    act(("✔︎ " if app_on else "") + "🖥 Keep awake while Claude app is open", "claude-app", "off" if app_on else "on")
+    act("😴 Sleep now", "sleep")
+    print("---")
     act("▶️ Resume" if paused else "⏸ Pause keeping awake", "resume" if paused else "pause")
     act("💻 Away mode off" if away else "📱 Away mode on (approvals to phone)", "back" if away else "away")
     act("📄 Weekly security report (PDF)", "weekly-report", "--open")
@@ -1817,6 +1950,31 @@ something you didn't see. Keep these links private: they work like a password.""
     return 0
 
 
+def cmd_stay(args):
+    try:
+        hours = float(args[0]) if args else None
+    except ValueError:
+        print("Usage: reeisawake stay [hours]")
+        return 1
+    print(start_stay(hours, "mac"))
+    return 0
+
+
+def cmd_stopstay(_args):
+    print(stop_stay("mac"))
+    return 0
+
+
+def cmd_claude_app(args):
+    cfg = load_config()
+    if args and args[0] in ("on", "off"):
+        cfg["claude_app_mode"] = args[0] == "on"
+        save_config(cfg)
+        audit("claude_app_mode", on=cfg["claude_app_mode"])
+    print("Keep awake while the Claude app is open: %s" % ("ON" if cfg.get("claude_app_mode", True) else "OFF"))
+    return 0
+
+
 def cmd_answer(verdict):
     def f(_args):
         print(handle_command(load_config(), "/" + verdict, "mac"))
@@ -1831,10 +1989,15 @@ COMMANDS = {
     "away": cmd_simple("away"), "back": cmd_simple("back"), "release": cmd_release, "test": cmd_test,
     "check": cmd_check, "rules": cmd_rules, "shortcut": cmd_shortcut, "menubar": cmd_menubar,
     "weekly-report": cmd_weekly_report, "allow": cmd_answer("allow"), "deny": cmd_answer("deny"),
+    "stay": cmd_stay, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
 }
 
-USAGE = """Reeisawake %s — keep AI agents working with the lid closed, safely.
+USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use Claude from your phone.
 
+  reeisawake stay [hours]      keep the Mac awake, lid closed too (no hours = until you stop it)
+  reeisawake stopstay          stop staying awake
+  reeisawake claude-app on|off keep awake whenever the Claude app is open (default: on)
+  reeisawake sleep             put the Mac to sleep now
   reeisawake status            what is running right now
   reeisawake doctor            check that everything is set up
   reeisawake setup ntfy        link the ntfy phone app
@@ -1852,8 +2015,8 @@ USAGE = """Reeisawake %s — keep AI agents working with the lid closed, safely.
   reeisawake audit tail [n]    show the latest audit entries
   reeisawake check '<cmd>'     test the risky-command guard
   reeisawake release           emergency: restore normal sleep now
-  reeisawake setup-hooks [claude codex grok]   (re)install agent hooks
-  reeisawake remove-hooks [claude codex grok]  remove agent hooks
+  reeisawake setup-hooks [claude grok]   (re)install agent hooks
+  reeisawake remove-hooks [claude grok]  remove agent hooks
 """ % VERSION
 
 

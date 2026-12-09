@@ -246,11 +246,17 @@ class TestInstallHooks(Base):
         self.assertEqual(data["hooks"], mine["hooks"])
         self.assertTrue(os.path.exists(path + ".bak-reeisawake"))
 
-    def test_grok_and_codex(self):
+    def test_grok_and_legacy_codex_removal(self):
         self.assertTrue(self.r.install_hooks("grok").endswith("reeisawake.json"))
-        p = self.r.install_hooks("codex")
-        self.assertIn("PreToolUse", json.load(open(p))["hooks"])
-
+        self.assertNotIn("codex", self.r.HOOK_EVENTS)
+        # an old install left Codex hooks behind: remove-hooks codex still cleans them up
+        path = os.path.join(self.tmp.name, ".codex", "hooks.json")
+        os.makedirs(os.path.dirname(path))
+        json.dump({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3 ~/.reeisawake/bin/reeisawake hook codex Stop"}]}]}},
+                  open(path, "w"))
+        with redirect_stdout(io.StringIO()):
+            self.r.cmd_remove_hooks(["codex"])
+        self.assertEqual(json.load(open(path)), {})
 
 class TestNewFeatures(Base):
     def test_custom_and_disabled_rules(self):
@@ -309,6 +315,63 @@ class TestNewFeatures(Base):
         cfg["ntfy"].update(enabled=True, topic="reeisawake-abc", token="tk_123")
         urls = self.r.shortcut_urls(cfg)
         self.assertIn("/reeisawake-abc-reply/publish?message=allow%20latest&auth=", urls["allow"])
+
+
+class TestStayAwake(Base):
+    def cfg(self, **kw):
+        c = self.r.load_config(); c.update(kw); return c
+
+    def test_reasons(self):
+        d = self.r.decide
+        ac = {"pct": 80, "on_ac": True}
+        self.assertEqual(d([], self.cfg(), ac, False, False, 1000)[:2], (False, "no_work"))
+        self.assertEqual(d([], self.cfg(), ac, False, False, 1000, stay=True)[:2], (True, "stay"))
+        self.assertEqual(d([], self.cfg(), ac, False, False, 1000, claude_app=True)[:2], (True, "claude_app"))
+        self.assertEqual(d([], self.cfg(claude_app_mode=False), ac, False, False, 1000, claude_app=True)[:2],
+                         (False, "no_work"))
+        # safety guards still win over stay / Claude app mode
+        low = {"pct": 10, "on_ac": False}
+        self.assertEqual(d([], self.cfg(), low, False, False, 1000, stay=True)[1], "battery_floor")
+        self.assertEqual(d([], self.cfg(), ac, True, False, 1000, claude_app=True)[1], "heat")
+        self.assertEqual(d([], self.cfg(), ac, False, True, 1000, stay=True)[1], "paused")
+
+    def test_stay_on_off_and_timer(self):
+        self.assertFalse(self.r.stay_active())
+        msg = self.r.start_stay(0)
+        self.assertIn("until you stop it", msg)
+        self.assertTrue(self.r.stay_active())
+        self.assertIn("until you stop it", self.r.stay_text())
+        self.r.stop_stay()
+        self.assertFalse(self.r.stay_active())
+        self.r.start_stay(2)
+        self.assertTrue(self.r.stay_active())
+        self.assertFalse(self.r.stay_active(time.time() + 3 * 3600))  # expires after 2 h
+
+    def test_phone_commands(self):
+        cfg = self.r.load_config()
+        open(self.r.PAUSE_FLAG, "w").close()
+        self.assertIn("Staying awake", self.r.handle_command(cfg, "/stay"))
+        self.assertFalse(os.path.exists(self.r.PAUSE_FLAG))  # /stay clears a pause
+        self.assertIn("until", self.r.handle_command(cfg, "/stay 3"))
+        self.assertIn("off", self.r.handle_command(cfg, "/stopstay"))
+        self.assertIn("/stay", self.r.handle_command(cfg, "/stay abc"))
+        self.assertIn("/stay", self.r.handle_command(cfg, "/help"))
+
+    def test_claude_app_toggle(self):
+        with redirect_stdout(io.StringIO()) as out:
+            self.r.cmd_claude_app(["off"])
+        self.assertFalse(self.r.load_config()["claude_app_mode"])
+        self.assertIn("OFF", out.getvalue())
+        with redirect_stdout(io.StringIO()):
+            self.r.cmd_claude_app(["on"])
+        self.assertTrue(self.r.load_config()["claude_app_mode"])
+
+    def test_menubar_has_stay_items(self):
+        with redirect_stdout(io.StringIO()) as out:
+            self.r.cmd_menubar([])
+        text = out.getvalue()
+        self.assertIn("Stay awake (until I stop it)", text)
+        self.assertIn("Keep awake while Claude app is open", text)
 
 
 if __name__ == "__main__":

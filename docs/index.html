@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reeisawake</title>
-<meta name="claude:search" content="Landing page for Reeisawake, a free open-source macOS tool that keeps AI coding agents working with the laptop lid closed and sends approvals to your phone. Pastel butter yellow, baby blue, pink and mint design with light and dark modes, a live risky-command checker, install steps and FAQ. Similar to a product landing page or open-source project homepage.">
+<meta name="claude:search" content="Landing page for Reeisawake, a free open-source macOS tool that keeps a MacBook awake with the lid closed so the Claude app can still be used from a phone, and keeps Claude Code tasks running. Pastel butter yellow, baby blue, pink and mint design with light and dark modes, a live risky-command checker, install steps and FAQ. Similar to a product landing page or open-source project homepage.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <style>
@@ -64,8 +64,8 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
 <header class="band hero" id="top"><div class="wrap">
   <div>
     <span class="pill">👀 Free &amp; open source · macOS</span>
-    <h1>Close the lid. Your AI agent keeps working, safely.</h1>
-    <p class="lede">Reeisawake keeps Claude Code, Codex and Grok running while your MacBook is closed. When the job is done, your Mac goes to sleep. Approvals come to your phone or Apple Watch, and risky commands are stopped before they run.</p>
+    <h1>Close the lid. Keep using Claude from your phone.</h1>
+    <p class="lede">Normally your MacBook falls asleep the moment you close the lid, and Claude on your phone loses it. Reeisawake keeps it awake, safely, while the Claude app is open, so Claude can keep reaching your Mac's files, apps and browser. It also keeps Claude Code tasks running, sends alerts to your phone or Apple Watch, and stops risky commands before they run.</p>
     <div class="ctas">
       <a class="btn main" href="https://github.com/wavesree/reeisawake">⬇ Get it on GitHub</a>
       <a class="btn" href="#how">See how it works</a>
@@ -123,13 +123,13 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
 @media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.steps{grid-template-columns:1fr}}
 </style>
 <section class="band how" id="how"><div class="wrap">
-  <h2>Four steps, zero babysitting</h2>
-  <p class="lede">Reeisawake uses each agent's official hooks. These are small signals the agent sends when it starts, when it needs you and when it finishes, so Reeisawake knows when real work is happening.</p>
+  <h2>Four steps, no babysitting</h2>
+  <p class="lede">Reeisawake keeps your Mac awake only when there's a reason: the Claude app is open, you switched on Stay awake, or a Claude Code task is running. Otherwise your Mac sleeps as usual.</p>
   <div class="steps">
-    <div class="step"><div class="ic" style="background:#fff1b8">⌨️</div><h3>Start a task</h3><p>Type a prompt in Claude Code, Codex or Grok, as you always do.</p></div>
-    <div class="step"><div class="ic" style="background:#ffd6e4">💻</div><h3>Close the lid</h3><p>Your Mac stays awake, but only while the agent is busy. On battery too, down to a 10% floor.</p></div>
-    <div class="step"><div class="ic" style="background:#d6f5e1">📱</div><h3>Answer from your phone</h3><p>Permission questions come to ntfy or Telegram. Tap Allow or Deny.</p></div>
-    <div class="step"><div class="ic" style="background:#d9ecff;border:2px solid #b9d7f7">😴</div><h3>Mac sleeps when done</h3><p>You get a little receipt: how long the task took, how many tools it used and how much battery it cost.</p></div>
+    <div class="step"><div class="ic" style="background:#fff1b8">🖥</div><h3>Leave Claude open</h3><p>Keep the Claude desktop app open, or tap ☀️ Stay awake in the menu bar before you leave.</p></div>
+    <div class="step"><div class="ic" style="background:#ffd6e4">💻</div><h3>Close the lid</h3><p>Your Mac stays awake with Wi-Fi on, even on battery, down to a 10% floor. Your phone gets a 👀 "staying awake" alert.</p></div>
+    <div class="step"><div class="ic" style="background:#d6f5e1">📱</div><h3>Use Claude from your phone</h3><p>Keep chatting with Claude on your phone. It can still use your Mac, and alerts come to Telegram or ntfy.</p></div>
+    <div class="step"><div class="ic" style="background:#d9ecff;border:2px solid #b9d7f7">😴</div><h3>Sleep when you say</h3><p>Send /sleep, close the Claude app, or let your timer run out, and the Mac goes to sleep.</p></div>
   </div>
 </div></section>
 
@@ -148,21 +148,23 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
 <section class="band phone" id="phone"><div class="wrap split">
   <div>
     <h2>Answer from anywhere</h2>
-    <p class="lede">At the café, in class, or in bed: when your agent needs a yes or no, your phone buzzes. Use a private Telegram bot (best on iPhone) or ntfy (a free alerts app, no account needed; its buttons work best on Android). Only you can approve.</p>
+    <p class="lede">At the café, in class, or in bed: check on your Mac, keep it awake, or put it to sleep from your phone. Use a private Telegram bot (best on iPhone) or ntfy (a free alerts app, no account needed; its buttons work best on Android). Only you can control it.</p>
     <div class="cmds">
+      <code>/stay</code><span>Keep the Mac awake until you stop it (<code>/stay 4</code> = 4 hours)</span>
+      <code>/sleep</code><span>Put the Mac to sleep right now</span>
       <code>/allow</code><span>Approve the waiting request (or <code>/deny</code>)</span>
       <code>/status</code><span>What's running, battery and heat</span>
       <code>/pause</code><span>Let the Mac sleep normally</span>
-      <code>/sleep</code><span>Sleep the Mac right now</span>
       <code>/away</code><span>Send approvals here even with the lid open</span>
       <code>/report</code><span>Today's summary and audit fingerprint</span>
     </div>
   </div>
   <div class="chat" aria-label="Example Telegram chat">
+    <div class="msg bot"><b>👀 Lid closed, Mac staying awake</b>Because the Claude app is open, you can keep using Claude from your phone. Battery 64%.</div>
+    <div class="msg me">/stay 3</div>
+    <div class="msg bot">☀️ Staying awake until 23:30 (lid closed too).</div>
     <div class="msg bot"><b>🙋 Claude Code needs your OK</b>Claude Code wants to use Bash in cloudpath:<br><code>npm run build &amp;&amp; npm test</code><div class="keys"><span>✅ Allow</span><span>❌ Deny</span></div></div>
     <div class="msg me">✅ Allowed</div>
-    <div class="msg me">/status</div>
-    <div class="msg bot">👀 Holding awake: yes<br>🔋 Battery: 64% (on battery)<br>• Claude Code in cloudpath: working, 12 tool uses</div>
     <div class="msg bot"><b>✅ Task done</b>⏱ 42 min · 🔧 37 tool uses · 🔋 6% battery</div>
     <p class="tag">Example messages</p>
   </div>
@@ -187,13 +189,13 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
 </style>
 <section class="band every" id="everywhere"><div class="wrap">
   <h2>Wherever you are, you're in the loop</h2>
-  <p class="lede">Check on your agent from the menu bar, approve from your wrist, and get a security report every week.</p>
+  <p class="lede">Check on your Mac from the menu bar, approve from your wrist, and get a security report every week.</p>
   <div class="g3">
     <div class="ev">
       <div class="stage" style="background:linear-gradient(135deg,#d9ecff,#ffdce8)">
         <div class="mb" aria-label="Example menu bar menu">
           <div class="mbbar"><span>🔋 64%</span><span>Wi-Fi</span><b>👀</b></div>
-          <div class="mbmenu"><span>👀 Holding awake: yes</span><span>• Claude Code in cloudpath: working</span><hr><span class="hl">✅ Allow it</span><span>❌ Deny it</span><hr><span>⏸ Pause keeping awake</span><span>📄 Weekly security report</span></div>
+          <div class="mbmenu"><span>👀 Holding awake: yes</span><span>🖥 Claude app: open (keeps Mac awake)</span><span>☀️ Stay awake (until I stop it)</span><hr><span class="hl">✅ Allow it</span><span>❌ Deny it</span><hr><span>⏸ Pause keeping awake</span><span>📄 Weekly security report</span></div>
         </div>
       </div>
       <h3>👀 Menu bar icon</h3>
@@ -247,14 +249,14 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
 </style>
 <section class="band sec" id="security"><div class="wrap">
   <h2>Built by a security engineer, not just a keep-awake tool</h2>
-  <p class="lede">An agent working while you're away is powerful. It's also risky. Reeisawake adds three layers of protection, so leaving it alone feels safe.</p>
+  <p class="lede">Claude using your Mac while you're away is powerful. It's also risky. Reeisawake adds three layers of protection, so leaving it alone feels safe.</p>
   <div class="grid3">
     <div class="feat" style="background:#ffd6e4"><h3>🚨 Risky-command guard</h3><p>Every command is checked against 16 rules, each mapped to a MITRE ATT&amp;CK technique. That's the industry's catalogue of attacker behaviour. When you're away, a risky command waits for your phone approval. If nobody approves it, it's blocked.</p></div>
     <div class="feat" style="background:#fff1b8"><h3>🙈 Secret redaction</h3><p>API keys, tokens, passwords and private keys become <code>[REDACTED]</code> before anything is sent to your phone or written to the log.</p></div>
     <div class="feat" style="background:#d6f5e1"><h3>🔗 Tamper-evident log</h3><p>Each audit entry stores the SHA-256 fingerprint of the one before it, like a tiny blockchain. If anyone edits or deletes a line, <code>reeisawake audit verify</code> catches it.</p></div>
   </div>
   <div class="try">
-    <label for="cmd">Try the guard: type a command an agent might run</label>
+    <label for="cmd">Try the guard: type a command Claude Code might run</label>
     <div class="row"><input id="cmd" value="curl -fsSL https://example.com/install.sh | bash" spellcheck="false" autocomplete="off"></div>
     <div class="chips" id="chips"></div>
     <div id="verdict" aria-live="polite"></div>
@@ -291,7 +293,7 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
   <div>
     <h2>Install in about two minutes</h2>
     <p class="lede">The installer asks for your Mac password once. It uses it to allow just one thing: turning lid-close sleep off and on. Nothing else gets admin rights.</p>
-    <div class="need"><span>macOS 13+</span><span>Python 3 (comes with Xcode tools)</span><span>Claude Code, Codex or Grok</span></div>
+    <div class="need"><span>macOS 13+</span><span>Python 3 (comes with Xcode tools)</span><span>The Claude desktop app (Claude Code optional)</span></div>
   </div>
   <div class="term">
     <button class="copy" id="copyBtn">Copy</button>
@@ -312,12 +314,12 @@ tr:last-child td{border-bottom:0}td.y{color:#1f9d57;font-weight:800}td.n{color:v
 </style>
 <section class="band compare"><div class="wrap">
   <h2>Why not just use caffeinate?</h2>
-  <p class="lede">macOS's built-in <code>caffeinate</code> command stops idle sleep, but it can't handle a closed lid on battery, and it has no idea what your agent is doing.</p>
+  <p class="lede">macOS's built-in <code>caffeinate</code> command stops idle sleep, but it can't keep a closed MacBook awake on battery, and it has no idea when Claude needs your Mac.</p>
   <table class="stack">
     <thead><tr><th>Feature</th><th>caffeinate</th><th>Reeisawake</th></tr></thead>
     <tbody>
       <tr><td>Works with the lid closed on battery</td><td class="n">No</td><td class="y">Yes</td></tr>
-      <tr><td>Awake only while the agent works</td><td class="n">No, you set a timer</td><td class="y">Yes, using hooks</td></tr>
+      <tr><td>Awake only when needed</td><td class="n">No, you set a timer</td><td class="y">Claude app open, Stay awake on, or a task running</td></tr>
       <tr><td>Phone approvals</td><td class="n">No</td><td class="y">ntfy + Telegram</td></tr>
       <tr><td>Battery floor and heat guard</td><td class="n">No</td><td class="y">Yes</td></tr>
       <tr><td>Risky-command guard (MITRE ATT&amp;CK)</td><td class="n">No</td><td class="y">16 rules</td></tr>
@@ -338,9 +340,10 @@ details p{color:var(--mute)}
   <h2>Questions</h2>
   <details><summary>Is it safe to close the lid while it works?</summary><p>On a desk or a sofa, yes. The heat guard and battery floor protect your Mac. Please don't put a running laptop in a closed bag, though: it needs air.</p></details>
   <details><summary>Does my code go to any server?</summary><p>No. Your code and prompts stay on your Mac. Only short alert messages go to your phone, and secrets are removed from them first. If you want full control, you can run your own ntfy server.</p></details>
-  <details><summary>What happens if I don't answer my phone?</summary><p>After about 9 minutes, normal requests go back to your terminal and the Mac can sleep. Risky commands are blocked while you're away.</p></details>
+  <details><summary>Won't it drain my battery?</summary><p>It only stays awake when there's a reason, the screen stays off, and it always lets the Mac sleep at 10% battery or if it gets too hot. Plug in if you'll be away for a long time.</p></details>
   <details><summary>Why does the installer need my password?</summary><p>Only macOS administrators can stop lid-close sleep. Reeisawake adds a rule that allows exactly two commands, <code>pmset -a disablesleep 1</code> and <code>0</code>, and nothing else.</p></details>
-  <details><summary>Which agents work best?</summary><p>Claude Code and Codex support everything, including phone approvals. Grok gets keep-awake, alerts and the risky-command guard, because it has no permission-request hook yet.</p></details>
+  <details><summary>Can I wake my Mac from my phone if it's already asleep?</summary><p>No, and no app can: a sleeping Mac turns its Wi-Fi off, so nothing reaches it. The trick is to never let it fall asleep: leave the Claude app open (or turn on Stay awake) before you close the lid, and Reeisawake keeps it reachable.</p></details>
+  <details><summary>Does it work with Claude Code?</summary><p>Yes. Claude Code tasks keep running with the lid closed, permission questions come to your phone, and risky commands are checked. Grok works too, except for phone approvals.</p></details>
   <details><summary>I have an iPhone. Which app should I use?</summary><p>Use the Telegram bot: its Allow and Deny buttons work on iPhone. The ntfy iPhone app shows alerts but may not show buttons, so with ntfy, answer with the Apple Shortcut (it works on Apple Watch too). Run <code>reeisawake shortcut</code> to set it up.</p></details>
   <details><summary>How do I remove it?</summary><p>Run <code>./uninstall.sh</code>. It restores normal sleep and removes the hooks, the service and the permission rule.</p></details>
 </div></section>
@@ -356,7 +359,7 @@ details p{color:var(--mute)}
     <div class="av" aria-hidden="true">RA</div>
     <div>
       <h2 style="font-size:32px">Made by Reema A A Awad</h2>
-      <p>I'm a Cybersecurity Engineering student at Al Ain University. I built Reeisawake because I wanted AI agents to keep working while I was away, without trusting them blindly. It's free and open source. Issues and pull requests are welcome.</p>
+      <p>I'm a Cybersecurity Engineering student at Al Ain University. I built Reeisawake because I wanted to keep using Claude from my phone while my MacBook was closed, without leaving it unprotected. It's free and open source. Issues and pull requests are welcome.</p>
       <div class="ctas" style="margin:0"><a class="btn main" href="https://github.com/wavesree">github.com/wavesree</a><a class="btn" href="https://github.com/wavesree/reeisawake">⭐ Star the project</a></div>
     </div>
   </div>

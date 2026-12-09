@@ -38,10 +38,10 @@ A **threat model** lists what we protect, who could attack it, how, and what sto
 | T5 | Someone edits the audit log to hide what happened | Tampering / Repudiation | SHA-256 hash chain: each line includes the previous line's hash. `audit verify` finds any changed or deleted line. The weekly PDF carries the latest fingerprint off the Mac. | Someone with full access to your account could rewrite the *whole* chain. The fingerprint copy in your phone's PDF helps detect this. |
 | T6 | The admin permission is abused to run other root commands | Elevation | The sudoers rule allows exactly `pmset -a disablesleep 0` and `1`, nothing else. It is checked with `visudo` before it's installed. | Malware on your account could keep the Mac awake (annoying, not dangerous). |
 | T7 | Reeisawake crashes while holding the Mac awake → battery drain / heat | Denial of service | Watchdog (every 60 s) restores normal sleep. launchd restarts the service, and on start it releases any old hold. | If both the service and the watchdog are removed by hand, the setting stays. Fix with `reeisawake release`. |
-| T8 | Overheating or a dead battery | Denial of service | Heat guard (macOS thermal warnings), 10% battery floor, stuck-run release after 60 min. | macOS heat warnings are coarse. Never run it inside a closed bag. |
+| T8 | Overheating or a dead battery (Claude app mode / Stay awake can keep the Mac up for hours) | Denial of service | Heat guard (macOS thermal warnings), 10% battery floor, stuck-run release after 60 min. | macOS heat warnings are coarse. Never run it inside a closed bag. |
 | T9 | A notification service is down, so no approvals arrive | Denial of service | Requests time out after 9 min and fall back to the normal terminal prompt. Risky commands are blocked when away. | The task pauses until you're back. |
 | T10 | Other local users read your config or log | Info disclosure | `~/.reeisawake` is mode 700, and files are 600 (only you can read them). Bot tokens are hidden in `config` output. | An admin on the same Mac can still read them. |
-| T11 | Hook files are changed to remove Reeisawake | Tampering | `reeisawake doctor` shows whether hooks are installed. Codex asks you to trust changed hooks. | Not prevented: the user owns these files. |
+| T11 | Hook files are changed to remove Reeisawake | Tampering | `reeisawake doctor` shows whether hooks are installed. | Not prevented: the user owns these files. |
 
 ## 4. Design choices
 
@@ -54,4 +54,4 @@ A **threat model** lists what we protect, who could attack it, how, and what sto
 
 - Sign the audit fingerprint with a key stored in the Secure Enclave
 - End-to-end encrypt notifications (ntfy supports this with a self-hosted server)
-- Use the agent's sandbox modes as a second layer
+- Use Claude Code's sandbox mode as a second layer
