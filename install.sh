@@ -1,0 +1,128 @@
+#!/bin/bash
+# Reeisawake installer — by Reema A A Awad (github.com/wavesree)
+set -euo pipefail
+
+say()  { printf "\033[1;35m%s\033[0m\n" "$*"; }
+ok()   { printf "\033[32m✔\033[0m %s\n" "$*"; }
+warn() { printf "\033[33m!\033[0m %s\n" "$*"; }
+
+[[ "$(uname)" == "Darwin" ]] || { echo "Reeisawake only runs on macOS."; exit 1; }
+
+PY=/usr/bin/python3
+if ! "$PY" -c 'import sys; assert sys.version_info >= (3, 8)' 2>/dev/null; then
+  echo "Python 3 is missing. Run:  xcode-select --install   then run this installer again."
+  exit 1
+fi
+
+SRC="$(cd "$(dirname "$0")" && pwd)"
+BASE="$HOME/.reeisawake"
+BIN="$BASE/bin/reeisawake"
+AGENTS_DIR="$HOME/Library/LaunchAgents"
+UIDN="$(id -u)"
+USER_NAME="$(id -un)"
+
+say "👀 Installing Reeisawake"
+mkdir -p "$BASE/bin" "$BASE/logs" "$AGENTS_DIR"
+chmod 700 "$BASE"
+install -m 755 "$SRC/reeisawake" "$BIN"
+"$PY" "$BIN" init >/dev/null
+ok "Program copied to $BIN"
+
+# --- 1. Permission to keep the Mac awake with the lid closed --------------------
+say "🔑 Permission to keep your Mac awake with the lid closed"
+echo "macOS only lets an administrator stop lid-close sleep. Reeisawake adds a rule that"
+echo "allows ONLY these two exact commands without a password, nothing else:"
+echo "    /usr/bin/pmset -a disablesleep 1   (stay awake)"
+echo "    /usr/bin/pmset -a disablesleep 0   (sleep normally again)"
+echo "You will be asked for your Mac password once."
+RULE_TMP="$(mktemp)"
+printf '%s ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1\n' "$USER_NAME" > "$RULE_TMP"
+if sudo /usr/sbin/visudo -cf "$RULE_TMP" >/dev/null; then
+  sudo install -m 440 -o root -g wheel "$RULE_TMP" /etc/sudoers.d/reeisawake
+  ok "Permission rule added (/etc/sudoers.d/reeisawake)"
+else
+  warn "Could not validate the permission rule. Lid-closed mode will not work."
+fi
+rm -f "$RULE_TMP"
+
+# --- 2. Background service + watchdog ------------------------------------------
+say "⚙️  Background service and watchdog"
+write_plist() {  # label, args..., extra-xml
+  local label="$1" extra="$2"; shift 2
+  local args=""
+  for a in "$@"; do args+="<string>$a</string>"; done
+  cat > "$AGENTS_DIR/$label.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key><array>$args</array>
+  $extra
+  <key>StandardOutPath</key><string>$BASE/logs/$label.out.log</string>
+  <key>StandardErrorPath</key><string>$BASE/logs/$label.err.log</string>
+</dict></plist>
+PLIST
+  launchctl bootout "gui/$UIDN/$label" 2>/dev/null || true
+  launchctl bootstrap "gui/$UIDN" "$AGENTS_DIR/$label.plist"
+}
+write_plist dev.reeisawake.daemon   "<key>RunAtLoad</key><true/><key>KeepAlive</key><true/>" "$PY" "$BIN" daemon
+write_plist dev.reeisawake.watchdog "<key>RunAtLoad</key><true/><key>StartInterval</key><integer>60</integer>" "$PY" "$BIN" watchdog
+write_plist dev.reeisawake.weekly   "<key>StartCalendarInterval</key><dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>18</integer><key>Minute</key><integer>0</integer></dict>" "$PY" "$BIN" weekly-report --send --scheduled
+ok "Service started (restarts by itself if it crashes)"
+ok "Watchdog checks every minute and restores normal sleep if anything goes wrong"
+ok "Weekly security report (PDF) goes to your phone every Sunday at 6 pm"
+
+# --- Menu bar icon (SwiftBar or xbar) ---------------------------------------------
+PLUGIN_DIR=""
+if [[ -d /Applications/SwiftBar.app ]]; then
+  PLUGIN_DIR="$(defaults read com.ameba.SwiftBar PluginDirectory 2>/dev/null || true)"
+elif [[ -d /Applications/xbar.app ]]; then
+  PLUGIN_DIR="$HOME/Library/Application Support/xbar/plugins"
+fi
+if [[ -n "$PLUGIN_DIR" ]]; then
+  mkdir -p "$PLUGIN_DIR"
+  install -m 755 "$SRC/extras/menubar/reeisawake.10s.sh" "$PLUGIN_DIR/reeisawake.10s.sh"
+  ok "Menu bar icon added (👀 = keeping awake, 💤 = normal)"
+else
+  warn "For the menu bar icon: brew install --cask swiftbar, open it once, then run ./install.sh again"
+fi
+
+# --- 3. Agent hooks -------------------------------------------------------------
+say "🤖 Connecting your AI agents"
+AGENTS=()
+yesno() { local a; read -r -p "$1 [Y/n] " a || a=""; [[ -z "$a" || "$a" =~ ^[Yy] ]]; }
+if [[ -d "$HOME/.claude" ]] || command -v claude >/dev/null; then yesno "Connect Claude Code?" && AGENTS+=(claude); fi
+if [[ -d "$HOME/.codex"  ]] || command -v codex  >/dev/null; then yesno "Connect OpenAI Codex CLI?" && AGENTS+=(codex); fi
+if [[ -d "$HOME/.grok"   ]] || command -v grok   >/dev/null; then yesno "Connect Grok?" && AGENTS+=(grok); fi
+if [[ ${#AGENTS[@]} -gt 0 ]]; then
+  "$PY" "$BIN" setup-hooks "${AGENTS[@]}"
+else
+  warn "No agents found. Later run:  reeisawake setup-hooks claude codex grok"
+fi
+
+# --- 4. Command in your terminal ------------------------------------------------
+for rc in "$HOME/.zshrc" "$HOME/.bash_profile"; do
+  if [[ -f "$rc" || "$rc" == "$HOME/.zshrc" ]] && ! grep -q '.reeisawake/bin' "$rc" 2>/dev/null; then
+    printf '\n# Reeisawake\nexport PATH="$HOME/.reeisawake/bin:$PATH"\n' >> "$rc"
+  fi
+done
+ok "Added the 'reeisawake' command (open a new terminal window to use it)"
+
+# --- 5. Phone alerts ------------------------------------------------------------
+say "📱 Phone alerts"
+read -r -p "Set up now? (n) ntfy  (t) Telegram  (b) both  (s) skip [b]: " ch || ch=""
+case "${ch:-b}" in
+  n|N) "$PY" "$BIN" setup ntfy ;;
+  t|T) "$PY" "$BIN" setup telegram ;;
+  s|S) echo "Later run:  reeisawake setup ntfy   or   reeisawake setup telegram" ;;
+  *)   "$PY" "$BIN" setup ntfy; "$PY" "$BIN" setup telegram ;;
+esac
+
+if "$PY" "$BIN" config | grep -q '"enabled": true'; then
+  say "⌚ Apple Watch / iPhone approvals"
+  echo "Run this any time to set up the Shortcut:  reeisawake shortcut"
+fi
+
+say "🩺 Final check"
+"$PY" "$BIN" doctor || true
+say "Done! Start a task in your agent, close the lid, and Reeisawake keeps it going. 👀"

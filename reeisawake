@@ -1,0 +1,1875 @@
+#!/usr/bin/env python3
+"""
+Reeisawake - keep AI coding agents working with the MacBook lid closed, safely.
+
+Watches Claude Code, OpenAI Codex CLI and Grok Build through their official hooks.
+Keeps the Mac awake only while an agent is actually working, lets it sleep when
+the work is done, and sends approvals and alerts to your phone (ntfy / Telegram).
+
+Security extras: risky-command guard (mapped to MITRE ATT&CK), secret redaction
+before anything leaves the Mac, and a tamper-evident (hash-chained) audit log.
+
+Author: Reema A A Awad  -  https://github.com/wavesree
+License: MIT
+Only uses the Python standard library (python3 ships with Xcode Command Line Tools).
+"""
+
+import base64
+import fcntl
+import hashlib
+import json
+import os
+import re
+import secrets
+import signal
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from contextlib import contextmanager
+from datetime import datetime
+
+VERSION = "0.1.0"
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+HOME = os.path.expanduser("~")
+BASE = os.environ.get("REEISAWAKE_HOME", os.path.join(HOME, ".reeisawake"))
+BIN = os.path.join(BASE, "bin", "reeisawake")
+CONFIG_PATH = os.path.join(BASE, "config.json")
+STATE = os.path.join(BASE, "state")
+SESSIONS = os.path.join(STATE, "sessions")
+REQUESTS = os.path.join(STATE, "requests")
+ANSWERS = os.path.join(STATE, "answers")
+LOGS = os.path.join(BASE, "logs")
+AUDIT = os.path.join(BASE, "audit.log")
+HEARTBEAT = os.path.join(STATE, "daemon.heartbeat")
+HOLD_FLAG = os.path.join(STATE, "holding.json")
+PAUSE_FLAG = os.path.join(STATE, "paused")
+AWAY_FLAG = os.path.join(STATE, "away")
+LOCK = os.path.join(STATE, ".lock")
+
+PMSET = "/usr/bin/pmset"
+SUDO = "/usr/bin/sudo"
+IOREG = "/usr/sbin/ioreg"
+PYTHON = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
+
+DEFAULT_CONFIG = {
+    "battery_floor": 10,            # % - always let the Mac sleep at or below this (on battery)
+    "allow_on_battery": True,       # keep working when unplugged
+    "heat_guard": True,             # let the Mac sleep if macOS reports heat throttling
+    "heat_cooldown_minutes": 5,     # wait this long after heat before holding again
+    "stuck_minutes": 20,            # alert if a working agent shows no activity this long
+    "stuck_release_minutes": 60,    # give up and let the Mac sleep after this long
+    "away_idle_seconds": 120,       # no keyboard/mouse this long = you are away
+    "approval_timeout_seconds": 540,  # how long to wait for a phone answer
+    "notify_when": "away",          # "away" or "always"
+    "danger_guard": True,           # check commands for risky actions
+    "danger_when_unreachable": "block",  # "block" or "allow" when away and phone can't be asked
+    "redact_secrets": True,         # strip API keys/tokens before sending to the phone
+    "custom_rules": [],             # your own risky patterns: {"id","pattern","why","mitre"}
+    "disabled_rules": [],           # built-in rule ids to switch off, e.g. ["sudo"]
+    "weekly_report": True,          # send the weekly PDF security report to your phone
+    "ntfy": {"enabled": False, "server": "https://ntfy.sh", "topic": "", "token": ""},
+    "telegram": {"enabled": False, "bot_token": "", "chat_id": ""},
+}
+
+
+def now():
+    return time.time()
+
+
+def iso(ts=None):
+    return datetime.fromtimestamp(ts if ts is not None else now()).isoformat(timespec="seconds")
+
+
+def ensure_dirs():
+    for d in (BASE, STATE, SESSIONS, REQUESTS, ANSWERS, LOGS):
+        os.makedirs(d, mode=0o700, exist_ok=True)
+
+
+def read_json(path, default=None):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, data, mode=0o600):
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    with os.fdopen(fd, "w") as f:
+        json.dump(data, f, indent=2)
+    os.replace(tmp, path)
+
+
+@contextmanager
+def state_lock():
+    ensure_dirs()
+    with open(LOCK, "a") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
+
+
+def log(msg):
+    try:
+        ensure_dirs()
+        with open(os.path.join(LOGS, "reeisawake.log"), "a") as f:
+            f.write("%s %s\n" % (iso(), msg))
+    except OSError:
+        pass
+
+
+def merge(defaults, user):
+    out = dict(defaults)
+    for k, v in (user or {}).items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def load_config():
+    return merge(DEFAULT_CONFIG, read_json(CONFIG_PATH, {}))
+
+
+def save_config(cfg):
+    ensure_dirs()
+    write_json(CONFIG_PATH, cfg)
+
+
+def run(cmd, timeout=10):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout + p.stderr
+    except (OSError, subprocess.SubprocessError) as e:
+        return 1, str(e)
+
+
+# ---------------------------------------------------------------------------
+# Security: secret redaction
+# ---------------------------------------------------------------------------
+SECRET_PATTERNS = [
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S),
+     "[REDACTED PRIVATE KEY]"),
+    (re.compile(r"(https?://)[^/\s:@]+:[^/\s@]+@"), r"\1[REDACTED]@"),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED AWS KEY]"),
+    (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"), "[REDACTED GITHUB TOKEN]"),
+    (re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"), "[REDACTED GITHUB TOKEN]"),
+    (re.compile(r"\bsk-[A-Za-z0-9_\-]{16,}"), "[REDACTED API KEY]"),
+    (re.compile(r"\bxai-[A-Za-z0-9]{20,}\b"), "[REDACTED API KEY]"),
+    (re.compile(r"\bxox[abposr]-[A-Za-z0-9\-]{10,}\b"), "[REDACTED SLACK TOKEN]"),
+    (re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{5,}"), "[REDACTED JWT]"),
+    (re.compile(r"\b\d{8,10}:[A-Za-z0-9_\-]{35}\b"), "[REDACTED TELEGRAM TOKEN]"),
+    (re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._\-~+/=]{12,}"), r"\1[REDACTED]"),
+    (re.compile(r"(?i)\b((?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|secret|"
+                r"password|passwd|pwd|token)\s*[=:]\s*)(['\"]?)[^\s'\"]{4,}\2"), r"\1[REDACTED]"),
+]
+
+
+def redact(text):
+    if not text:
+        return text
+    for pat, repl in SECRET_PATTERNS:
+        text = pat.sub(repl, text)
+    return text
+
+
+# ---------------------------------------------------------------------------
+# Security: risky-command guard (each rule mapped to a MITRE ATT&CK technique)
+# ---------------------------------------------------------------------------
+DANGER_RULES = [
+    ("wipe-home-or-root",
+     r"\brm\s+(?:-\S+\s+)*-\S*[rR]\S*\s+(?:-\S+\s+)*(?:/\*?|~/?\*?|\$HOME/?\*?|\"\$HOME\"/?\*?|\.\./?\*?)(?=$|[\s;&|])",
+     "Deletes your whole home folder or disk", "T1485 Data Destruction"),
+    ("pipe-to-shell", r"\b(?:curl|wget)\b[^|;&]*\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b",
+     "Downloads a script from the internet and runs it straight away", "T1105 Ingress Tool Transfer"),
+    ("decode-and-run", r"\bbase64\s+(?:-d|--decode|-D)\b[^;]*\|\s*(?:ba|z)?sh\b",
+     "Decodes hidden code and runs it", "T1027 Obfuscated Files or Information"),
+    ("reverse-shell", r"/dev/tcp/|\bn(?:c|cat)\b[^|;]*\s-e\s|\bsocat\b[^|;]*exec:",
+     "Looks like a reverse shell (gives someone remote control)", "T1059.004 Unix Shell"),
+    ("sudo", r"(?:^|[\s;&|(])sudo\s",
+     "Runs a command as administrator (root)", "T1548.003 Sudo and Sudo Caching"),
+    ("world-writable", r"\bchmod\s+(?:-R\s+)?0?777\b",
+     "Makes files writable by everyone", "T1222.002 File and Directory Permissions Modification"),
+    ("force-push", r"\bgit\s+push\b[^;&|]*\s(?:--force(?:-with-lease)?|-f)(?=$|\s)",
+     "Force-pushes and can overwrite history on GitHub", "T1565 Data Manipulation"),
+    ("ssh-keys", r"(?:~|\$HOME|/Users/[^/\s]+)/\.ssh/|\bid_(?:rsa|ed25519|ecdsa|dsa)\b",
+     "Touches your SSH private keys", "T1552.004 Private Keys"),
+    ("cloud-creds", r"\.aws/credentials|\.config/gcloud|\.azure/|\.kube/config|\.docker/config\.json|\.netrc\b",
+     "Touches cloud or login credential files", "T1552.001 Credentials In Files"),
+    ("dotenv", r"(?:^|[\s/'\"=@])\.env(?!\.(?:example|sample|template)\b)(?:\.[\w.-]+)?(?=$|[\s'\";|&])",
+     "Reads or changes a .env secrets file", "T1552.001 Credentials In Files"),
+    ("keychain", r"\bsecurity\s+(?:find-(?:generic|internet)-password|dump-keychain|export)\b",
+     "Reads passwords from the macOS Keychain", "T1555.001 Keychain"),
+    ("upload-file",
+     r"\bcurl\b[^;&|]*(?:\s-d\s*@|\s--data(?:-binary|-raw|-urlencode)?[\s=]*@|\s-F\s*\S*=@|\s-T\s|\s--upload-file\s)"
+     r"|\bscp\s+(?:-\S+\s+)*\S+\s+\S+@\S+:",
+     "Uploads a local file to another computer (possible data leak)", "T1048 Exfiltration Over Alternative Protocol"),
+    ("persistence", r"\bcrontab\b|\blaunchctl\s+(?:load|bootstrap|submit)\b|Library/Launch(?:Agents|Daemons)",
+     "Sets something to run automatically in the background", "T1543.001 Launch Agent"),
+    ("disk-wipe", r"\bdd\b[^;&|]*\bof=/dev/|\bdiskutil\s+(?:erase\w*|zeroDisk|secureErase|partitionDisk)\b|\bmkfs\b",
+     "Can erase a whole disk", "T1561 Disk Wipe"),
+    ("disable-security",
+     r"\bcsrutil\s+disable\b|\bspctl\s+--master-disable\b|\bxattr\s+-[a-z]*d[a-z]*\s+com\.apple\.quarantine\b"
+     r"|\bsocketfilterfw\b.*--setglobalstate\s+off",
+     "Turns off a macOS security protection", "T1562.001 Disable or Modify Tools"),
+    ("history-wipe", r"\bhistory\s+-c\b|>\s*~/\.(?:bash|zsh)_history|\bunset\s+HISTFILE\b",
+     "Deletes command history (hides activity)", "T1070.003 Clear Command History"),
+]
+_DANGER = [(rid, re.compile(rx), why, mitre) for rid, rx, why, mitre in DANGER_RULES]
+
+
+def tool_text(tool_input):
+    """Return the command line and/or file paths a tool call touches."""
+    if not isinstance(tool_input, dict):
+        return str(tool_input or "")
+    parts = []
+    for key in ("command", "cmd"):
+        v = tool_input.get(key)
+        if isinstance(v, list):
+            parts.append(" ".join(str(x) for x in v))
+        elif v:
+            parts.append(str(v))
+    for key in ("file_path", "path", "notebook_path", "filePath", "target_file"):
+        v = tool_input.get(key)
+        if v:
+            parts.append(str(v))
+    return "\n".join(parts)
+
+
+def get_rules(cfg=None):
+    """Built-in rules minus disabled ones, plus valid custom rules from the config."""
+    cfg = cfg or {}
+    off = set(cfg.get("disabled_rules") or [])
+    rules = [r for r in _DANGER if r[0] not in off]
+    for i, r in enumerate(cfg.get("custom_rules") or []):
+        try:
+            rx = re.compile(r["pattern"])
+        except (KeyError, TypeError, re.error) as e:
+            log("custom rule %d ignored: %s" % (i, e))
+            continue
+        rules.append(("custom:" + str(r.get("id") or i), rx, r.get("why") or "Matches your custom rule",
+                      r.get("mitre") or "Custom"))
+    return rules
+
+
+def check_danger(tool_input, cfg=None):
+    text = tool_text(tool_input)
+    hits = []
+    for rid, rx, why, mitre in get_rules(cfg):
+        if rx.search(text):
+            hits.append({"rule": rid, "why": why, "mitre": mitre})
+    return hits
+
+
+# ---------------------------------------------------------------------------
+# Security: tamper-evident audit log (SHA-256 hash chain)
+# ---------------------------------------------------------------------------
+GENESIS = "0" * 64
+
+
+def _entry_hash(entry):
+    body = {k: v for k, v in entry.items() if k != "hash"}
+    return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _last_line(f):
+    f.seek(0, os.SEEK_END)
+    size = f.tell()
+    if size == 0:
+        return None
+    f.seek(max(0, size - 65536))
+    lines = f.read().decode(errors="replace").strip().splitlines()
+    return lines[-1] if lines else None
+
+
+def audit(event, **fields):
+    try:
+        ensure_dirs()
+        fd = os.open(AUDIT, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, "r+b") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            last = _last_line(f)
+            prev = GENESIS
+            if last:
+                try:
+                    prev = json.loads(last).get("hash", GENESIS)
+                except ValueError:
+                    prev = "corrupt"
+            entry = {"ts": iso(), "event": event}
+            for k, v in fields.items():
+                entry[k] = redact(v) if isinstance(v, str) else v
+            entry["prev"] = prev
+            entry["hash"] = _entry_hash(entry)
+            f.seek(0, os.SEEK_END)
+            f.write((json.dumps(entry, sort_keys=True) + "\n").encode())
+            fcntl.flock(f, fcntl.LOCK_UN)
+    except OSError as e:
+        log("audit failed: %s" % e)
+
+
+def verify_audit(path=None):
+    """Returns (ok, lines_checked, message)."""
+    path = path or AUDIT
+    if not os.path.exists(path):
+        return True, 0, "No audit log yet."
+    prev = GENESIS
+    n = 0
+    with open(path) as f:
+        for n, line in enumerate(f, 1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                return False, n, "Line %d is not valid JSON (edited or damaged)." % n
+            if entry.get("prev") != prev:
+                return False, n, "Line %d does not link to the line before it (a line was removed or changed)." % n
+            if _entry_hash(entry) != entry.get("hash"):
+                return False, n, "Line %d was changed after it was written." % n
+            prev = entry["hash"]
+    return True, n, "All %d entries are intact. Latest fingerprint: %s" % (n, prev[:16])
+
+
+def read_audit(since_ts=None):
+    out = []
+    try:
+        with open(AUDIT) as f:
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if since_ts is not None:
+                    try:
+                        if datetime.fromisoformat(e["ts"]).timestamp() < since_ts:
+                            continue
+                    except (KeyError, ValueError):
+                        continue
+                out.append(e)
+    except OSError:
+        pass
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Mac sensors
+# ---------------------------------------------------------------------------
+def battery():
+    """{'pct': int|None, 'on_ac': bool}"""
+    code, out = run([PMSET, "-g", "batt"])
+    if code != 0:
+        return {"pct": None, "on_ac": True}
+    m = re.search(r"(\d+)%", out)
+    return {"pct": int(m.group(1)) if m else None, "on_ac": "AC Power" in out}
+
+
+def parse_therm(out):
+    levels = [int(x) for x in re.findall(r"(?:Thermal|Performance) Warning Level\s*=\s*(\d+)", out, re.I)]
+    m = re.search(r"CPU_Speed_Limit\s*=\s*(\d+)", out)
+    return any(lv > 0 for lv in levels) or (m is not None and int(m.group(1)) < 80)
+
+
+def thermal_hot():
+    code, out = run([PMSET, "-g", "therm"])
+    return code == 0 and parse_therm(out)
+
+
+def lid_closed():
+    code, out = run([IOREG, "-r", "-k", "AppleClamshellState", "-d", "4"])
+    m = re.search(r'"AppleClamshellState"\s*=\s*(Yes|No)', out)
+    return bool(m and m.group(1) == "Yes")
+
+
+def idle_seconds():
+    code, out = run([IOREG, "-c", "IOHIDSystem"])
+    m = re.search(r'"HIDIdleTime"\s*=\s*(\d+)', out)
+    return int(m.group(1)) / 1e9 if m else 0
+
+
+def external_display():
+    code, out = run(["/usr/sbin/system_profiler", "SPDisplaysDataType", "-json"], timeout=20)
+    try:
+        data = json.loads(out)
+        for gpu in data.get("SPDisplaysDataType", []):
+            for d in gpu.get("spdisplays_ndrvs", []):
+                if d.get("spdisplays_connection_type") != "spdisplays_internal":
+                    return True
+    except ValueError:
+        pass
+    return False
+
+
+def is_away(cfg):
+    if os.path.exists(AWAY_FLAG):
+        return True
+    return lid_closed() or idle_seconds() >= cfg["away_idle_seconds"]
+
+
+def daemon_alive():
+    try:
+        return now() - os.path.getmtime(HEARTBEAT) < 60
+    except OSError:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# Notifications: ntfy + Telegram
+# ---------------------------------------------------------------------------
+def http(url, data=None, headers=None, timeout=15, method=None):
+    body = None
+    hdrs = dict(headers or {})
+    if data is not None:
+        body = json.dumps(data).encode() if not isinstance(data, (bytes, str)) else (
+            data.encode() if isinstance(data, str) else data)
+        if not isinstance(data, (bytes, str)):
+            hdrs.setdefault("Content-Type", "application/json")
+    req = urllib.request.Request(url, data=body, headers=hdrs, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode(errors="replace")
+
+
+def channels_enabled(cfg):
+    n, t = cfg["ntfy"], cfg["telegram"]
+    return bool((n["enabled"] and n["topic"]) or (t["enabled"] and t["bot_token"] and t["chat_id"]))
+
+
+def ntfy_auth(cfg):
+    tok = cfg["ntfy"].get("token")
+    return {"Authorization": "Bearer " + tok} if tok else {}
+
+
+def send_ntfy(cfg, title, message, priority=3, tags=None, approval_id=None):
+    n = cfg["ntfy"]
+    server = n["server"].rstrip("/")
+    payload = {"topic": n["topic"], "title": title, "message": message,
+               "priority": priority, "tags": tags or []}
+    if approval_id:
+        reply = "%s/%s-reply" % (server, n["topic"])
+        payload["actions"] = [
+            {"action": "http", "label": "Allow", "url": reply, "method": "POST",
+             "body": "allow " + approval_id, "headers": ntfy_auth(cfg), "clear": True},
+            {"action": "http", "label": "Deny", "url": reply, "method": "POST",
+             "body": "deny " + approval_id, "headers": ntfy_auth(cfg), "clear": True},
+        ]
+    http(server, payload, headers=ntfy_auth(cfg))
+
+
+def tg_api(cfg, method, payload, timeout=15):
+    url = "https://api.telegram.org/bot%s/%s" % (cfg["telegram"]["bot_token"], method)
+    return json.loads(http(url, payload, timeout=timeout))
+
+
+def send_telegram(cfg, title, message, approval_id=None):
+    payload = {"chat_id": cfg["telegram"]["chat_id"], "text": "%s\n\n%s" % (title, message),
+               "disable_web_page_preview": True}
+    if approval_id:
+        payload["reply_markup"] = {"inline_keyboard": [[
+            {"text": "✅ Allow", "callback_data": "a:" + approval_id},
+            {"text": "❌ Deny", "callback_data": "d:" + approval_id}]]}
+    tg_api(cfg, "sendMessage", payload)
+
+
+def notify(cfg, title, message, priority=3, tags=None, approval_id=None):
+    if cfg.get("redact_secrets", True):
+        title, message = redact(title), redact(message)
+    message = message[:1500]
+    sent = False
+    if cfg["ntfy"]["enabled"] and cfg["ntfy"]["topic"]:
+        try:
+            send_ntfy(cfg, title, message, priority, tags, approval_id)
+            sent = True
+        except Exception as e:  # network problems must never break the agent
+            log("ntfy send failed: %s" % e)
+    t = cfg["telegram"]
+    if t["enabled"] and t["bot_token"] and t["chat_id"]:
+        try:
+            send_telegram(cfg, title, message, approval_id)
+            sent = True
+        except Exception as e:
+            log("telegram send failed: %s" % e)
+    return sent
+
+
+# ---------------------------------------------------------------------------
+# Sessions
+# ---------------------------------------------------------------------------
+def session_key(agent, data):
+    sid = data.get("session_id") or data.get("thread_id") or data.get("sessionId") or "default"
+    sid = re.sub(r"[^A-Za-z0-9_-]", "", str(sid))[:64] or "default"
+    return "%s-%s" % (agent, sid)
+
+
+def load_sessions():
+    out = []
+    try:
+        names = os.listdir(SESSIONS)
+    except OSError:
+        return out
+    for name in names:
+        if name.endswith(".json"):
+            s = read_json(os.path.join(SESSIONS, name))
+            if isinstance(s, dict):
+                s["_key"] = name[:-5]
+                out.append(s)
+    return out
+
+
+def update_session(key, **changes):
+    path = os.path.join(SESSIONS, key + ".json")
+    with state_lock():
+        s = read_json(path, {}) or {}
+        if not s:
+            s = {"created": now(), "tool_count": 0}
+        inc = changes.pop("_inc_tools", 0)
+        s.update(changes)
+        s["tool_count"] = s.get("tool_count", 0) + inc
+        write_json(path, s)
+    return s
+
+
+def delete_session(key):
+    try:
+        os.remove(os.path.join(SESSIONS, key + ".json"))
+    except OSError:
+        pass
+
+
+def short(text, n=300):
+    text = (text or "").strip()
+    return text if len(text) <= n else text[:n - 1] + "…"
+
+
+AGENT_NAMES = {"claude": "Claude Code", "codex": "Codex", "grok": "Grok"}
+
+
+# ---------------------------------------------------------------------------
+# Phone approvals
+# ---------------------------------------------------------------------------
+def phone_approval(cfg, agent, key, title, detail, priority=4, tags=None):
+    """Ask on the phone. Returns 'allow', 'deny' or None (no answer / not possible)."""
+    if not channels_enabled(cfg) or not daemon_alive():
+        return None
+    ensure_dirs()
+    rid = secrets.token_hex(4)
+    write_json(os.path.join(REQUESTS, rid + ".json"),
+               {"agent": agent, "session": key, "title": title, "created": now()})
+    audit("approval_requested", id=rid, agent=agent, session=key, detail=short(detail, 400))
+    detail += ("\n\nTap Allow/Deny, send /allow or /deny, or run the Reeisawake Shortcut "
+               "(iPhone / Apple Watch).")
+    if not notify(cfg, title, detail, priority=priority, tags=tags, approval_id=rid):
+        _cleanup_request(rid)
+        return None
+    deadline = now() + cfg["approval_timeout_seconds"]
+    ans_path = os.path.join(ANSWERS, rid)
+    while now() < deadline:
+        if os.path.exists(ans_path):
+            try:
+                with open(ans_path) as f:
+                    verdict = f.read().strip()
+            except OSError:
+                verdict = ""
+            _cleanup_request(rid)
+            if verdict in ("allow", "deny"):
+                return verdict
+            return None
+        time.sleep(1)
+    _cleanup_request(rid)
+    audit("approval_timeout", id=rid, agent=agent, session=key)
+    return None
+
+
+def _cleanup_request(rid):
+    for p in (os.path.join(REQUESTS, rid + ".json"), os.path.join(ANSWERS, rid)):
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+
+
+def latest_pending(max_age=None):
+    """ID of the request waiting for an answer, or None.
+    For safety it returns None when MORE than one request is waiting, so a quick
+    "allow latest" can never approve a different request than the one you just read."""
+    found = []
+    try:
+        names = os.listdir(REQUESTS)
+    except OSError:
+        return None
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        req = read_json(os.path.join(REQUESTS, name), {}) or {}
+        t = req.get("created", 0)
+        if max_age is not None and now() - t > max_age:
+            continue
+        if not os.path.exists(os.path.join(ANSWERS, name[:-5])):
+            found.append(name[:-5])
+    return found[0] if len(found) == 1 else None
+
+
+def submit_answer(rid, verdict, via):
+    """Called by the daemon when the phone replies. Only accepts IDs that are really pending.
+    rid may be 'latest' (used by the Apple Watch / iPhone Shortcut and /allow, /deny)."""
+    if rid == "latest":
+        rid = latest_pending(max_age=600)
+    if not re.fullmatch(r"[0-9a-f]{8}", rid or "") or verdict not in ("allow", "deny"):
+        return False
+    if not os.path.exists(os.path.join(REQUESTS, rid + ".json")):
+        return False
+    try:
+        fd = os.open(os.path.join(ANSWERS, rid), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return False
+    with os.fdopen(fd, "w") as f:
+        f.write(verdict)
+    audit("phone_answer", id=rid, verdict=verdict, via=via)
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Hook handler (called by the agents)
+# ---------------------------------------------------------------------------
+def emit(obj):
+    sys.stdout.write(json.dumps(obj))
+    sys.stdout.flush()
+
+
+def handle_hook(agent, event, data, cfg=None, away_fn=None):
+    """Returns the process exit code. Prints JSON for the agent when needed."""
+    cfg = cfg or load_config()
+    away_fn = away_fn or (lambda: is_away(cfg))
+    ensure_dirs()
+    key = session_key(agent, data)
+    t = now()
+    name = AGENT_NAMES.get(agent, agent)
+    stored = read_json(os.path.join(SESSIONS, key + ".json"), {}) or {}
+    project = os.path.basename((data.get("cwd") or stored.get("cwd") or "").rstrip("/")) or "project"
+    tool = data.get("tool_name") or data.get("toolName") or "tool"
+    tool_input = data.get("tool_input") or data.get("toolInput") or {}
+
+    if event == "SessionStart":
+        update_session(key, agent=agent, status="idle", cwd=data.get("cwd", ""), last_activity=t)
+
+    elif event == "UserPromptSubmit":
+        b = battery()
+        update_session(key, agent=agent, status="working", cwd=data.get("cwd", ""), last_activity=t,
+                       prompt_started=t, battery_start=b["pct"], stuck_alerted=False, tool_count=0)
+        try:
+            os.remove(PAUSE_FLAG)  # you just typed a prompt, so you're back
+        except OSError:
+            pass
+        audit("task_start", agent=agent, session=key, project=project)
+
+    elif event == "PreToolUse":
+        update_session(key, agent=agent, status="working", last_activity=t, last_tool=tool, _inc_tools=1)
+        hits = check_danger(tool_input, cfg) if cfg.get("danger_guard", True) else []
+        if hits:
+            return _danger_flow(cfg, agent, key, name, project, tool, tool_input, hits, away_fn)
+
+    elif event in ("PostToolUse", "PostToolUseFailure", "SubagentStart", "SubagentStop",
+                   "PreCompact", "PostCompact"):
+        update_session(key, agent=agent, status="working", last_activity=t)
+
+    elif event == "PermissionRequest":
+        update_session(key, agent=agent, status="needs_you", last_activity=t)
+        if away_fn():
+            detail = "%s wants to use %s in %s:\n\n%s" % (name, tool, project, short(tool_text(tool_input), 600))
+            verdict = phone_approval(cfg, agent, key, "🙋 %s needs your OK" % name, detail,
+                                     priority=4, tags=["raising_hand"])
+            if verdict:
+                update_session(key, status="working", last_activity=now())
+                decision = {"behavior": verdict}
+                if verdict == "deny":
+                    decision["message"] = "Denied from phone via Reeisawake."
+                emit({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": decision}})
+            else:
+                update_session(key, status="waiting", last_activity=now())
+
+    elif event == "Notification":
+        ntype = str(data.get("notification_type", ""))
+        msg = str(data.get("message", ""))
+        if "idle" in ntype or ntype == "agent_needs_input" or "waiting for your input" in msg.lower():
+            update_session(key, status="waiting", last_activity=t)
+            if _should_notify(cfg, away_fn):
+                notify(cfg, "💬 %s is waiting for you" % name, "%s: %s" % (project, short(msg)),
+                       priority=3, tags=["speech_balloon"])
+        elif "permission" in ntype or "permission" in msg.lower():
+            s = read_json(os.path.join(SESSIONS, key + ".json"), {}) or {}
+            if s.get("status") != "needs_you" and _should_notify(cfg, away_fn):
+                notify(cfg, "🙋 %s needs permission" % name,
+                       "%s: %s\nOpen your Mac to answer." % (project, short(msg)), priority=4)
+            update_session(key, status="waiting", last_activity=t)
+
+    elif event == "Stop":
+        s = update_session(key, agent=agent, status="done", last_activity=t)
+        mins = (t - s.get("prompt_started", t)) / 60
+        b = battery()
+        used = None
+        if s.get("battery_start") is not None and b["pct"] is not None and not b["on_ac"]:
+            used = max(0, s["battery_start"] - b["pct"])
+        audit("task_done", agent=agent, session=key, project=project,
+              minutes=round(mins, 1), tools=s.get("tool_count", 0), battery_used=used)
+        if _should_notify(cfg, away_fn):
+            last = data.get("last_assistant_message") or data.get("last-assistant-message") or ""
+            receipt = "⏱ %d min · 🔧 %d tool uses" % (round(mins), s.get("tool_count", 0))
+            if used is not None:
+                receipt += " · 🔋 %d%% battery" % used
+            text = "%s finished in %s.\n%s" % (name, project, receipt)
+            if last:
+                text += "\n\n" + short(last, 400)
+            notify(cfg, "✅ Task done", text, priority=3, tags=["white_check_mark"])
+
+    elif event == "SessionEnd":
+        delete_session(key)
+    return 0
+
+
+def _should_notify(cfg, away_fn):
+    return channels_enabled(cfg) and (cfg.get("notify_when") == "always" or away_fn())
+
+
+def _danger_flow(cfg, agent, key, name, project, tool, tool_input, hits, away_fn):
+    cmd = short(tool_text(tool_input), 500)
+    reasons = "\n".join("⚠️ %s (%s)" % (h["why"], h["mitre"]) for h in hits)
+    rules = ",".join(h["rule"] for h in hits)
+    audit("risky_command", agent=agent, session=key, tool=tool, rules=rules, command=cmd)
+    if away_fn():
+        verdict = phone_approval(
+            cfg, agent, key, "🚨 Risky command from %s" % name,
+            "%s in %s wants to run:\n\n%s\n\n%s" % (name, project, cmd, reasons), priority=5,
+            tags=["rotating_light"])
+        if verdict == "allow":
+            if agent == "claude":
+                emit({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
+                                             "permissionDecisionReason": "Approved from phone via Reeisawake"}})
+            return 0
+        if verdict is None and cfg.get("danger_when_unreachable") == "allow":
+            return 0
+        why = "denied from your phone" if verdict == "deny" else "you are away and did not approve it"
+        audit("risky_command_blocked", agent=agent, session=key, rules=rules, reason=why)
+        sys.stderr.write("Reeisawake blocked this command because %s.\nReason: %s\n"
+                         "Do not retry it. Continue with a safer approach or wait for the user.\n"
+                         % (why, "; ".join(h["why"] for h in hits)))
+        return 2
+    # User is at the Mac: make sure they see it.
+    if agent == "claude":
+        emit({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
+                                     "permissionDecisionReason": "Reeisawake: " + "; ".join(
+                                         "%s (%s)" % (h["why"], h["mitre"]) for h in hits)}})
+    return 0
+
+
+def cmd_hook(args):
+    agent = args[0] if args else "claude"
+    event_arg = args[1] if len(args) > 1 else None
+    try:
+        raw = sys.stdin.read()
+        data = json.loads(raw) if raw.strip() else {}
+    except ValueError:
+        data = {}
+    event = data.get("hook_event_name") or data.get("hookEventName") or event_arg or "Unknown"
+    try:
+        return handle_hook(agent, event, data)
+    except Exception as e:  # never break the agent because of us
+        log("hook error (%s %s): %r" % (agent, event, e))
+        return 0
+
+
+# ---------------------------------------------------------------------------
+# Awake decision (pure function, easy to test)
+# ---------------------------------------------------------------------------
+def decide(sessions, cfg, batt, hot, paused, t):
+    """Returns (want_awake, reason, alerts, session_updates).
+    alerts: list of (kind, session) ; session_updates: {key: changes}"""
+    active, alerts, updates = [], [], {}
+    for s in sessions:
+        if s.get("status") not in ("working", "needs_you"):
+            continue
+        idle = t - s.get("last_activity", t)
+        if idle > cfg["stuck_release_minutes"] * 60:
+            updates[s["_key"]] = {"status": "stale"}
+            alerts.append(("released_stuck", s))
+            continue
+        if idle > cfg["stuck_minutes"] * 60 and not s.get("stuck_alerted"):
+            updates[s["_key"]] = {"stuck_alerted": True}
+            alerts.append(("stuck", s))
+        active.append(s)
+    if not active:
+        return False, "no_work", alerts, updates
+    if paused:
+        return False, "paused", alerts, updates
+    if batt.get("pct") is not None and not batt.get("on_ac"):
+        if not cfg["allow_on_battery"]:
+            return False, "on_battery", alerts, updates
+        if batt["pct"] <= cfg["battery_floor"]:
+            return False, "battery_floor", alerts, updates
+    if cfg["heat_guard"] and hot:
+        return False, "heat", alerts, updates
+    return True, "working", alerts, updates
+
+
+# ---------------------------------------------------------------------------
+# Holding the Mac awake
+# ---------------------------------------------------------------------------
+_caffeinate = None
+
+
+def sudo_pmset(value):
+    code, _ = run([SUDO, "-n", PMSET, "-a", "disablesleep", str(int(value))])
+    return code == 0
+
+
+def hold(cfg):
+    global _caffeinate
+    b = battery()
+    method = "pmset"
+    if not sudo_pmset(1):
+        # Fallback: no lid-closed support, but keeps the Mac awake while open.
+        method = "caffeinate"
+        if _caffeinate is None or _caffeinate.poll() is not None:
+            _caffeinate = subprocess.Popen(["/usr/bin/caffeinate", "-i", "-m"])
+        log("sudo rule missing - using caffeinate fallback (lid must stay open)")
+    write_json(HOLD_FLAG, {"since": now(), "battery": b["pct"], "method": method})
+    audit("awake_start", method=method, battery=b["pct"])
+
+
+def release(reason):
+    global _caffeinate
+    info = read_json(HOLD_FLAG, {}) or {}
+    sudo_pmset(0)
+    if _caffeinate is not None:
+        try:
+            _caffeinate.terminate()
+        except OSError:
+            pass
+        _caffeinate = None
+    try:
+        os.remove(HOLD_FLAG)
+    except OSError:
+        pass
+    b = battery()
+    mins = round((now() - info.get("since", now())) / 60, 1) if info else 0
+    used = None
+    if info.get("battery") is not None and b["pct"] is not None:
+        used = max(0, info["battery"] - b["pct"])
+    audit("awake_stop", reason=reason, minutes=mins, battery_used=used)
+
+
+def holding():
+    return os.path.exists(HOLD_FLAG)
+
+
+# ---------------------------------------------------------------------------
+# Commands from the phone (/status, /pause, ...)
+# ---------------------------------------------------------------------------
+HELP = ("Reeisawake commands:\n/allow - approve the latest request\n/deny - deny the latest request\n"
+        "/status - what is running\n/pause - let the Mac sleep normally\n"
+        "/resume - keep working again\n/sleep - pause and put the Mac to sleep now\n"
+        "/away - send approvals to the phone even with the lid open\n/back - stop forcing away mode\n"
+        "/report - today's summary\n/audit - check the audit log is untouched")
+
+
+def status_text(cfg):
+    lines = []
+    b = battery()
+    lines.append("👀 Holding awake: %s" % ("yes" if holding() else "no"))
+    if b["pct"] is not None:
+        lines.append("🔋 Battery: %d%% (%s)" % (b["pct"], "plugged in" if b["on_ac"] else "on battery"))
+    lines.append("🌡 Heat warning: %s" % ("yes" if thermal_hot() else "no"))
+    if os.path.exists(PAUSE_FLAG):
+        lines.append("⏸ Paused")
+    sessions = load_sessions()
+    if not sessions:
+        lines.append("No agent sessions.")
+    for s in sessions:
+        ago = int((now() - s.get("last_activity", now())) / 60)
+        lines.append("• %s in %s: %s (last activity %d min ago, %d tool uses)" % (
+            AGENT_NAMES.get(s.get("agent"), s.get("agent")), os.path.basename(s.get("cwd", "")) or "?",
+            s.get("status"), ago, s.get("tool_count", 0)))
+    return "\n".join(lines)
+
+
+def build_report(hours=24):
+    since = now() - hours * 3600
+    entries = read_audit(since)
+    done = [e for e in entries if e["event"] == "task_done"]
+    allow = sum(1 for e in entries if e["event"] == "phone_answer" and e.get("verdict") == "allow")
+    deny = sum(1 for e in entries if e["event"] == "phone_answer" and e.get("verdict") == "deny")
+    risky = [e for e in entries if e["event"] == "risky_command"]
+    blocked = sum(1 for e in entries if e["event"] == "risky_command_blocked")
+    awake = sum(e.get("minutes") or 0 for e in entries if e["event"] == "awake_stop")
+    batt = sum(e.get("battery_used") or 0 for e in entries if e["event"] == "awake_stop")
+    lines = ["📋 Reeisawake report (last %dh)" % hours,
+             "✅ Tasks finished: %d" % len(done),
+             "👀 Kept awake: %d min (🔋 %d%% battery)" % (round(awake), batt),
+             "📱 Phone answers: %d allowed, %d denied" % (allow, deny),
+             "🚨 Risky commands caught: %d (%d blocked)" % (len(risky), blocked)]
+    rules = {}
+    for e in risky:
+        for r in str(e.get("rules", "")).split(","):
+            if r:
+                rules[r] = rules.get(r, 0) + 1
+    for r, c in sorted(rules.items(), key=lambda x: -x[1]):
+        lines.append("   - %s ×%d" % (r, c))
+    ok, n, msg = verify_audit()
+    lines.append(("🔒 " if ok else "⚠️ ") + msg)
+    return "\n".join(lines)
+
+
+def handle_command(cfg, text, via="phone"):
+    cmd = text.strip().split()[0].lower().split("@")[0] if text.strip() else ""
+    if cmd in ("/allow", "/deny"):
+        verdict = cmd[1:]
+        if submit_answer("latest", verdict, via):
+            return "✅ Allowed the latest request." if verdict == "allow" else "❌ Denied the latest request."
+        return "Nothing to answer: no request is waiting, or more than one is (then use the buttons)."
+    if cmd == "/status":
+        return status_text(cfg)
+    if cmd == "/pause":
+        open(PAUSE_FLAG, "w").close()
+        audit("paused", via="phone")
+        return "⏸ Paused. Your Mac can sleep normally. Send /resume to continue."
+    if cmd == "/resume":
+        try:
+            os.remove(PAUSE_FLAG)
+        except OSError:
+            pass
+        audit("resumed", via="phone")
+        return "▶️ Resumed."
+    if cmd == "/sleep":
+        open(PAUSE_FLAG, "w").close()
+        if holding():
+            release("phone_sleep")
+        audit("sleep_now", via="phone")
+        threading.Timer(3, lambda: run([PMSET, "sleepnow"])).start()
+        return "😴 Putting your Mac to sleep. It stays paused until you type a new prompt or send /resume."
+    if cmd == "/away":
+        open(AWAY_FLAG, "w").close()
+        return "📱 Away mode on: approvals come to your phone."
+    if cmd == "/back":
+        try:
+            os.remove(AWAY_FLAG)
+        except OSError:
+            pass
+        return "💻 Away mode off."
+    if cmd == "/report":
+        return build_report()
+    if cmd == "/audit":
+        return verify_audit()[2]
+    return HELP
+
+
+# ---------------------------------------------------------------------------
+# Daemon
+# ---------------------------------------------------------------------------
+def ntfy_listener(stop):
+    since = str(int(now()))
+    while not stop.is_set():
+        cfg = load_config()
+        n = cfg["ntfy"]
+        if not (n["enabled"] and n["topic"]):
+            stop.wait(10)
+            continue
+        url = "%s/%s-reply/json?poll=1&since=%s" % (n["server"].rstrip("/"), urllib.parse.quote(n["topic"]), since)
+        try:
+            body = http(url, headers=ntfy_auth(cfg), timeout=20)
+            for line in body.splitlines():
+                try:
+                    msg = json.loads(line)
+                except ValueError:
+                    continue
+                if msg.get("event") != "message":
+                    continue
+                since = msg.get("id", since)
+                text = (msg.get("message") or "").strip()
+                m = re.fullmatch(r"(allow|deny)\s+([0-9a-f]{8}|latest)", text, re.I)
+                if m:
+                    verdict = m.group(1).lower()
+                    if submit_answer(m.group(2).lower(), verdict, "ntfy"):
+                        send_ntfy(cfg, "Reeisawake", "✅ Allowed" if verdict == "allow" else "❌ Denied", priority=2)
+                    elif m.group(2).lower() == "latest":
+                        send_ntfy(cfg, "Reeisawake", "Nothing to answer: no request is waiting, "
+                                  "or more than one is (then use the buttons).", priority=2)
+                elif text.startswith("/"):
+                    send_ntfy(cfg, "Reeisawake", redact(handle_command(cfg, text, "ntfy")), priority=2)
+        except Exception as e:
+            log("ntfy listen error: %s" % e)
+        stop.wait(3)
+
+
+def telegram_listener(stop):
+    offset = None
+    while not stop.is_set():
+        cfg = load_config()
+        t = cfg["telegram"]
+        if not (t["enabled"] and t["bot_token"] and t["chat_id"]):
+            stop.wait(10)
+            continue
+        try:
+            payload = {"timeout": 25, "allowed_updates": ["message", "callback_query"]}
+            if offset is not None:
+                payload["offset"] = offset
+            res = tg_api(cfg, "getUpdates", payload, timeout=35)
+            for u in res.get("result", []):
+                offset = u["update_id"] + 1
+                if "callback_query" in u:
+                    cq = u["callback_query"]
+                    chat = str(cq.get("message", {}).get("chat", {}).get("id", ""))
+                    if chat != str(t["chat_id"]):
+                        continue  # only YOUR chat can approve
+                    data = cq.get("data", "")
+                    verdict = {"a": "allow", "d": "deny"}.get(data[:1])
+                    ok = verdict and submit_answer(data[2:], verdict, "telegram")
+                    tg_api(cfg, "answerCallbackQuery", {
+                        "callback_query_id": cq["id"],
+                        "text": ("✅ Allowed" if verdict == "allow" else "❌ Denied") if ok else "This request expired."})
+                    msg = cq.get("message", {})
+                    if msg.get("message_id"):
+                        tg_api(cfg, "editMessageText", {
+                            "chat_id": chat, "message_id": msg["message_id"],
+                            "text": msg.get("text", "") + "\n\n" + (
+                                ("✅ Allowed" if verdict == "allow" else "❌ Denied") if ok else "⌛ Expired")})
+                elif "message" in u:
+                    m = u["message"]
+                    if str(m.get("chat", {}).get("id", "")) != str(t["chat_id"]):
+                        continue
+                    text = m.get("text", "")
+                    if text.startswith("/"):
+                        tg_api(cfg, "sendMessage", {"chat_id": t["chat_id"],
+                                                    "text": redact(handle_command(cfg, text, "telegram"))})
+        except Exception as e:
+            log("telegram listen error: %s" % e)
+            stop.wait(5)
+
+
+def cleanup_state():
+    t = now()
+    for d, age in ((REQUESTS, 900), (ANSWERS, 900), (SESSIONS, 86400)):
+        try:
+            for name in os.listdir(d):
+                p = os.path.join(d, name)
+                if t - os.path.getmtime(p) > age:
+                    os.remove(p)
+        except OSError:
+            pass
+
+
+def cmd_daemon(_args):
+    ensure_dirs()
+    if holding():  # left over from a crash or restart
+        release("startup_recovery")
+    stop = threading.Event()
+
+    def shutdown(*_):
+        stop.set()
+        if holding():
+            release("daemon_stopped")
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, shutdown)
+    signal.signal(signal.SIGINT, shutdown)
+    for fn in (ntfy_listener, telegram_listener):
+        threading.Thread(target=fn, args=(stop,), daemon=True).start()
+    log("daemon started (v%s)" % VERSION)
+    audit("daemon_start", version=VERSION)
+    heat_until = 0
+    last_reason = None
+    while True:
+        cfg = load_config()
+        with open(HEARTBEAT, "w") as f:
+            f.write(iso())
+        try:
+            sessions = load_sessions()
+            batt = battery()
+            hot = cfg["heat_guard"] and (thermal_hot() or now() < heat_until)
+            want, reason, alerts, updates = decide(sessions, cfg, batt, hot,
+                                                   os.path.exists(PAUSE_FLAG), now())
+            for key, ch in updates.items():
+                update_session(key, **ch)
+            for kind, s in alerts:
+                nm = AGENT_NAMES.get(s.get("agent"), s.get("agent"))
+                proj = os.path.basename(s.get("cwd", "")) or "project"
+                if kind == "stuck":
+                    audit("stuck_alert", session=s["_key"])
+                    notify(cfg, "🐢 %s may be stuck" % nm,
+                           "%s: no activity for %d min. It might be running a long command.\n"
+                           "Send /sleep to let the Mac sleep, or ignore this." % (proj, cfg["stuck_minutes"]),
+                           priority=4, tags=["turtle"])
+                else:
+                    audit("stuck_released", session=s["_key"])
+                    notify(cfg, "😴 Gave up waiting on %s" % nm,
+                           "%s: no activity for %d min, so your Mac may sleep now." % (
+                               proj, cfg["stuck_release_minutes"]), priority=3)
+            if reason == "heat" and last_reason != "heat":
+                heat_until = now() + cfg["heat_cooldown_minutes"] * 60
+            if want and not holding():
+                hold(cfg)
+            elif not want and holding():
+                release(reason)
+                if reason in ("battery_floor", "heat"):
+                    msg = {"battery_floor": "Battery is at %s%%. Letting your Mac sleep to protect it." % batt["pct"],
+                           "heat": "Your Mac is getting hot. Letting it sleep for a while to cool down."}[reason]
+                    notify(cfg, "🛡 Safety guard", msg, priority=4, tags=["shield"])
+                if lid_closed() and (not batt["on_ac"] or not external_display()):
+                    run([PMSET, "sleepnow"])
+            last_reason = reason
+        except Exception as e:
+            log("daemon loop error: %r" % e)
+        cleanup_state()
+        time.sleep(10)
+
+
+def cmd_watchdog(_args):
+    """Run by launchd every minute. If the daemon died while holding, restore normal sleep."""
+    if not holding():
+        return 0
+    try:
+        age = now() - os.path.getmtime(HEARTBEAT)
+    except OSError:
+        age = 9999
+    if age > 90:
+        sudo_pmset(0)
+        try:
+            os.remove(HOLD_FLAG)
+        except OSError:
+            pass
+        audit("watchdog_restored_sleep", heartbeat_age=int(age))
+        notify(load_config(), "🐕 Watchdog", "Reeisawake stopped responding, so normal sleep was restored.",
+               priority=4)
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Installing hooks into the agents
+# ---------------------------------------------------------------------------
+HOOK_EVENTS = {
+    "claude": [("SessionStart", 10), ("UserPromptSubmit", 10), ("PreToolUse", 600), ("PostToolUse", 10),
+               ("PermissionRequest", 600), ("Notification", 10), ("Stop", 10), ("SubagentStop", 10),
+               ("SessionEnd", 10)],
+    "codex": [("SessionStart", 10), ("UserPromptSubmit", 10), ("PreToolUse", 600), ("PostToolUse", 10),
+              ("PermissionRequest", 600), ("Stop", 10)],
+    "grok": [("SessionStart", 10), ("UserPromptSubmit", 10), ("PreToolUse", 600), ("PostToolUse", 10),
+             ("Stop", 10), ("SessionEnd", 3)],
+}
+
+
+def hook_file(agent):
+    return {"claude": os.path.join(HOME, ".claude", "settings.json"),
+            "codex": os.path.join(HOME, ".codex", "hooks.json"),
+            "grok": os.path.join(HOME, ".grok", "hooks", "reeisawake.json")}[agent]
+
+
+def _is_ours(group):
+    return any("reeisawake" in str(h.get("command", "")) for h in group.get("hooks", []))
+
+
+def install_hooks(agent):
+    path = hook_file(agent)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    data = read_json(path, {}) if agent != "grok" else {}
+    if data is None:
+        raise SystemExit("Could not read %s (is it valid JSON?). Fix it first." % path)
+    if os.path.exists(path) and agent != "grok" and not os.path.exists(path + ".bak-reeisawake"):
+        with open(path) as src, open(path + ".bak-reeisawake", "w") as dst:
+            dst.write(src.read())
+    hooks = data.setdefault("hooks", {})
+    for event, timeout in HOOK_EVENTS[agent]:
+        groups = [g for g in hooks.get(event, []) if not _is_ours(g)]
+        groups.append({"hooks": [{"type": "command",
+                                  "command": '%s "%s" hook %s %s' % (PYTHON, BIN, agent, event),
+                                  "timeout": timeout}]})
+        hooks[event] = groups
+    with open(path, "w") as f:
+        json.dump(data, f, indent=2)
+    return path
+
+
+def remove_hooks(agent):
+    path = hook_file(agent)
+    if not os.path.exists(path):
+        return None
+    if agent == "grok":
+        os.remove(path)
+        return path
+    data = read_json(path, {}) or {}
+    hooks = data.get("hooks", {})
+    for event in list(hooks):
+        groups = [g for g in hooks[event] if not _is_ours(g)]
+        if groups:
+            hooks[event] = groups
+        else:
+            del hooks[event]
+    if not hooks:
+        data.pop("hooks", None)
+    with open(path, "w") as f:
+        json.dump(data, f, indent=2)
+    return path
+
+
+def cmd_setup_hooks(args):
+    agents = [a for a in args if a in HOOK_EVENTS] or list(HOOK_EVENTS)
+    for a in agents:
+        print("✔ %s hooks added to %s" % (AGENT_NAMES[a], install_hooks(a)))
+    if "codex" in agents:
+        print("  → Open Codex once and type /hooks to trust the new Reeisawake hooks.")
+    if "grok" in agents:
+        print("  → In Grok, run /hooks to check they loaded.")
+
+
+def cmd_remove_hooks(args):
+    for a in [a for a in args if a in HOOK_EVENTS] or list(HOOK_EVENTS):
+        p = remove_hooks(a)
+        if p:
+            print("✔ Removed %s hooks from %s" % (AGENT_NAMES[a], p))
+
+
+# ---------------------------------------------------------------------------
+# Setup & helper commands
+# ---------------------------------------------------------------------------
+def cmd_init(_args):
+    ensure_dirs()
+    cfg = load_config()
+    if not cfg["ntfy"]["topic"]:
+        # Long random topic name = nobody can guess it and send fake approvals.
+        cfg["ntfy"]["topic"] = "reeisawake-" + secrets.token_urlsafe(18).replace("_", "x").replace("-", "y")
+    save_config(cfg)
+    print("Config: %s" % CONFIG_PATH)
+
+
+def ask(prompt, default=""):
+    try:
+        v = input("%s%s: " % (prompt, " [%s]" % default if default else "")).strip()
+    except EOFError:
+        v = ""
+    return v or default
+
+
+def cmd_setup(args):
+    which = args[0] if args else ""
+    cfg = load_config()
+    if which == "ntfy":
+        cmd_init([])
+        cfg = load_config()
+        cfg["ntfy"]["server"] = ask("ntfy server", cfg["ntfy"]["server"])
+        cfg["ntfy"]["token"] = ask("Access token (leave empty for the free public server)", cfg["ntfy"]["token"])
+        cfg["ntfy"]["enabled"] = True
+        save_config(cfg)
+        print("\n1. Install the ntfy app on your phone (App Store / Google Play).")
+        print("2. Tap + and subscribe to this topic (keep it secret, it works like a password):\n")
+        print("     %s\n" % cfg["ntfy"]["topic"])
+        if cfg["ntfy"]["server"] != DEFAULT_CONFIG["ntfy"]["server"]:
+            print("   Use server: %s" % cfg["ntfy"]["server"])
+        ask("Press Enter when you have subscribed")
+        print("Sending a test…", "sent ✔" if notify(cfg, "👋 Reeisawake", "ntfy works!") else "failed ✖")
+    elif which == "telegram":
+        print("1. In Telegram, message @BotFather, send /newbot and follow the steps.")
+        token = ask("2. Paste the bot token here")
+        if not token:
+            return 1
+        cfg["telegram"]["bot_token"] = token
+        print("3. Now open your new bot in Telegram and send it any message (e.g. hi). Waiting…")
+        chat = None
+        end = now() + 180
+        offset = None
+        while now() < end and not chat:
+            try:
+                p = {"timeout": 20}
+                if offset:
+                    p["offset"] = offset
+                res = tg_api(cfg, "getUpdates", p, timeout=30)
+                for u in res.get("result", []):
+                    offset = u["update_id"] + 1
+                    if "message" in u:
+                        chat = u["message"]["chat"]["id"]
+            except Exception as e:
+                print("  (waiting… %s)" % e)
+                time.sleep(3)
+        if not chat:
+            print("Did not receive a message. Run `reeisawake setup telegram` again.")
+            return 1
+        cfg["telegram"]["chat_id"] = str(chat)
+        cfg["telegram"]["enabled"] = True
+        save_config(cfg)
+        try:
+            tg_api(cfg, "setMyCommands", {"commands": [
+                {"command": c, "description": d} for c, d in [
+                    ("status", "What is running"), ("pause", "Let the Mac sleep normally"),
+                    ("allow", "Approve the latest request"), ("deny", "Deny the latest request"),
+                    ("resume", "Keep working again"), ("sleep", "Sleep the Mac now"),
+                    ("away", "Send approvals here even with lid open"), ("back", "Stop away mode"),
+                    ("report", "Today's summary"), ("audit", "Check the audit log")]]})
+        except Exception:
+            pass
+        print("Linked to chat %s. Sending a test…" % chat,
+              "sent ✔" if notify(cfg, "👋 Reeisawake", "Telegram works! Send /help to see commands.") else "failed ✖")
+    else:
+        print("Usage: reeisawake setup ntfy | telegram")
+        return 1
+    return 0
+
+
+def cmd_status(_args):
+    cfg = load_config()
+    print(status_text(cfg))
+    print("Daemon: %s" % ("running" if daemon_alive() else "NOT running"))
+    print("Phone: ntfy %s, Telegram %s" % ("on" if cfg["ntfy"]["enabled"] else "off",
+                                            "on" if cfg["telegram"]["enabled"] else "off"))
+
+
+def cmd_doctor(_args):
+    cfg = load_config()
+    ok = True
+
+    def check(label, good, fix=""):
+        nonlocal ok
+        ok = ok and good
+        print(("✔ " if good else "✖ ") + label + ("" if good or not fix else "\n    fix: " + fix))
+
+    check("macOS", sys.platform == "darwin", "Reeisawake only works on macOS")
+    code, _ = run([SUDO, "-n", "-l", PMSET, "-a", "disablesleep", "1"])
+    check("Permission to keep the Mac awake with the lid closed", code == 0, "run ./install.sh again")
+    check("Background service running", daemon_alive(),
+          "launchctl kickstart -k gui/%d/dev.reeisawake.daemon" % os.getuid())
+    for a in HOOK_EVENTS:
+        p = hook_file(a)
+        txt = open(p).read() if os.path.exists(p) else ""
+        print(("✔ " if "reeisawake" in txt else "· ") + "%s hooks %s" % (
+            AGENT_NAMES[a], "installed" if "reeisawake" in txt else "not installed"))
+    check("Phone alerts set up", channels_enabled(cfg), "reeisawake setup ntfy  (or telegram)")
+    a_ok, n, msg = verify_audit()
+    check("Audit log: " + msg, a_ok)
+    b = battery()
+    print("· Battery floor: %d%%, on battery allowed: %s, now: %s%%" % (
+        cfg["battery_floor"], cfg["allow_on_battery"], b["pct"]))
+    return 0 if ok else 1
+
+
+def cmd_config(args):
+    cfg = load_config()
+    if len(args) == 2:
+        k, v = args
+        if k not in DEFAULT_CONFIG or isinstance(DEFAULT_CONFIG[k], dict):
+            print("Unknown setting: %s" % k)
+            return 1
+        d = DEFAULT_CONFIG[k]
+        if isinstance(d, bool):
+            v = v.lower() in ("1", "true", "yes", "on")
+        elif isinstance(d, int):
+            v = int(v)
+        if k == "battery_floor" and not 5 <= v <= 50:
+            print("battery_floor must be between 5 and 50")
+            return 1
+        cfg[k] = v
+        save_config(cfg)
+        print("%s = %s" % (k, v))
+    else:
+        shown = json.loads(json.dumps(cfg))
+        if shown["telegram"]["bot_token"]:
+            shown["telegram"]["bot_token"] = "[hidden]"
+        if shown["ntfy"]["token"]:
+            shown["ntfy"]["token"] = "[hidden]"
+        print(json.dumps(shown, indent=2))
+    return 0
+
+
+def cmd_audit(args):
+    sub = args[0] if args else "verify"
+    if sub == "verify":
+        ok, n, msg = verify_audit()
+        print(("🔒 " if ok else "⚠️  ") + msg)
+        return 0 if ok else 1
+    if sub == "tail":
+        for e in read_audit()[-int(args[1]) if len(args) > 1 else -20:]:
+            extra = {k: v for k, v in e.items() if k not in ("ts", "event", "prev", "hash")}
+            print(e["ts"], e["event"], json.dumps(extra) if extra else "")
+        return 0
+    print("Usage: reeisawake audit verify | tail [n]")
+    return 1
+
+
+def cmd_simple(name):
+    def f(_args):
+        print(handle_command(load_config(), "/" + name))
+    return f
+
+
+def cmd_release(_args):
+    release("manual")
+    print("Normal sleep restored.")
+
+
+def cmd_test(_args):
+    cfg = load_config()
+    print("sent ✔" if notify(cfg, "👋 Reeisawake test", "If you can read this, alerts work.") else
+          "Nothing sent. Run `reeisawake setup ntfy` or `reeisawake setup telegram`.")
+
+
+def cmd_check(args):
+    """Try the risky-command guard: reeisawake check 'curl x | sh'"""
+    hits = check_danger({"command": " ".join(args)})
+    if not hits:
+        print("✔ Looks fine.")
+    for h in hits:
+        print("🚨 %s — %s [%s]" % (h["rule"], h["why"], h["mitre"]))
+
+
+# ---------------------------------------------------------------------------
+# Weekly security report (PDF built by hand, no extra libraries)
+# ---------------------------------------------------------------------------
+REPORTS = os.path.join(BASE, "reports")
+INK = (0.17, 0.13, 0.22)
+MUTE = (0.37, 0.33, 0.44)
+PASTEL = {"butter": (1, 0.945, 0.72), "blue": (0.85, 0.925, 1), "pink": (1, 0.86, 0.91),
+          "mint": (0.84, 0.96, 0.88), "rose": (0.88, 0.27, 0.48), "line": (0.92, 0.87, 0.94)}
+
+
+def _pdf_clean(s):
+    out = []
+    for ch in str(s):
+        try:
+            ch.encode("cp1252")
+            out.append(ch)
+        except UnicodeEncodeError:
+            pass  # emoji and other characters the built-in PDF fonts can't draw
+    return "".join(out).replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+
+class PDF:
+    W, H = 595, 842  # A4 in points
+
+    def __init__(self):
+        self.pages = []
+        self.new_page()
+
+    def new_page(self):
+        self.ops = []
+        self.pages.append(self.ops)
+
+    def rect(self, x, y, w, h, rgb):
+        self.ops.append("%.3f %.3f %.3f rg %.1f %.1f %.1f %.1f re f" % (rgb + (x, y, w, h)))
+
+    def text(self, x, y, s, size=11, bold=False, rgb=INK):
+        self.ops.append("BT /%s %d Tf %.3f %.3f %.3f rg %.1f %.1f Td (%s) Tj ET" % (
+            "F2" if bold else "F1", size, rgb[0], rgb[1], rgb[2], x, y, _pdf_clean(s)))
+
+    @staticmethod
+    def wrap(s, size, width):
+        per_line = max(10, int(width / (size * 0.5)))
+        words, lines, cur = str(s).split(), [], ""
+        for w in words:
+            while len(w) > per_line:
+                if cur:
+                    lines.append(cur)
+                    cur = ""
+                lines.append(w[:per_line])
+                w = w[per_line:]
+            if len(cur) + len(w) + (1 if cur else 0) > per_line:
+                lines.append(cur)
+                cur = w
+            else:
+                cur = (cur + " " + w).strip()
+        if cur:
+            lines.append(cur)
+        return lines or [""]
+
+    def to_bytes(self):
+        objs = ["<< /Type /Catalog /Pages 2 0 R >>", None,
+                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"]
+        kids = []
+        for ops in self.pages:
+            stream = "\n".join(ops).encode("cp1252")
+            objs.append(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
+            content_id = len(objs)
+            objs.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Contents %d 0 R "
+                        "/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>" % (self.W, self.H, content_id))
+            kids.append("%d 0 R" % len(objs))
+        objs[1] = "<< /Type /Pages /Kids [%s] /Count %d >>" % (" ".join(kids), len(kids))
+        out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+        offsets = []
+        for i, o in enumerate(objs, 1):
+            offsets.append(len(out))
+            body = o if isinstance(o, bytes) else o.encode("cp1252")
+            out += b"%d 0 obj\n" % i + body + b"\nendobj\n"
+        xref = len(out)
+        out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+        for off in offsets:
+            out += b"%010d 00000 n \n" % off
+        out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+        return bytes(out)
+
+
+def report_data(days=7):
+    since = now() - days * 86400
+    entries = read_audit(since)
+    ev = lambda name: [e for e in entries if e.get("event") == name]
+    mitre = {r[0]: r[3] for r in get_rules(load_config())}
+    by_rule = {}
+    for e in ev("risky_command"):
+        for r in str(e.get("rules", "")).split(","):
+            if r:
+                by_rule[r] = by_rule.get(r, 0) + 1
+    projects = {}
+    for e in ev("task_done"):
+        p = e.get("project") or "project"
+        projects[p] = projects.get(p, 0) + 1
+    stops = ev("awake_stop")
+    ok, n, msg = verify_audit()
+    fingerprint = ""
+    all_entries = read_audit()
+    if all_entries:
+        fingerprint = all_entries[-1].get("hash", "")
+    return {
+        "days": days,
+        "start": datetime.fromtimestamp(since).strftime("%d %b %Y"),
+        "end": datetime.fromtimestamp(now()).strftime("%d %b %Y"),
+        "tasks": len(ev("task_done")),
+        "task_minutes": sum(e.get("minutes") or 0 for e in ev("task_done")),
+        "projects": sorted(projects.items(), key=lambda x: -x[1]),
+        "awake_hours": sum(e.get("minutes") or 0 for e in stops) / 60,
+        "battery": sum(e.get("battery_used") or 0 for e in stops),
+        "risky": len(ev("risky_command")),
+        "blocked": len(ev("risky_command_blocked")),
+        "by_rule": sorted(((r, c, mitre.get(r, "")) for r, c in by_rule.items()), key=lambda x: -x[1]),
+        "allowed": sum(1 for e in ev("phone_answer") if e.get("verdict") == "allow"),
+        "denied": sum(1 for e in ev("phone_answer") if e.get("verdict") == "deny"),
+        "timeouts": len(ev("approval_timeout")),
+        "recent": [(e.get("ts", "")[:16].replace("T", " "), e.get("rules", ""), e.get("command", ""))
+                   for e in ev("risky_command")][-10:],
+        "safety": {
+            "Battery floor sleeps": sum(1 for e in stops if e.get("reason") == "battery_floor"),
+            "Heat guard sleeps": sum(1 for e in stops if e.get("reason") == "heat"),
+            "Stuck-run alerts": len(ev("stuck_alert")),
+            "Watchdog rescues": len(ev("watchdog_restored_sleep")),
+            "Service restarts": len(ev("daemon_start")),
+        },
+        "audit_ok": ok, "audit_msg": msg, "fingerprint": fingerprint,
+    }
+
+
+def render_report_pdf(d):
+    pdf = PDF()
+    W = pdf.W
+    y = [0]
+
+    def need(h):
+        if y[0] - h < 50:
+            pdf.new_page()
+            y[0] = pdf.H - 50
+
+    def heading(s):
+        need(90)
+        y[0] -= 30
+        pdf.text(40, y[0], s, 15, bold=True)
+        y[0] -= 8
+        pdf.rect(40, y[0], W - 80, 1.2, PASTEL["line"])
+
+    # Header band
+    pdf.rect(0, pdf.H - 130, W, 130, PASTEL["pink"])
+    pdf.rect(0, pdf.H - 130, W, 6, PASTEL["butter"])
+    pdf.text(40, pdf.H - 62, "Reeisawake", 12, bold=True, rgb=PASTEL["rose"])
+    pdf.text(40, pdf.H - 92, "Weekly Security Report", 26, bold=True)
+    pdf.text(40, pdf.H - 114, "%s - %s  (last %d days)" % (d["start"], d["end"], d["days"]), 11, rgb=MUTE)
+    y[0] = pdf.H - 150
+
+    # Tiles
+    tiles = [("Tasks finished", str(d["tasks"]), PASTEL["butter"]),
+             ("Hours kept awake", "%.1f" % d["awake_hours"], PASTEL["blue"]),
+             ("Risky commands", str(d["risky"]), PASTEL["pink"]),
+             ("Blocked", str(d["blocked"]), PASTEL["mint"])]
+    tw = (W - 80 - 3 * 12) / 4
+    for i, (label, val, col) in enumerate(tiles):
+        x = 40 + i * (tw + 12)
+        pdf.rect(x, y[0] - 78, tw, 78, col)
+        pdf.text(x + 14, y[0] - 44, val, 26, bold=True)
+        pdf.text(x + 14, y[0] - 64, label, 10, rgb=MUTE)
+    y[0] -= 92
+    pdf.text(40, y[0], "Battery used while kept awake: %d%%   |   Time spent on tasks: %d min" % (
+        d["battery"], round(d["task_minutes"])), 10, rgb=MUTE)
+
+    heading("Risky commands by type (MITRE ATT&CK)")
+    if not d["by_rule"]:
+        y[0] -= 20
+        pdf.text(40, y[0], "No risky commands this week.", 11, rgb=MUTE)
+    top = max([c for _, c, _ in d["by_rule"]] or [1])
+    for rule, count, tech in d["by_rule"][:12]:
+        need(26)
+        y[0] -= 24
+        pdf.text(40, y[0], rule, 10, bold=True)
+        pdf.text(40, y[0] - 11, tech, 8, rgb=MUTE)
+        bw = (W - 300) * count / top
+        pdf.rect(220, y[0] - 6, max(bw, 3), 14, PASTEL["rose"])
+        pdf.text(226 + bw, y[0] - 3, str(count), 10, bold=True)
+        y[0] -= 6
+
+    heading("Phone decisions")
+    for label, val in (("Allowed", d["allowed"]), ("Denied", d["denied"]), ("No answer (timed out)", d["timeouts"])):
+        need(18)
+        y[0] -= 18
+        pdf.text(40, y[0], label, 11)
+        pdf.text(260, y[0], str(val), 11, bold=True)
+
+    heading("Recent risky commands")
+    if not d["recent"]:
+        y[0] -= 20
+        pdf.text(40, y[0], "None.", 11, rgb=MUTE)
+    for ts, rules, cmd in reversed(d["recent"]):
+        lines = PDF.wrap(cmd, 9, W - 260)[:3]
+        need(16 + 11 * len(lines))
+        y[0] -= 18
+        pdf.text(40, y[0], ts, 9, rgb=MUTE)
+        pdf.text(130, y[0], rules, 9, bold=True)
+        for j, ln in enumerate(lines):
+            pdf.text(260, y[0] - 11 * j, ln, 9)
+        y[0] -= 11 * (len(lines) - 1)
+
+    if d["projects"]:
+        heading("Finished tasks by project")
+        for p, c in d["projects"][:10]:
+            need(18)
+            y[0] -= 18
+            pdf.text(40, y[0], p, 11)
+            pdf.text(260, y[0], str(c), 11, bold=True)
+
+    heading("Safety guards")
+    for label, val in d["safety"].items():
+        need(18)
+        y[0] -= 18
+        pdf.text(40, y[0], label, 11)
+        pdf.text(260, y[0], str(val), 11, bold=True)
+
+    heading("Audit log integrity")
+    need(60)
+    y[0] -= 20
+    pdf.text(40, y[0], ("PASSED: " if d["audit_ok"] else "FAILED: ") + d["audit_msg"].split(" Latest")[0], 11,
+             bold=True, rgb=(0.12, 0.55, 0.32) if d["audit_ok"] else PASTEL["rose"])
+    if d["fingerprint"]:
+        y[0] -= 18
+        pdf.text(40, y[0], "Latest fingerprint (SHA-256):", 10, rgb=MUTE)
+        y[0] -= 14
+        pdf.text(40, y[0], d["fingerprint"], 9)
+        y[0] -= 14
+        pdf.text(40, y[0], "Keep this report: if the log is ever edited, its fingerprint will no longer match.", 9,
+                 rgb=MUTE)
+    for i, ops in enumerate(pdf.pages):
+        ops.append("BT /F1 8 Tf 0.37 0.33 0.44 rg 40 28 Td (%s) Tj ET" % _pdf_clean(
+            "Reeisawake %s  -  github.com/wavesree/reeisawake  -  page %d of %d" % (VERSION, i + 1, len(pdf.pages))))
+    return pdf.to_bytes()
+
+
+def send_file(cfg, path, title, message):
+    """Send a file to the phone (ntfy attachment and/or Telegram document)."""
+    with open(path, "rb") as f:
+        data = f.read()
+    name = os.path.basename(path)
+    sent = False
+    ascii_ = lambda s: s.encode("ascii", "ignore").decode()
+    n = cfg["ntfy"]
+    if n["enabled"] and n["topic"]:
+        try:
+            hdrs = {"Filename": name, "Title": ascii_(title), "Message": ascii_(message).replace("\n", " ")}
+            hdrs.update(ntfy_auth(cfg))
+            http("%s/%s" % (n["server"].rstrip("/"), n["topic"]), data, headers=hdrs, method="PUT", timeout=60)
+            sent = True
+        except Exception as e:
+            log("ntfy file send failed: %s" % e)
+    t = cfg["telegram"]
+    if t["enabled"] and t["bot_token"] and t["chat_id"]:
+        try:
+            boundary = "----reeisawake" + secrets.token_hex(8)
+            parts = []
+            for k, v in (("chat_id", str(t["chat_id"])), ("caption", "%s\n%s" % (title, message))):
+                parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n"
+                              % (boundary, k, v)).encode())
+            parts.append(("--%s\r\nContent-Disposition: form-data; name=\"document\"; filename=\"%s\"\r\n"
+                          "Content-Type: application/pdf\r\n\r\n" % (boundary, name)).encode() + data + b"\r\n")
+            parts.append(("--%s--\r\n" % boundary).encode())
+            url = "https://api.telegram.org/bot%s/sendDocument" % t["bot_token"]
+            http(url, b"".join(parts), headers={"Content-Type": "multipart/form-data; boundary=" + boundary},
+                 timeout=60)
+            sent = True
+        except Exception as e:
+            log("telegram file send failed: %s" % e)
+    return sent
+
+
+def cmd_weekly_report(args):
+    cfg = load_config()
+    days, out = 7, None
+    if "--days" in args:
+        days = int(args[args.index("--days") + 1])
+    if "--out" in args:
+        out = os.path.expanduser(args[args.index("--out") + 1])
+    if "--scheduled" in args and not cfg.get("weekly_report", True):
+        return 0
+    os.makedirs(REPORTS, mode=0o700, exist_ok=True)
+    out = out or os.path.join(REPORTS, "reeisawake-security-report-%s.pdf" % datetime.now().strftime("%Y-%m-%d"))
+    d = report_data(days)
+    with open(out, "wb") as f:
+        f.write(render_report_pdf(d))
+    os.chmod(out, 0o600)
+    audit("weekly_report", days=days, file=os.path.basename(out))
+    print("Report saved: %s" % out)
+    if "--send" in args:
+        summary = "%d tasks, %.1f h awake, %d risky commands (%d blocked). Audit log %s." % (
+            d["tasks"], d["awake_hours"], d["risky"], d["blocked"], "intact" if d["audit_ok"] else "FAILED CHECK")
+        print("Sent to phone ✔" if send_file(cfg, out, "Reeisawake weekly security report", summary)
+              else "Could not send (phone alerts not set up?)")
+    if "--open" in args:
+        run(["/usr/bin/open", out])
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Menu bar (SwiftBar / xbar plugin output)
+# ---------------------------------------------------------------------------
+def cmd_menubar(_args):
+    cfg = load_config()
+    paused = os.path.exists(PAUSE_FLAG)
+    away = os.path.exists(AWAY_FLAG)
+    print("⏸" if paused else ("👀" if holding() else "💤"))
+    print("---")
+    for line in status_text(cfg).splitlines():
+        print(line.replace("|", "/") + " | size=12")
+    print(("Service running" if daemon_alive() else "⚠️ Service NOT running") + " | size=12")
+    act = lambda label, *a, **kw: print('%s | bash="%s" %s terminal=%s refresh=true' % (
+        label, PYTHON, " ".join('param%d="%s"' % (i + 1, x) for i, x in enumerate((BIN,) + a)),
+        "true" if kw.get("terminal") else "false"))
+    if latest_pending(600):
+        print("---")
+        print("🙋 A request is waiting | size=12")
+        act("✅ Allow it", "allow")
+        act("❌ Deny it", "deny")
+    print("---")
+    act("▶️ Resume" if paused else "⏸ Pause keeping awake", "resume" if paused else "pause")
+    act("💻 Away mode off" if away else "📱 Away mode on (approvals to phone)", "back" if away else "away")
+    act("📄 Weekly security report (PDF)", "weekly-report", "--open")
+    act("🔒 Check audit log", "audit", "verify", terminal=True)
+    act("🛟 Restore normal sleep now", "release")
+    print('⚙️ Open settings | bash="/usr/bin/open" param1="-t" param2="%s" terminal=false' % CONFIG_PATH)
+    print("Refresh | refresh=true")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Rules list and Apple Watch / iPhone Shortcut helper
+# ---------------------------------------------------------------------------
+def cmd_rules(_args):
+    cfg = load_config()
+    off = set(cfg.get("disabled_rules") or [])
+    for rid, _rx, why, mitre in _DANGER:
+        print("%s %-20s %-48s %s" % ("·" if rid in off else "✔", rid, mitre, why + (" (off)" if rid in off else "")))
+    for rid, _rx, why, mitre in get_rules(cfg):
+        if rid.startswith("custom:"):
+            print("✔ %-20s %-48s %s" % (rid, mitre, why))
+    print("\nAdd your own in %s, for example:\n" % CONFIG_PATH)
+    print('  "custom_rules": [{"id": "prod-db", "pattern": "psql .*prod", '
+          '"why": "Touches the production database", "mitre": "T1485 Data Destruction"}]')
+    print('  "disabled_rules": ["sudo"]')
+    return 0
+
+
+def shortcut_urls(cfg):
+    n = cfg["ntfy"]
+    base = "%s/%s-reply/publish" % (n["server"].rstrip("/"), urllib.parse.quote(n["topic"]))
+    extra = ""
+    if n.get("token"):
+        tok = base64.urlsafe_b64encode(("Bearer " + n["token"]).encode()).decode().rstrip("=")
+        extra = "&auth=" + tok
+    return {v: "%s?message=%s%s%s" % (base, v, "%20latest", extra) for v in ("allow", "deny")}
+
+
+def cmd_shortcut(_args):
+    cfg = load_config()
+    if not (cfg["ntfy"]["enabled"] and cfg["ntfy"]["topic"]):
+        print("Set up ntfy first:  reeisawake setup ntfy")
+        return 1
+    urls = shortcut_urls(cfg)
+    print("""Approve from your Apple Watch or iPhone with Apple Shortcuts (2 minutes):
+
+1. Open the Shortcuts app on your iPhone and tap +.
+2. Add the action "Get Contents of URL" and paste this URL:
+
+   %s
+
+3. Name the shortcut "Reeisawake Allow". Tap (i) and turn on "Show on Apple Watch".
+4. Make a second shortcut "Reeisawake Deny" with this URL:
+
+   %s
+
+Now, when your phone or watch buzzes with a request, tap the shortcut on your watch
+(or say "Hey Siri, Reeisawake Allow"). Reeisawake replies "Allowed" so you know it worked.
+
+Safety: it only answers when exactly ONE request is waiting, so it can never approve
+something you didn't see. Keep these links private: they work like a password.""" % (urls["allow"], urls["deny"]))
+    return 0
+
+
+def cmd_answer(verdict):
+    def f(_args):
+        print(handle_command(load_config(), "/" + verdict, "mac"))
+    return f
+
+
+COMMANDS = {
+    "hook": cmd_hook, "daemon": cmd_daemon, "watchdog": cmd_watchdog,
+    "init": cmd_init, "setup": cmd_setup, "setup-hooks": cmd_setup_hooks, "remove-hooks": cmd_remove_hooks,
+    "status": cmd_status, "doctor": cmd_doctor, "config": cmd_config, "audit": cmd_audit,
+    "report": cmd_simple("report"), "pause": cmd_simple("pause"), "resume": cmd_simple("resume"),
+    "away": cmd_simple("away"), "back": cmd_simple("back"), "release": cmd_release, "test": cmd_test,
+    "check": cmd_check, "rules": cmd_rules, "shortcut": cmd_shortcut, "menubar": cmd_menubar,
+    "weekly-report": cmd_weekly_report, "allow": cmd_answer("allow"), "deny": cmd_answer("deny"),
+}
+
+USAGE = """Reeisawake %s — keep AI agents working with the lid closed, safely.
+
+  reeisawake status            what is running right now
+  reeisawake doctor            check that everything is set up
+  reeisawake setup ntfy        link the ntfy phone app
+  reeisawake setup telegram    link a Telegram bot
+  reeisawake test              send a test alert
+  reeisawake report            today's summary
+  reeisawake weekly-report [--open] [--send] [--days 7]   PDF security report
+  reeisawake allow | deny      answer the waiting request from the Mac
+  reeisawake shortcut          set up Apple Watch / iPhone approvals
+  reeisawake rules             list risky-command rules (and add your own)
+  reeisawake pause | resume    stop / start keeping the Mac awake
+  reeisawake away | back       force approvals to the phone
+  reeisawake config [key val]  show or change settings (e.g. battery_floor 10)
+  reeisawake audit verify      prove the audit log was not edited
+  reeisawake audit tail [n]    show the latest audit entries
+  reeisawake check '<cmd>'     test the risky-command guard
+  reeisawake release           emergency: restore normal sleep now
+  reeisawake setup-hooks [claude codex grok]   (re)install agent hooks
+  reeisawake remove-hooks [claude codex grok]  remove agent hooks
+""" % VERSION
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(USAGE)
+        return 0
+    if argv[0] in ("-v", "--version"):
+        print(VERSION)
+        return 0
+    fn = COMMANDS.get(argv[0])
+    if not fn:
+        print(USAGE)
+        return 1
+    return fn(argv[1:]) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
