@@ -1,0 +1,57 @@
+# Reeisawake threat model
+
+Author: Reema A A Awad
+
+A **threat model** lists what we protect, who could attack it, how, and what stops them. This one uses **STRIDE**, a common checklist from Microsoft. It has six kinds of threat: **S**poofing (pretending to be someone), **T**ampering (changing data), **R**epudiation (denying you did something), **I**nformation disclosure (leaking data), **D**enial of service (stopping it from working) and **E**levation of privilege (getting more power than allowed).
+
+## 1. What we protect (assets)
+
+| Asset | Why it matters |
+|---|---|
+| Your source code and files | An agent running unattended could delete or leak them |
+| Secrets (API keys, SSH keys, `.env`, Keychain) | Stolen secrets give attackers access to your accounts |
+| Approval decisions | A fake "Allow" lets a dangerous command run |
+| The audit log | It's the record of what happened while you were away |
+| The Mac itself (battery, heat) | A laptop kept awake in a bag could overheat or run flat |
+| Admin rights | The tool needs a small piece of them to stop lid-close sleep |
+
+## 2. Trust boundaries (where data crosses from one "zone" to another)
+
+```
+ [AI agent] --hook JSON--> [reeisawake hook] --files--> [daemon] --HTTPS--> [ntfy.sh / Telegram] --> [your phone]
+                                   |                        |
+                              audit.log               sudo pmset (root)
+```
+
+1. **Agent → Reeisawake.** The agent's commands can't be trusted: the AI might be wrong, or manipulated by a malicious README (this trick is called *prompt injection*).
+2. **Mac → Internet → Phone.** Messages pass through third-party servers.
+3. **User → Root.** Stopping lid-close sleep needs admin rights.
+
+## 3. Threats and mitigations (STRIDE)
+
+| # | Threat | STRIDE | Mitigation in Reeisawake | Leftover risk |
+|---|---|---|---|---|
+| T1 | Someone sends a fake "allow" to the ntfy reply topic | Spoofing | Topic name is ~24 random characters (as hard to guess as a password). Each request has a random ID that works once and expires. "Allow latest" only works when exactly **one** request is waiting. Optional ntfy access token. | Anyone who learns the topic can answer. Self-host ntfy or use a token for more security. |
+| T2 | A stranger messages your Telegram bot to approve | Spoofing | Only callbacks and commands from your own `chat_id` are accepted. | If your Telegram account is taken over, so are approvals. |
+| T3 | A prompt-injected agent runs a destructive or data-stealing command while you're away | Elevation / Info disclosure | A risky-command guard with 16 rules mapped to MITRE ATT&CK. When you're away, a risky command needs a phone approval, and if nobody approves it, it's **blocked**. At your desk, it forces an "ask" prompt. | Pattern matching can be bypassed (e.g. hiding a command in a script file). It's a safety net, not a sandbox. |
+| T4 | Secrets leak into phone notifications (stored by ntfy/Telegram) | Info disclosure | Secret redaction (keys, tokens, passwords, JWTs, private keys, URL passwords) runs before anything is sent or logged. Only short summaries are sent, never code. | New secret formats may slip through. Custom patterns can be added. |
+| T5 | Someone edits the audit log to hide what happened | Tampering / Repudiation | SHA-256 hash chain: each line includes the previous line's hash. `audit verify` finds any changed or deleted line. The weekly PDF carries the latest fingerprint off the Mac. | Someone with full access to your account could rewrite the *whole* chain. The fingerprint copy in your phone's PDF helps detect this. |
+| T6 | The admin permission is abused to run other root commands | Elevation | The sudoers rule allows exactly `pmset -a disablesleep 0` and `1`, nothing else. It is checked with `visudo` before it's installed. | Malware on your account could keep the Mac awake (annoying, not dangerous). |
+| T7 | Reeisawake crashes while holding the Mac awake → battery drain / heat | Denial of service | Watchdog (every 60 s) restores normal sleep. launchd restarts the service, and on start it releases any old hold. | If both the service and the watchdog are removed by hand, the setting stays. Fix with `reeisawake release`. |
+| T8 | Overheating or a dead battery | Denial of service | Heat guard (macOS thermal warnings), 10% battery floor, stuck-run release after 60 min. | macOS heat warnings are coarse. Never run it inside a closed bag. |
+| T9 | A notification service is down, so no approvals arrive | Denial of service | Requests time out after 9 min and fall back to the normal terminal prompt. Risky commands are blocked when away. | The task pauses until you're back. |
+| T10 | Other local users read your config or log | Info disclosure | `~/.reeisawake` is mode 700, and files are 600 (only you can read them). Bot tokens are hidden in `config` output. | An admin on the same Mac can still read them. |
+| T11 | Hook files are changed to remove Reeisawake | Tampering | `reeisawake doctor` shows whether hooks are installed. Codex asks you to trust changed hooks. | Not prevented: the user owns these files. |
+
+## 4. Design choices
+
+- **Fail open for keep-awake, fail closed for risky commands.** If Reeisawake breaks, your agent still works normally (the hooks never crash it). But when you're away, a risky command needs an explicit yes.
+- **Least privilege.** It runs as your normal user. Only one exact root command is allowed.
+- **Data minimisation.** Code and prompts never leave the Mac. Notifications are short and redacted.
+- **No extra dependencies.** It uses only the Python standard library, so there are fewer third-party packages that could be attacked (this is called a *smaller supply-chain attack surface*).
+
+## 5. Ideas for later
+
+- Sign the audit fingerprint with a key stored in the Secure Enclave
+- End-to-end encrypt notifications (ntfy supports this with a self-hosted server)
+- Use the agent's sandbox modes as a second layer
