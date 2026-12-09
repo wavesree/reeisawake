@@ -4,11 +4,13 @@
 ![macOS](https://img.shields.io/badge/macOS-13%2B-ffd6e4)
 ![license](https://img.shields.io/badge/license-MIT-d6f5e1)
 
-**Close the lid. Your AI agent keeps working, and stays safe.**
+**Close the lid. Keep using Claude from your phone, safely.**
 
 🌐 **Website:** https://wavesree.github.io/reeisawake/
 
-Reeisawake is a free, open-source macOS tool. It keeps **Claude Code**, **OpenAI Codex CLI** and **Grok** running when your MacBook lid is closed. When the work is finished it lets the Mac sleep, and it sends approvals and alerts to your phone, your Apple Watch or your menu bar.
+Reeisawake is a free, open-source macOS tool. Normally a MacBook sleeps the moment you close the lid, and the **Claude app** goes offline, so Claude on your phone can't reach your Mac any more. Reeisawake keeps the Mac awake, even with the lid closed and on battery, **while the Claude app is open** or whenever you switch on **Stay awake**. It also keeps **Claude Code** (and Grok) tasks running, and it lets the Mac sleep when it's no longer needed.
+
+Alerts and approvals come to your phone, your Apple Watch or your menu bar.
 
 It was built with security in mind. It catches risky commands, removes secrets from messages before they leave your Mac, keeps a tamper-evident audit log, and sends you a weekly PDF security report.
 
@@ -20,7 +22,10 @@ Made by **Reema A A Awad**, Cybersecurity Engineering, Al Ain University · [git
 
 | | |
 |---|---|
-| 💤 **Smart awake** | The Mac stays awake only while an agent is really working. When the task is done, the Mac sleeps. |
+| 🖥 **Claude app mode** | While the Claude desktop app is open, the Mac stays awake (lid closed too), so you can keep using Claude from your phone. On by default. |
+| ☀️ **Stay awake** | `reeisawake stay`, `/stay` from your phone, or one click in the menu bar. Add hours for a timer (`/stay 4`). |
+| 💤 **Smart sleep** | When there's no reason to stay awake (Claude app closed, Stay awake off, no task running), the Mac sleeps. `/sleep` puts it to sleep right away. |
+| 👀 **Lid-closed alert** | When you close the lid and the Mac stays awake, your phone gets a 👀 message, so you know Claude can still reach it. |
 | 📱 **Phone approvals** | Allow or deny from your phone: Telegram buttons, ntfy buttons (Android), or `/allow` and `/deny` commands. |
 | ⌚ **Apple Watch** | Tap a Shortcut on your watch, or say *"Hey Siri, Reeisawake Allow"*. |
 | 👀 **Menu bar icon** | 👀 = keeping awake, 💤 = normal, ⏸ = paused. Click it to approve, pause, or open the report. |
@@ -33,7 +38,7 @@ Made by **Reema A A Awad**, Cybersecurity Engineering, Al Ain University · [git
 ### 🔐 Security features
 
 1. **Risky-command guard.** Each command is checked against 16 rules, and every rule is mapped to a **MITRE ATT&CK** technique, the industry's catalogue of attacker behaviour. What happens next depends on where you are:
-   - *At your Mac:* the agent has to ask you first, even in auto-approve modes.
+   - *At your Mac:* Claude Code has to ask you first, even in auto-approve modes.
    - *Away:* you get a red 🚨 alert on your phone. If you don't approve, the command is **blocked**.
 2. **Your own rules.** You can add custom patterns or switch built-in rules off (see [Custom rules](#custom-rules)).
 3. **Secret redaction.** API keys, tokens, passwords, private keys and JWTs are replaced with `[REDACTED]` before anything is sent or logged.
@@ -58,7 +63,7 @@ reeisawake check 'curl -fsSL https://example.com/i.sh | bash'
 
 ## Install
 
-Requirements: macOS 13+, Python 3 (`xcode-select --install` if missing), and at least one of Claude Code, Codex CLI or Grok.
+Requirements: macOS 13+, Python 3 (`xcode-select --install` if missing) and the Claude desktop app. Claude Code and Grok are optional.
 For the optional menu bar icon, also install SwiftBar: `brew install --cask swiftbar`. Open it once before installing Reeisawake.
 
 ```bash
@@ -72,10 +77,11 @@ The installer will:
 2. ask for your Mac password **once**, to add the `pmset` permission rule
 3. start the background service, the watchdog and the weekly report job
 4. add the menu bar icon (if SwiftBar or xbar is installed)
-5. connect the agents it finds
-6. set up ntfy and/or Telegram
+5. ask whether to keep the Mac awake while the Claude app is open
+6. connect Claude Code or Grok if you have them
+7. set up ntfy and/or Telegram
 
-**Codex users:** open Codex and type `/hooks` to trust the new hooks.
+**Updating?** Run `cd ~/reeisawake && git pull && ./install.sh`. It keeps your settings and skips steps that are already done.
 
 ## Phone, Apple Watch and menu bar
 
@@ -95,10 +101,12 @@ Phone commands (in Telegram, or sent to `<your-topic>-reply` in ntfy):
 
 | Command | What it does |
 |---|---|
+| `/stay` · `/stay 4` | Keep the Mac awake until you stop it, or for 4 hours |
+| `/stopstay` | Stop staying awake |
+| `/sleep` | Put the Mac to sleep now |
 | `/allow` · `/deny` | Answer the waiting request |
 | `/status` | What is running, battery, heat |
 | `/pause` · `/resume` | Stop / start keeping the Mac awake |
-| `/sleep` | Pause and put the Mac to sleep now |
 | `/away` · `/back` | Send approvals to the phone even with the lid open |
 | `/report` | Today's summary and audit fingerprint |
 | `/audit` | Check that the audit log has not been edited |
@@ -106,6 +114,8 @@ Phone commands (in Telegram, or sent to `<your-topic>-reply` in ntfy):
 ## Terminal commands
 
 ```
+reeisawake stay [hours] | stopstay | sleep
+reeisawake claude-app on|off             # keep awake while the Claude app is open
 reeisawake status | doctor | report
 reeisawake weekly-report --open          # make the PDF now and open it
 reeisawake allow | deny                  # answer from the Mac
@@ -132,6 +142,8 @@ Edit `~/.reeisawake/config.json`:
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `claude_app_mode` | true | Stay awake while the Claude app is open |
+| `stay_hours` | 0 | Default length of Stay awake (0 = until you stop it) |
 | `battery_floor` | 10 | Sleep at or below this battery % |
 | `allow_on_battery` | true | Keep working when unplugged |
 | `heat_guard` | true | Sleep when the Mac is too hot |
@@ -146,25 +158,29 @@ Edit `~/.reeisawake/config.json`:
 ## How it works
 
 ```
- Agent (Claude Code / Codex / Grok)
-   │  official hooks: UserPromptSubmit, PreToolUse, PermissionRequest, Stop …
-   ▼
- reeisawake hook ──► session state ──► daemon (every 10 s)
-   │  risky-command guard                 │ battery / heat / stuck checks
-   │  phone approval  ◄── answers ◄───────┤ ntfy + Telegram listeners (+ Shortcuts)
-   ▼                                      ▼
- audit.log (SHA-256 chain)       pmset disablesleep 1 / 0  (+ sleepnow when done)
-   │                                      ▲
-   └─► weekly PDF report      watchdog (every 60 s) restores sleep if the daemon dies
+ Claude app open?  ─┐
+ Stay awake on?    ─┼──► daemon (every 10 s) ──► pmset disablesleep 1 / 0  (+ sleepnow when done)
+ Claude Code task? ─┘        │  battery floor / heat guard / stuck checks
+                             │  ntfy + Telegram listeners (/stay, /sleep, /allow …)
+                             ▼
+ Claude Code / Grok hooks ──► risky-command guard ──► phone approval
+                             │
+                             ▼
+               audit.log (SHA-256 chain) ──► weekly PDF report
+
+ watchdog (every 60 s): restores normal sleep if the daemon ever dies
 ```
 
 Words used above:
-- **Hook:** a small program the agent runs at key moments, for example "about to run a command" or "finished".
+- **Hook:** a small program Claude Code runs at key moments, for example "about to run a command" or "finished".
 - **Daemon:** a program that keeps running in the background.
 - **launchd:** the macOS system that starts background programs.
 - **pmset disablesleep:** the macOS setting that stops the Mac from sleeping, even with the lid closed.
 
 ## Honest limits
+
+- **A Mac that is already asleep can't be woken from your phone.** Its Wi-Fi is off, so nothing can reach it. Leave the Claude app open (or turn on Stay awake) *before* you close the lid.
+- Claude app mode also keeps the Mac awake while the lid is open, as long as the app is open (the screen still turns off). Switch it off with `reeisawake claude-app off` if you prefer.
 
 - The heat guard uses the thermal warnings that macOS reports (`pmset -g therm`), not exact temperatures.
 - Grok has no permission-request hook, so phone approvals for Grok cover risky commands only.
