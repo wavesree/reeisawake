@@ -49,6 +49,8 @@ jobs:
   mac-app:
     # Builds the menu bar app exactly the way install.sh does on your Mac.
     runs-on: macos-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Build Reeisawake.app
@@ -67,7 +69,11 @@ jobs:
           sed '/^\/\/ MARK: - App/,$d' app/ReeisawakeApp.swift > "$RUNNER_TEMP/views.swift"
           swiftc -swift-version 5 -target "$(uname -m)-apple-macos13.0" "$RUNNER_TEMP/views.swift" app/preview/main.swift -o "$RUNNER_TEMP/preview-bin"
           "$RUNNER_TEMP/preview-bin" "$RUNNER_TEMP/preview"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: app-preview
-          path: ${{ runner.temp }}/preview
+      - name: Save the pictures to the ci-previews branch
+        if: github.ref == 'refs/heads/main'
+        run: |
+          cd "$RUNNER_TEMP/preview"
+          git init -q -b ci-previews
+          git -c user.name="ci" -c user.email="ci@users.noreply.github.com" add -A
+          git -c user.name="ci" -c user.email="ci@users.noreply.github.com" commit -qm "App pictures for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-previews
