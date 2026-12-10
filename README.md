@@ -18,6 +18,8 @@ Made by **Reema A A Awad**, Cybersecurity Engineering, Al Ain University · [git
 
 ---
 
+🎬 **Watch the story:** *The Laptop That Refused to Sleep* (2:53), a short documentary about how Reeisawake was built. [Link coming soon]
+
 ## Features
 
 | | |
