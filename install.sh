@@ -66,8 +66,18 @@ write_plist() {  # label, args..., extra-xml
   <key>StandardErrorPath</key><string>$BASE/logs/$label.err.log</string>
 </dict></plist>
 PLIST
+  # Stop the old copy and wait until macOS has really unloaded it, then start the new one.
   launchctl bootout "gui/$UIDN/$label" 2>/dev/null || true
-  launchctl bootstrap "gui/$UIDN" "$AGENTS_DIR/$label.plist" || warn "Could not start $label (log out and back in, then run ./install.sh again)"
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    launchctl print "gui/$UIDN/$label" >/dev/null 2>&1 || break
+    sleep 0.5
+  done
+  local tries=0
+  until launchctl bootstrap "gui/$UIDN" "$AGENTS_DIR/$label.plist" 2>/dev/null; do
+    tries=$((tries + 1))
+    if [[ $tries -ge 5 ]]; then warn "Could not start $label (restart your Mac, then run ./install.sh again)"; break; fi
+    sleep 1
+  done
 }
 write_plist dev.reeisawake.daemon   "<key>RunAtLoad</key><true/><key>KeepAlive</key><true/>" "$PY" "$BIN" daemon
 write_plist dev.reeisawake.watchdog "<key>RunAtLoad</key><true/><key>StartInterval</key><integer>60</integer>" "$PY" "$BIN" watchdog

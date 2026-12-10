@@ -32,11 +32,14 @@ jobs:
       - name: First install
         run: printf 'y\ns\n' | ./install.sh
       - name: Update (second run)
-        run: printf 'y\ns\n' | ./install.sh
+        run: printf 'y\ns\n' | ./install.sh | tee second.log && ! grep -q "Could not start" second.log
       - name: Check
         run: |
           ~/.reeisawake/bin/reeisawake --version
           ~/.reeisawake/bin/reeisawake status
+          sleep 5
+          launchctl print "gui/$(id -u)/dev.reeisawake.daemon" | grep -q "state = running"
+          grep -q '"version": "0.2' ~/.reeisawake/audit.log
           sudo -n -l /usr/bin/pmset -a disablesleep 1
       - name: Uninstall
         run: printf 'y\n' | ./uninstall.sh
