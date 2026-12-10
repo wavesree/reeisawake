@@ -458,8 +458,8 @@ def ntfy_auth(cfg):
 def send_ntfy(cfg, title, message, priority=3, tags=None, approval_id=None):
     n = cfg["ntfy"]
     server = n["server"].rstrip("/")
-    payload = {"topic": n["topic"], "title": title, "message": message,
-               "priority": priority, "tags": tags or []}
+    # No ntfy "tags": they add a second emoji next to the one already in the title.
+    payload = {"topic": n["topic"], "title": title, "message": message, "priority": priority}
     if approval_id:
         reply = "%s/%s-reply" % (server, n["topic"])
         payload["actions"] = [
