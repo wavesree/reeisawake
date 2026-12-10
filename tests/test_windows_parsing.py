@@ -58,3 +58,30 @@ class TestWindowsLive(Base):
         self.r.audit("windows_test")
         ok, n, _ = self.r.verify_audit()
         self.assertTrue(ok)
+
+
+class TestWindowsHoldLogic(Base):
+    """Runs everywhere: a pretend powercfg proves the user's own lid setting is always put back."""
+
+    def test_restores_original_lid_action(self):
+        r = self.r
+        state = {"ac": 1, "dc": 3, "calls": []}
+
+        def fake_run(cmd, timeout=10):
+            state["calls"].append(cmd)
+            if cmd[:2] == ["powercfg", "/query"]:
+                return 0, "Current AC Power Setting Index: 0x%08x\nCurrent DC Power Setting Index: 0x%08x\n" % (
+                    state["ac"], state["dc"])
+            if cmd[1] == "/setacvalueindex":
+                state["ac"] = int(cmd[-1])
+            if cmd[1] == "/setdcvalueindex":
+                state["dc"] = int(cmd[-1])
+            return 0, ""
+        r.run = fake_run
+        r.win_execution_state = lambda system, display=False: True
+        r.win_hold(r.load_config(), "test")
+        self.assertEqual((state["ac"], state["dc"]), (0, 0))
+        r.win_hold(r.load_config(), "test")          # holding twice must not forget the original
+        r.win_release("test")
+        self.assertEqual((state["ac"], state["dc"]), (1, 3))
+        self.assertFalse(r.holding())

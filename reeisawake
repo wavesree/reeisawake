@@ -2398,7 +2398,7 @@ def cmd_score(args):
             {"id": c[0], "title": c[1], "weight": c[2], "ok": c[3], "fix": c[4], "iso27001": c[5], "nist_csf": c[6]}
             for c in checks]}, indent=2))
         return 0
-    print("🛡 Mac security score: %d/100 (grade %s)\n" % (score, score_grade(score)))
+    print("🛡 %s security score: %d/100 (grade %s)\n" % ("Windows" if IS_WINDOWS else "Mac", score, score_grade(score)))
     for cid, title, w, ok, fix, iso, nist in checks:
         mark = "✅" if ok else ("➖" if ok is None else "❌")
         print("%s %s  (ISO %s, NIST %s)" % (mark, title, iso, nist))
