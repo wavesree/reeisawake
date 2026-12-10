@@ -19,6 +19,7 @@ Only uses the Python standard library (python3 ships with Xcode Command Line Too
 import base64
 import fcntl
 import hashlib
+import io
 import json
 import os
 import re
@@ -35,7 +36,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -58,6 +59,7 @@ STAY_FLAG = os.path.join(STATE, "stay.json")
 LOCK = os.path.join(STATE, ".lock")
 
 PMSET = "/usr/bin/pmset"
+REMOTE_URL = "https://wavesree.github.io/reeisawake/remote/"
 SUDO = "/usr/bin/sudo"
 IOREG = "/usr/sbin/ioreg"
 PYTHON = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
@@ -72,6 +74,10 @@ DEFAULT_CONFIG = {
     "lid_open_lock": False,         # lock the screen right away when the lid opens
     "wifi_watch": True,             # notice when the Mac goes offline and try to reconnect Wi-Fi
     "battery_warn": 25,             # early warning before the battery floor
+    "welcome_done": False,          # the Mac app's welcome guide was finished
+    "morning_recap": True,          # a short "while you were away" recap each morning
+    "recap_time": "08:00",          # when the morning recap is sent (24-hour)
+    "sounds": True,                 # soft sounds on the Mac for awake / done / alert
     "battery_floor": 10,            # % - always let the Mac sleep at or below this (on battery)
     "allow_on_battery": True,       # keep working when unplugged
     "heat_guard": True,             # let the Mac sleep if macOS reports heat throttling
@@ -743,7 +749,8 @@ def handle_hook(agent, event, data, cfg=None, away_fn=None):
             text = "%s finished in %s.\n%s" % (name, project, receipt)
             if last:
                 text += "\n\n" + short(last, 400)
-            notify(cfg, "✅ Task done", text, priority=3, tags=["white_check_mark"])
+            notify(cfg, "✅ Task done", text, priority=3)
+        play_sound(cfg, "done")
 
     elif event == "SessionEnd":
         delete_session(key)
@@ -958,7 +965,7 @@ def holding():
 # ---------------------------------------------------------------------------
 # Commands from the phone (/status, /pause, ...)
 # ---------------------------------------------------------------------------
-HELP = ("Reeisawake commands:\n/stay - keep the Mac awake until you stop it (/stay 4 = 4 hours)\n"
+HELP = ("Reeisawake commands:\n/ready - can Claude on your phone reach the Mac?\n/stay - keep the Mac awake until you stop it (/stay 4 = 4 hours)\n"
         "/stopstay - stop staying awake\n/lock - lock the screen now\n"
         "/screen on|off - keep the screen on while the lid is open\n/schedule - show your schedules\n/allow - approve the latest request\n/deny - deny the latest request\n"
         "/status - what is running\n/pause - let the Mac sleep normally\n"
@@ -972,7 +979,9 @@ def status_text(cfg):
     b = battery()
     lines.append("👀 Holding awake: %s" % ("yes" if holding() else "no"))
     if b["pct"] is not None:
-        lines.append("🔋 Battery: %d%% (%s)" % (b["pct"], "plugged in" if b["on_ac"] else "on battery"))
+        eta = eta_text(battery_eta_minutes(cfg, b))
+        lines.append("🔋 Battery: %d%% (%s)%s" % (b["pct"], "plugged in" if b["on_ac"] else "on battery",
+                                                  ", about %s until it sleeps to protect the battery" % eta if eta else ""))
     lines.append("🌡 Heat warning: %s" % ("yes" if thermal_hot() else "no"))
     lines.append("☀️ Stay awake: %s" % stay_text())
     lines.append("👁 Keep screen on: %s" % ("on" if screen_on() else "off"))
@@ -1039,6 +1048,8 @@ def handle_command(cfg, text, via="phone"):
         return start_stay(hours, via)
     if cmd in ("/stopstay", "/unstay"):
         return stop_stay(via)
+    if cmd == "/ready":
+        return ready_text(cfg)
     if cmd == "/lock":
         lock_screen()
         return "🔒 Screen locked. It needs your password to unlock (if your Mac asks for it after the screen turns off)."
@@ -1125,7 +1136,7 @@ def ntfy_listener(stop):
                                   "or more than one is (then use the buttons).", priority=2)
                 elif text == "/state":
                     # For the phone dashboard: a silent JSON reply on a separate "-state" topic.
-                    http("%s/%s-state" % (n["server"].rstrip("/"), n["topic"]), json.dumps(state_dict(cfg)),
+                    http("%s/%s-state" % (n["server"].rstrip("/"), n["topic"]), json.dumps(full_state(cfg)),
                          headers=dict(ntfy_auth(cfg), Title="state"), method="POST")
                 elif text.startswith("/"):
                     send_ntfy(cfg, "Reeisawake", redact(handle_command(cfg, text, "ntfy")), priority=2)
@@ -1134,7 +1145,7 @@ def ntfy_listener(stop):
         stop.wait(3)
 
 
-TG_COMMANDS = [("stay", "Keep the Mac awake (lid closed too)"), ("stopstay", "Stop staying awake"),
+TG_COMMANDS = [("ready", "Can Claude on my phone reach the Mac?"), ("stay", "Keep the Mac awake (lid closed too)"), ("stopstay", "Stop staying awake"),
                ("sleep", "Sleep the Mac now"), ("status", "What is running"),
                ("lock", "Lock the screen now"), ("screen", "Keep screen on: /screen on or off"),
                ("schedule", "Show your schedules"),
@@ -1373,6 +1384,14 @@ def state_dict(cfg):
         "claude_app_autorestart": cfg.get("claude_app_autorestart", True),
         "wifi_watch": cfg.get("wifi_watch", True), "battery_warn": cfg.get("battery_warn", 25),
         "phone": channels_enabled(cfg),
+        "ready": None, "online": None,
+        "battery_eta_minutes": battery_eta_minutes(cfg, b),
+        "permission": permission_ok(),
+        "welcome_done": cfg.get("welcome_done", False),
+        "claude_code_hooks": "reeisawake" in (open(hook_file("claude")).read() if os.path.exists(hook_file("claude")) else ""),
+        "screen_lock": screen_lock_setting(),
+        "sounds": cfg.get("sounds", True), "morning_recap": cfg.get("morning_recap", True),
+        "mood": mood(cfg, b),
         "daemon": daemon_alive(),
         "sessions": len(load_sessions()),
         "pending_request": latest_pending(600) is not None,
@@ -1403,6 +1422,152 @@ def away_report(since, batt_start, batt_now):
 
 
 # ---------------------------------------------------------------------------
+# Phase 1: battery budget, ready check, sounds, morning recap, pairing, permission
+# ---------------------------------------------------------------------------
+BATT_RATE = os.path.join(STATE, "battery_rate.json")
+SOUNDS = {"awake": "Tink", "done": "Glass", "alert": "Sosumi"}
+ALERT_EVENTS = ("risky_command_blocked", "battery_warning", "watchdog_restored_sleep", "panic",
+                "intruder", "network_alert", "usb_alert", "honeytoken", "injection_alert", "integrity_alert")
+
+
+def battery_rate_from(samples):
+    """%/hour drop from (time, pct) samples on battery. Needs 20+ minutes and a 1% drop."""
+    if len(samples) < 2:
+        return None
+    (t0, p0), (t1, p1) = samples[0], samples[-1]
+    hours = (t1 - t0) / 3600
+    if hours < 1 / 3 or p0 - p1 < 1:
+        return None
+    return (p0 - p1) / hours
+
+
+def battery_eta_minutes(cfg, batt=None):
+    """Minutes until the battery floor at the recent drain rate, or None if unknown / plugged in."""
+    batt = batt or battery()
+    if batt["pct"] is None or batt["on_ac"]:
+        return None
+    info = read_json(BATT_RATE, {}) or {}
+    rate = info.get("rate")
+    if not rate or now() - info.get("updated", 0) > 1800:
+        return None
+    left = batt["pct"] - cfg["battery_floor"]
+    return max(0, int(left / rate * 60))
+
+
+def eta_text(minutes):
+    if minutes is None:
+        return None
+    return "%d h %d min" % (minutes // 60, minutes % 60) if minutes >= 60 else "%d min" % minutes
+
+
+def ready_check(cfg):
+    """Can Claude on your phone reach this Mac right now?"""
+    online = is_online()
+    app = claude_app_open()
+    awake = holding()
+    problems = []
+    if not online:
+        problems.append("the Mac is offline")
+    if not app:
+        problems.append("the Claude app is closed")
+    if not awake:
+        problems.append("Reeisawake isn't keeping it awake (it will sleep when the lid closes)")
+    return {"ready": not problems, "online": online, "claude_app": app, "awake": awake, "problems": problems}
+
+
+def ready_text(cfg):
+    r = ready_check(cfg)
+    if r["ready"]:
+        return "✅ Ready: awake, online and the Claude app is open. Claude on your phone can reach this Mac."
+    return "⚠️ Not ready: " + "; ".join(r["problems"]) + "."
+
+
+def play_sound(cfg, kind):
+    if not cfg.get("sounds", True) or kind not in SOUNDS:
+        return
+    path = "/System/Library/Sounds/%s.aiff" % SOUNDS[kind]
+    if os.path.exists(path):
+        try:
+            subprocess.Popen(["/usr/bin/afplay", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+
+
+def mood(cfg, st=None):
+    """What the menu bar eyes should look like: asleep, awake, sleepy, alert or paused."""
+    if os.path.exists(PAUSE_FLAG):
+        return "paused"
+    recent = read_audit(now() - 300)
+    if any(e.get("event") in ALERT_EVENTS for e in recent):
+        return "alert"
+    if not holding():
+        return "asleep"
+    b = st or battery()
+    if b.get("pct") is not None and not b.get("on_ac") and b["pct"] <= cfg.get("battery_warn", 25):
+        return "sleepy"
+    return "awake"
+
+
+def recap_text(since):
+    entries = read_audit(since)
+    count = lambda *names: sum(1 for e in entries if e.get("event") in names)
+    awake = sum(e.get("minutes") or 0 for e in entries if e.get("event") == "awake_stop")
+    batt = sum(e.get("battery_used") or 0 for e in entries if e.get("event") == "awake_stop")
+    lines = ["☀️ Good morning! Since yesterday:"]
+    lines.append("👀 Kept awake for %s (🔋 %d%% battery)" % (eta_text(int(awake)) or "0 min", batt))
+    for label, n in (("✅ Claude Code tasks finished", count("task_done")),
+                     ("🔁 Claude app reopened", count("claude_app_reopened")),
+                     ("📶 Internet drops", count("offline")),
+                     ("🚨 Risky commands caught", count("risky_command")),
+                     ("🛡 Safety sleeps", count("battery_warning"))):
+        if n:
+            lines.append("%s: %d" % (label, n))
+    if count("lid_opened"):
+        lines.append("🔓 Lid opened %d time%s" % (count("lid_opened"), "" if count("lid_opened") == 1 else "s"))
+    return "\n".join(lines)
+
+
+def remote_link(cfg):
+    n = cfg["ntfy"]
+    link = REMOTE_URL + "#t=" + urllib.parse.quote(n["topic"])
+    if n["server"].rstrip("/") != "https://ntfy.sh":
+        link += "&s=" + urllib.parse.quote(n["server"])
+    return link
+
+
+def ensure_pairing():
+    """Turns on the phone remote channel (ntfy) with a fresh secret topic if needed. No ntfy app required."""
+    if not load_config()["ntfy"]["topic"]:
+        import contextlib
+        with contextlib.redirect_stdout(io.StringIO()):
+            cmd_init([])
+    cfg = load_config()
+    if not cfg["ntfy"]["enabled"]:
+        cfg["ntfy"]["enabled"] = True
+        save_config(cfg)
+        audit("pairing_enabled")
+    return cfg
+
+
+def permission_ok():
+    code, _ = run([SUDO, "-n", "-l", PMSET, "-a", "disablesleep", "1"])
+    return code == 0
+
+
+def screen_lock_setting():
+    """'immediate', 'delayed', 'off' or None (unknown)."""
+    code, out = run(["/usr/sbin/sysadminctl", "-screenLock", "status"])
+    low = out.lower()
+    if "immediate" in low:
+        return "immediate"
+    if "off" in low:
+        return "off"
+    if "delay" in low:
+        return "delayed"
+    return None
+
+
+# ---------------------------------------------------------------------------
 # Daemon
 # ---------------------------------------------------------------------------
 REASON_TEXT = {"working": "a Claude Code task is running", "stay": "Stay awake is on",
@@ -1427,6 +1592,8 @@ class Daemon:
         self.away_batt = None
         self.untrusted_alerted = False
         self.screen_proc = None
+        self.batt_samples = []
+        self.last_recap_day = None
 
     def tick(self):
         cfg = load_config()
@@ -1509,13 +1676,17 @@ class Daemon:
             self.heat_until = t + cfg["heat_cooldown_minutes"] * 60
         if want and not holding():
             hold(cfg, reason)
+            play_sound(cfg, "awake")
         if want and lid and not self.lid_alerted:
             self.lid_alerted = True
             pct = "" if batt["pct"] is None else " Battery %d%%%s." % (
                 batt["pct"], " (plugged in)" if batt["on_ac"] else "")
+            eta = eta_text(battery_eta_minutes(cfg, batt))
+            if eta:
+                pct += " About %s until it sleeps to protect the battery." % eta
             notify(cfg, "👀 Lid closed, Mac staying awake",
-                   "Because %s, you can keep using Claude from your phone.%s\nSend /sleep to let it sleep."
-                   % (REASON_TEXT.get(reason, reason), pct), priority=2)
+                   "Because %s, you can keep using Claude from your phone.%s\nSend /sleep to let it sleep, "
+                   "or /ready to check it's reachable." % (REASON_TEXT.get(reason, reason), pct), priority=2)
         if not lid:
             self.lid_alerted = False
         if not want and holding():
@@ -1524,15 +1695,51 @@ class Daemon:
                 msg = {"battery_floor": "Battery is at %s%%. Letting your Mac sleep to protect it." % batt["pct"],
                        "heat": "Your Mac is getting hot. Letting it sleep for a while to cool down."}[reason]
                 notify(cfg, "🛡 Safety guard", msg, priority=4)
+                play_sound(cfg, "alert")
             if lid and (not batt["on_ac"] or not external_display()):
                 run([PMSET, "sleepnow"])
 
         self.battery_warning(cfg, batt)
+        self.track_battery(batt, t)
+        self.morning_recap(cfg, t)
         self.wifi_watch(cfg, t)
         self.manage_screen(cfg, batt, lid)
         self.last_reason = reason
         self.last_lid = lid
         return want, reason
+
+    def track_battery(self, batt, t):
+        """Keeps 2 hours of battery readings while unplugged and saves the drain rate."""
+        if batt["pct"] is None or batt["on_ac"]:
+            self.batt_samples = []
+            return
+        if not self.batt_samples or self.batt_samples[-1][1] != batt["pct"] or t - self.batt_samples[-1][0] > 300:
+            self.batt_samples.append((t, batt["pct"]))
+        self.batt_samples = [x for x in self.batt_samples if t - x[0] <= 7200]
+        rate = battery_rate_from(self.batt_samples)
+        if rate:
+            write_json(BATT_RATE, {"rate": round(rate, 2), "updated": t})
+
+    def morning_recap(self, cfg, t):
+        if not cfg.get("morning_recap", True):
+            return
+        dt = datetime.fromtimestamp(t)
+        try:
+            due = dt.hour * 60 + dt.minute >= _minutes(cfg.get("recap_time", "08:00"))
+        except ValueError:
+            due = dt.hour >= 8
+        day = dt.strftime("%Y-%m-%d")
+        if self.last_recap_day is None:
+            self.last_recap_day = (read_json(os.path.join(STATE, "recap.json"), {}) or {}).get("day")
+        if not due or self.last_recap_day == day:
+            return
+        self.last_recap_day = day
+        write_json(os.path.join(STATE, "recap.json"), {"day": day})
+        since = t - 86400
+        if not any(e.get("event") in ("awake_start", "awake_stop") for e in read_audit(since)):
+            return  # nothing happened: no message
+        audit("morning_recap")
+        notify(cfg, "☀️ Morning recap", recap_text(since), priority=2)
 
     def battery_warning(self, cfg, batt):
         warn = cfg.get("battery_warn", 25)
@@ -1543,6 +1750,7 @@ class Daemon:
         if holding() and not self.batt_warned and cfg["battery_floor"] < pct <= warn:
             self.batt_warned = True
             audit("battery_warning", battery=pct)
+            play_sound(cfg, "alert")
             notify(cfg, "🔋 Battery at %d%%" % pct,
                    "Your Mac will sleep at %d%% to protect the battery. Plug in to keep going."
                    % cfg["battery_floor"], priority=4)
@@ -2462,19 +2670,10 @@ def cmd_networks(args):
     return 0
 
 
-REMOTE_URL = "https://wavesree.github.io/reeisawake/remote/"
-
-
 def cmd_remote(_args):
     """Sends your private phone-remote link to Telegram (and prints it)."""
-    cfg = load_config()
-    n = cfg["ntfy"]
-    if not (n["enabled"] and n["topic"]):
-        print("The phone remote uses ntfy. Set it up first:  reeisawake setup ntfy")
-        return 1
-    link = REMOTE_URL + "#t=" + urllib.parse.quote(n["topic"])
-    if n["server"].rstrip("/") != "https://ntfy.sh":
-        link += "&s=" + urllib.parse.quote(n["server"])
+    cfg = ensure_pairing()
+    link = remote_link(cfg)
     print("Your private remote link (keep it secret, it works like a password):\n\n  %s\n" % link)
     t = cfg["telegram"]
     if t["enabled"] and t["bot_token"] and t["chat_id"]:
@@ -2487,8 +2686,61 @@ def cmd_remote(_args):
     return 0
 
 
+def cmd_pair(args):
+    """For the Mac app's QR code: turns pairing on and prints the remote link."""
+    cfg = ensure_pairing()
+    link = remote_link(cfg)
+    if "--json" in args:
+        print(json.dumps({"link": link}))
+    else:
+        print(link)
+    return 0
+
+
+def cmd_permission(_args):
+    """Adds the 'keep awake with the lid closed' rule, asking for the password in a normal Mac dialog."""
+    if permission_ok():
+        print("✔ Permission is already in place.")
+        return 0
+    import getpass
+    user = getpass.getuser()
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", user):
+        print("Unusual user name; run ./install.sh in Terminal instead.")
+        return 1
+    script = ("tmp=$(/usr/bin/mktemp) && /usr/bin/printf '%s ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, "
+              "/usr/bin/pmset -a disablesleep 1\\n' " + user + " > \"$tmp\" && /usr/sbin/visudo -cf \"$tmp\" && "
+              "/usr/bin/install -m 440 -o root -g wheel \"$tmp\" /etc/sudoers.d/reeisawake; /bin/rm -f \"$tmp\"")
+    apple = 'do shell script "%s" with administrator privileges with prompt "Reeisawake needs permission to keep your Mac awake with the lid closed."' % script.replace('"', '\\"')
+    code, out = run(["/usr/bin/osascript", "-e", apple], timeout=300)
+    ok = permission_ok()
+    audit("permission_granted" if ok else "permission_failed")
+    print("✔ Permission added." if ok else "✖ Permission was not added (%s)" % short(out.strip(), 120))
+    return 0 if ok else 1
+
+
+def cmd_ready(_args):
+    print(ready_text(load_config()))
+    return 0
+
+
+def cmd_welcome_done(_args):
+    cfg = load_config()
+    cfg["welcome_done"] = True
+    save_config(cfg)
+    audit("welcome_done")
+    return 0
+
+
+def full_state(cfg):
+    """state_dict plus the (slower) ready check, for the Mac app and the phone remote."""
+    st = state_dict(cfg)
+    r = ready_check(cfg)
+    st.update(ready=r["ready"], online=r["online"], ready_problems=r["problems"])
+    return st
+
+
 def cmd_state(_args):
-    print(json.dumps(state_dict(load_config()), indent=2))
+    print(json.dumps(full_state(load_config()), indent=2))
     return 0
 
 
@@ -2532,7 +2784,8 @@ COMMANDS = {
     "check": cmd_check, "rules": cmd_rules, "shortcut": cmd_shortcut, "menubar": cmd_menubar,
     "weekly-report": cmd_weekly_report, "allow": cmd_answer("allow"), "deny": cmd_answer("deny"),
     "update": cmd_update, "stay": cmd_stay, "lock": cmd_lock, "screen": cmd_screen, "schedule": cmd_schedule,
-    "remote": cmd_remote, "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
+    "remote": cmd_remote, "pair": cmd_pair, "permission": cmd_permission, "ready": cmd_ready,
+    "welcome-done": cmd_welcome_done, "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
 }
 
 USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use Claude from your phone.
@@ -2546,6 +2799,9 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake lock              lock the screen now
   reeisawake schedule add mon-fri 08:00 16:00   stay awake on a schedule (also: list, remove N, clear)
   reeisawake trust-network home   only keep awake on networks you trust (also: networks, networks clear)
+  reeisawake ready             can Claude on your phone reach this Mac right now?
+  reeisawake permission        allow lid-closed mode (asks for your password in a Mac dialog)
+  reeisawake pair              print your phone remote link (the Mac app shows it as a QR code)
   reeisawake remote            send your phone remote link to Telegram
   reeisawake state             full status as JSON (used by the Mac app and phone dashboard)
   reeisawake status            what is running right now

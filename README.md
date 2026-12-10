@@ -28,7 +28,13 @@ Made by **Reema A A Awad**, Cybersecurity Engineering, Al Ain University · [git
 | 👀 **Lid-closed alert** | When you close the lid and the Mac stays awake, your phone gets a 👀 message, so you know Claude can still reach it. |
 | 📱 **Phone approvals** | Allow or deny from your phone: Telegram buttons, ntfy buttons (Android), or `/allow` and `/deny` commands. |
 | ⌚ **Apple Watch** | Tap a Shortcut on your watch, or say *"Hey Siri, Reeisawake Allow"*. |
-| 👀 **Mac app** | A real menu bar app: 👀 = keeping awake, 💤 = normal, ⏸ = paused. Click it for a panel with switches and buttons, plus a Settings window. Built on your Mac during install. |
+| 👀 **Mac app** | A real menu bar app. The icon is a pair of eyes that blink and change with the Mac's state: open (keeping awake), heavy lids (battery getting low), closed (normal sleep), wide (something needs you) or paused. Click it for a panel with switches and buttons, plus a Settings window. Built on your Mac during install. |
+| 👋 **Welcome guide** | The first time the app opens, a short window sets everything up with buttons: lid-closed permission (a normal Mac password box, no Terminal), Claude app mode, Claude Code, phone pairing, screen lock and sounds. |
+| 📷 **QR pairing** | Scan a QR code on the Mac with your iPhone camera and the phone remote is ready. No ntfy app or Telegram needed. |
+| ✅ **Ready check** | One look tells you if Claude on your phone can reach the Mac right now: awake, online and the Claude app open. In the menu, on the phone remote, or `/ready`. |
+| ⏳ **Battery time left** | It learns how fast the battery drains while the lid is closed and tells you how long until the safety sleep, like "about 3 h 20 min left". |
+| ☀️ **Morning recap** | After a night of staying awake, one message in the morning: how long it stayed awake, battery used, tasks finished, Wi-Fi drops, lid opened. Nothing is sent if nothing happened. |
+| 🔔 **Sounds** | Soft Mac sounds when it starts staying awake, when a Claude Code task finishes and when something needs you. Can be switched off. |
 | 📲 **Phone remote** | A home-screen app for your phone with big buttons (Stay, Sleep, Lock, Screen on, Pause) and a live status card. `reeisawake remote` sends you the private link. |
 | 👁 **Keep screen on** | Keeps the screen on while the lid is open, for websites that only work while showing (like some AI detectors). |
 | 🔁 **Claude app auto-reopen** | If the Claude app closes while you're away, it opens again (at most 3 times an hour). |
@@ -119,6 +125,7 @@ Phone commands (in Telegram, or sent to `<your-topic>-reply` in ntfy):
 
 | Command | What it does |
 |---|---|
+| `/ready` | Can Claude on your phone reach the Mac right now? |
 | `/stay` · `/stay 4` | Keep the Mac awake until you stop it, or for 4 hours |
 | `/stopstay` | Stop staying awake |
 | `/sleep` | Put the Mac to sleep now |

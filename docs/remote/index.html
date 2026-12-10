@@ -36,6 +36,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--rose);outline-o
 <style>
 header{display:flex;align-items:center;gap:10px}
 header h1{font-size:22px;flex:1}
+.ready{margin-top:10px;padding:9px 12px;border-radius:12px;font-size:14px;font-weight:600}.ready.ok{background:var(--mint,#d6f5e0);color:#1d3a28}.ready.no{background:var(--pink,#ffd6e3);color:#4a1d2c}
 .icon-btn{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-size:18px}
 </style>
 <header>
@@ -62,6 +63,7 @@ header h1{font-size:22px;flex:1}
 <section class="screen" aria-live="polite">
   <div class="face"><div class="emo" id="emo">…</div><div><b id="headline">Not connected yet</b><span id="sub">Tap ⚙️ to link your Mac.</span></div></div>
   <div><div class="bar"><i id="battBar"></i></div><div class="small" id="battText">Battery –</div></div>
+  <div class="ready" id="ready" hidden></div>
   <div class="facts" id="facts"></div>
   <div class="pending" id="pending"><b>🙋 Claude Code is waiting for your answer</b>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="b mint" data-cmd="/allow">✅ Allow</button><button class="b pink" data-cmd="/deny">❌ Deny</button></div></div>
@@ -89,6 +91,7 @@ padding:12px 18px;border-radius:999px;font-weight:700;transition:transform .25s;
   <button class="b mint" id="screenBtn" data-cmd="/screen on">👁 Screen on</button>
   <button class="b plain" id="pauseBtn" data-cmd="/pause">⏸ Pause</button>
   <button class="b plain" data-cmd="/report">📋 Report<small>sent as a message</small></button>
+  <button class="b mint" data-cmd="/ready">✅ Ready check<small>can Claude reach it?</small></button>
   <button class="b plain wide" id="refresh">🔄 Refresh status</button>
 </section>
 
@@ -175,7 +178,14 @@ function show(s){
   const pct = s.battery ?? null;
   $('battBar').style.width = (pct ?? 0) + '%';
   $('battBar').style.background = pct !== null && pct <= 25 ? '#ff8fb5' : '#59d38b';
-  $('battText').textContent = pct === null ? 'No battery info' : `Battery ${pct}% · ${s.on_ac ? 'plugged in' : 'on battery'} · sleeps at ${s.battery_floor}%`;
+  const eta = s.battery_eta_minutes == null ? '' : (s.battery_eta_minutes >= 60 ? `${Math.floor(s.battery_eta_minutes/60)} h ${s.battery_eta_minutes%60} min` : `${s.battery_eta_minutes} min`);
+  $('battText').textContent = pct === null ? 'No battery info' : `Battery ${pct}% · ${s.on_ac ? 'plugged in' : 'on battery'} · sleeps at ${s.battery_floor}%` + (eta ? ` · about ${eta} left` : '');
+  const rd = $('ready');
+  if (s.ready === true || s.ready === false) {
+    rd.hidden = false;
+    rd.className = 'ready ' + (s.ready ? 'ok' : 'no');
+    rd.textContent = s.ready ? '✅ Ready for Claude on your phone' : '⚠️ Not ready: ' + (s.ready_problems || []).join(', ');
+  } else rd.hidden = true;
   const facts = [['Lid', s.lid_closed ? 'closed' : 'open'], ['Claude app', s.claude_app_open ? 'open' : 'closed'],
     ['Stay awake', s.stay], ['Screen on', s.screen_on ? 'yes' : 'no'], ['Heat', s.heat ? 'hot!' : 'fine'],
     ['Network', s.trusted_networks ? (s.network_trusted ? 'trusted' : 'unknown') : 'any']];

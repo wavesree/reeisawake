@@ -4,6 +4,8 @@
 // Author: Reema A A Awad (github.com/wavesree). MIT License.
 
 import AppKit
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import SwiftUI
 
 // MARK: - Talking to the reeisawake program
@@ -40,14 +42,38 @@ enum CLI {
 
 @MainActor
 final class Model: ObservableObject {
+    static let shared = Model()
     @Published var s: [String: Any] = [:]
     @Published var lastMessage = ""
+    @Published var blink = false
+    @Published var pairLink = ""
+    /// Called once, the first time the state loads, so the app can show the welcome guide.
+    var onFirstState: ((Model) -> Void)?
+    private var loadedOnce = false
     private var timer: Timer?
+    private var blinkTimer: Timer?
 
-    init() {
+    init(live: Bool = true) {
+        guard live else { return }
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
+        }
+        scheduleBlink()
+    }
+
+    /// The eyes blink every few seconds, like a living thing (not while asleep).
+    private func scheduleBlink() {
+        blinkTimer = Timer.scheduledTimer(withTimeInterval: Double.random(in: 4...8), repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                if self.mood == "awake" || self.mood == "sleepy" {
+                    self.blink = true
+                    try? await Task.sleep(nanoseconds: 160_000_000)
+                    self.blink = false
+                }
+                self.scheduleBlink()
+            }
         }
     }
 
@@ -57,9 +83,25 @@ final class Model: ObservableObject {
             if let data = out.data(using: .utf8),
                let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
                 self.s = obj
+                if !self.loadedOnce {
+                    self.loadedOnce = true
+                    self.onFirstState?(self)
+                }
             } else {
                 self.s = [:]
             }
+        }
+    }
+
+    func loadPairLink() {
+        Task {
+            let out = await CLI.run(["pair", "--json"])
+            if let data = out.data(using: .utf8),
+               let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+               let link = obj["link"] as? String {
+                self.pairLink = link
+            }
+            self.refresh()
         }
     }
 
@@ -82,6 +124,20 @@ final class Model: ObservableObject {
     func str(_ k: String) -> String { (s[k] as? String) ?? "" }
     var schedules: [String] { (s["schedules"] as? [String]) ?? [] }
     var connected: Bool { !s.isEmpty }
+
+    var mood: String {
+        if !connected { return "asleep" }
+        return str("mood").isEmpty ? (bool("holding") ? "awake" : "asleep") : str("mood")
+    }
+
+    /// nil = not checked yet
+    var ready: Bool? { s["ready"] as? Bool }
+    var readyProblems: [String] { (s["ready_problems"] as? [String]) ?? [] }
+
+    var etaText: String? {
+        guard let m = int("battery_eta_minutes") else { return nil }
+        return m >= 60 ? "\(m / 60) h \(m % 60) min" : "\(m) min"
+    }
 
     var icon: String {
         if !connected { return "💤" }
@@ -110,7 +166,210 @@ final class Model: ObservableObject {
     var batteryText: String {
         guard let pct = int("battery") else { return "No battery info" }
         let floor = int("battery_floor") ?? 10
-        return "Battery \(pct)% · \(bool("on_ac") ? "plugged in" : "on battery") · sleeps at \(floor)%"
+        var text = "Battery \(pct)% · \(bool("on_ac") ? "plugged in" : "on battery") · sleeps at \(floor)%"
+        if let eta = etaText { text += "\nAbout \(eta) left before it sleeps to save the battery" }
+        return text
+    }
+}
+
+// MARK: - Living eyes (the menu bar icon)
+
+/// Draws the 👀 eyes as a small black-and-white picture that macOS colours to match the menu bar.
+/// Moods: awake (looking around), sleepy (half closed), asleep (closed), alert (wide open), paused.
+enum Eyes {
+    static func image(mood: String, blink: Bool, size: CGFloat = 18) -> NSImage {
+        let w = size * 1.5, h = size
+        let img = NSImage(size: NSSize(width: w, height: h), flipped: false) { _ in
+            NSColor.black.setStroke()
+            NSColor.black.setFill()
+            let eyeW = w * 0.42, eyeH = h * (mood == "alert" ? 0.86 : 0.74)
+            for i in 0..<2 {
+                let x = i == 0 ? w * 0.05 : w * 0.53
+                let rect = NSRect(x: x, y: (h - eyeH) / 2, width: eyeW, height: eyeH)
+                let closed = blink || mood == "asleep" || mood == "paused"
+                if closed {
+                    // a sleepy curve
+                    let p = NSBezierPath()
+                    p.lineWidth = 1.6
+                    p.lineCapStyle = .round
+                    p.move(to: NSPoint(x: rect.minX + 1, y: rect.midY))
+                    p.curve(to: NSPoint(x: rect.maxX - 1, y: rect.midY),
+                            controlPoint1: NSPoint(x: rect.minX + eyeW * 0.3, y: rect.midY - eyeH * 0.28),
+                            controlPoint2: NSPoint(x: rect.maxX - eyeW * 0.3, y: rect.midY - eyeH * 0.28))
+                    p.stroke()
+                    continue
+                }
+                let outline = NSBezierPath(ovalIn: rect.insetBy(dx: 0.8, dy: 0.8))
+                outline.lineWidth = 1.5
+                outline.stroke()
+                let r = eyeW * (mood == "alert" ? 0.2 : 0.26)
+                let pupil = NSRect(x: rect.midX - r + eyeW * 0.08, y: rect.midY - r - eyeH * (mood == "sleepy" ? 0.12 : 0.02),
+                                   width: r * 2, height: r * 2)
+                NSBezierPath(ovalIn: pupil).fill()
+                if mood == "sleepy" {
+                    // heavy eyelid over the top half
+                    let lid = NSBezierPath(rect: NSRect(x: rect.minX, y: rect.midY + eyeH * 0.05,
+                                                        width: eyeW, height: eyeH / 2))
+                    lid.fill()
+                }
+            }
+            if mood == "paused" {
+                let bar = h * 0.32
+                NSBezierPath(rect: NSRect(x: w * 0.46, y: h - bar - 1, width: 1.3, height: bar)).fill()
+                NSBezierPath(rect: NSRect(x: w * 0.52, y: h - bar - 1, width: 1.3, height: bar)).fill()
+            }
+            return true
+        }
+        img.isTemplate = true
+        img.accessibilityDescription = "Reeisawake: " + mood
+        return img
+    }
+}
+
+// MARK: - QR code for pairing the phone
+
+enum QR {
+    static func image(_ text: String, scale: CGFloat = 8) -> NSImage? {
+        let f = CIFilter.qrCodeGenerator()
+        f.message = Data(text.utf8)
+        f.correctionLevel = "M"
+        guard let out = f.outputImage?.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) else { return nil }
+        let rep = NSCIImageRep(ciImage: out)
+        let img = NSImage(size: rep.size)
+        img.addRepresentation(rep)
+        return img
+    }
+}
+
+struct PairView: View {
+    @ObservedObject var m: Model
+    var compact = false
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if !compact {
+                Text("📱 Pair your phone").font(.title2.weight(.semibold))
+            }
+            Text("Point your iPhone camera at this code and open the link. Then tap Share → Add to Home Screen. "
+                 + "You get buttons to keep the Mac awake, lock it, check it's ready for Claude and answer Claude Code.")
+                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let img = m.pairLink.isEmpty ? nil : QR.image(m.pairLink) {
+                Image(nsImage: img).interpolation(.none).resizable()
+                    .frame(width: 190, height: 190)
+                    .padding(10).background(.white, in: RoundedRectangle(cornerRadius: 12))
+            } else {
+                ProgressView().frame(width: 190, height: 190)
+            }
+            Text("Keep this code private: anyone who scans it can control your Mac's sleep.")
+                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            HStack {
+                Button("Copy link") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(m.pairLink, forType: .string)
+                }
+                Button("Send to Telegram too") { m.act(["remote"]) }
+            }
+        }
+        .padding(compact ? 0 : 20)
+        .frame(width: compact ? nil : 380)
+        .onAppear { if m.pairLink.isEmpty { m.loadPairLink() } }
+    }
+}
+
+// MARK: - Welcome guide (first launch)
+
+struct StepRow<Content: View>: View {
+    let number: Int
+    let title: String
+    let done: Bool
+    @ViewBuilder let content: Content
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(done ? "✓" : "\(number)")
+                .font(.system(size: 13, weight: .bold))
+                .frame(width: 26, height: 26)
+                .background((done ? Color.green : Color.accentColor).opacity(0.18), in: Circle())
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(.headline)
+                content
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+struct WelcomeView: View {
+    @ObservedObject var m: Model
+    var close: () -> Void = {}
+    @State private var showQR = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 12) {
+                    Image(nsImage: Eyes.image(mood: "awake", blink: false, size: 30))
+                        .renderingMode(.template).foregroundStyle(.primary)
+                    VStack(alignment: .leading) {
+                        Text("Welcome to Reeisawake").font(.title.weight(.semibold))
+                        Text("Keeps your Mac awake, lid closed too, so Claude on your phone can always reach it.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                StepRow(number: 1, title: "Allow lid-closed mode", done: m.bool("permission")) {
+                    Text("macOS asks for your Mac password once. Reeisawake can then only switch sleep off and on, nothing else.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if !m.bool("permission") { Button("Allow…") { m.act(["permission"]) } }
+                }
+                StepRow(number: 2, title: "Stay awake while the Claude app is open", done: m.bool("claude_app_mode")) {
+                    Toggle("Recommended, so Claude on your phone can reach this Mac", isOn: Binding(
+                        get: { m.bool("claude_app_mode") },
+                        set: { v in m.setLocal("claude_app_mode", v); m.act(["claude-app", v ? "on" : "off"]) }))
+                }
+                StepRow(number: 3, title: "Claude Code (optional)", done: m.bool("claude_code_hooks")) {
+                    Toggle("Stay awake during Claude Code tasks and ask my phone before risky commands", isOn: Binding(
+                        get: { m.bool("claude_code_hooks") },
+                        set: { v in m.setLocal("claude_code_hooks", v)
+                            m.act(v ? ["setup-hooks", "claude"] : ["remove-hooks", "claude"]) }))
+                }
+                StepRow(number: 4, title: "Pair your phone", done: m.bool("phone")) {
+                    if showQR {
+                        PairView(m: m, compact: true)
+                    } else {
+                        Button("Show the QR code") { showQR = true }
+                    }
+                }
+                StepRow(number: 5, title: "Lock the screen when the lid opens",
+                        done: m.str("screen_lock") == "immediate") {
+                    Text(m.str("screen_lock") == "immediate"
+                         ? "Your Mac already asks for the password straight away. 👍"
+                         : "Your Mac stays unlocked a little while after waking. Set \"Require password\" to \"Immediately\" so nobody can use it while you're away.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if m.str("screen_lock") != "immediate" {
+                        Button("Open Lock Screen settings") {
+                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Lock-Screen-Settings.extension")!)
+                        }
+                    }
+                }
+                StepRow(number: 6, title: "Sounds", done: true) {
+                    Toggle("Soft sounds when it starts staying awake, a task ends or something needs you", isOn: Binding(
+                        get: { m.bool("sounds") },
+                        set: { v in m.setLocal("sounds", v); m.act(["config", "sounds", v ? "true" : "false"]) }))
+                }
+                HStack {
+                    Text("You can change all of this later in Settings.").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Done") {
+                        m.act(["welcome-done"])
+                        close()
+                    }
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
+            .padding(24)
+        }
+        .frame(width: 520, height: 640)
+        .onAppear { m.refresh() }
     }
 }
 
@@ -147,7 +406,9 @@ struct Panel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                Text(m.icon).font(.system(size: 34))
+                Image(nsImage: Eyes.image(mood: m.mood, blink: m.blink, size: 26))
+                    .renderingMode(.template).foregroundStyle(.primary)
+                    .frame(width: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(m.headline).font(.headline)
                     Text(m.subline).font(.caption).foregroundStyle(.secondary)
@@ -158,6 +419,19 @@ struct Panel: View {
                     ProgressView(value: Double(m.int("battery") ?? 0), total: 100)
                         .tint((m.int("battery") ?? 100) <= 25 ? .pink : .green)
                     Text(m.batteryText).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if let ready = m.ready {
+                    HStack(alignment: .top, spacing: 6) {
+                        Text(ready ? "✅" : "⚠️")
+                        Text(ready ? "Ready for Claude on your phone"
+                                   : "Not ready: " + m.readyProblems.joined(separator: ", "))
+                            .font(.caption).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background((ready ? mint : pink).opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
                 }
 
                 if m.bool("pending_request") {
@@ -211,6 +485,10 @@ struct Panel: View {
             Divider()
             HStack {
                 Button("⬆️ Update") { m.act(["update"]) }
+                Button("📱 Pair phone") {
+                    openWindow(id: "pair")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
                 Spacer()
                 Button("Settings…") {
                     openWindow(id: "settings")
@@ -259,6 +537,11 @@ struct SettingsView: View {
                 toggle("Lock the screen as soon as the lid opens", "lid_open_lock")
                 Button("🔒 Lock screen now") { m.act(["lock"]) }
             }
+            Section("Extras") {
+                toggle("Soft sounds (awake, task done, alerts)", "sounds")
+                toggle("Morning recap on my phone (only after a night awake)", "morning_recap")
+                Button("Show the welcome guide again") { WelcomeWindow.show(m) }
+            }
             Section("Staying reachable") {
                 toggle("Reopen the Claude app if it closes while I'm away", "claude_app_autorestart")
                 toggle("Watch the internet connection and reconnect Wi-Fi", "wifi_watch")
@@ -304,8 +587,8 @@ struct SettingsView: View {
                 if n > 0 { Button("Clear all") { m.act(["networks", "clear"]) } }
             }
             Section("Phone") {
-                Text(m.bool("phone") ? "Phone alerts are set up." : "Phone alerts aren't set up. In Terminal: reeisawake setup telegram")
-                Button("Send my phone remote link to Telegram") { m.act(["remote"]) }
+                Text(m.bool("phone") ? "Phone alerts are set up." : "Phone alerts aren't set up yet. Pair your phone below.")
+                PairView(m: m, compact: true)
                 Button("Send a test alert") { m.act(["test"]) }
             }
             if !m.lastMessage.isEmpty {
@@ -314,27 +597,70 @@ struct SettingsView: View {
             Text("Reeisawake \(m.str("version")) · by Reema A A Awad").font(.caption).foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
-        .frame(width: 470, height: 620)
+        .frame(width: 470, height: 680)
         .onAppear { m.refresh() }
+    }
+}
+
+/// The welcome guide opens in its own window on first launch.
+@MainActor
+enum WelcomeWindow {
+    private static var window: NSWindow?
+
+    static func show(_ m: Model) {
+        if let w = window {
+            w.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 640),
+                         styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        w.title = "Welcome to Reeisawake"
+        w.isReleasedWhenClosed = false
+        w.contentView = NSHostingView(rootView: WelcomeView(m: m, close: { window?.close() }))
+        w.center()
+        window = w
+        w.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 }
 
 // MARK: - App
 
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let m = Model.shared
+        if m.connected {
+            if !m.bool("welcome_done") { WelcomeWindow.show(m) }
+        } else {
+            m.onFirstState = { m in
+                if !m.bool("welcome_done") { WelcomeWindow.show(m) }
+            }
+        }
+    }
+}
+
 @main
 struct ReeisawakeApp: App {
-    @StateObject private var model = Model()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @ObservedObject private var model = Model.shared
 
     var body: some Scene {
         MenuBarExtra {
             Panel(m: model)
         } label: {
-            Text(model.icon)
+            Image(nsImage: Eyes.image(mood: model.mood, blink: model.blink))
         }
         .menuBarExtraStyle(.window)
 
         Window("Reeisawake Settings", id: "settings") {
             SettingsView(m: model)
+        }
+        .windowResizability(.contentSize)
+
+        Window("Pair your phone", id: "pair") {
+            PairView(m: model)
         }
         .windowResizability(.contentSize)
     }
