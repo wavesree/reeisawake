@@ -3,6 +3,9 @@ import AppKit
 import SwiftUI
 
 let app = NSApplication.shared
+
+@MainActor
+func render(_ out: String) {
 let model = Model()
 model.s = ["holding": true, "reason": "claude_app", "battery": 64, "on_ac": false, "battery_floor": 10,
            "claude_app_mode": true, "screen_on": false, "stay_active": false, "paused": false,
@@ -10,6 +13,15 @@ model.s = ["holding": true, "reason": "claude_app", "battery": 64, "on_ac": fals
            "trusted_networks": 1, "network_trusted": true, "lid_open_alert": true, "lid_open_lock": false,
            "claude_app_autorestart": true, "wifi_watch": true, "battery_warn": 25, "phone": true]
 
+snap(Panel(m: model).background(Color(nsColor: .windowBackgroundColor)), NSSize(width: 330, height: 470),
+     out + "/panel-light.png", dark: false)
+snap(Panel(m: model).background(Color(nsColor: .windowBackgroundColor)), NSSize(width: 330, height: 470),
+     out + "/panel-dark.png", dark: true)
+snap(SettingsView(m: model), NSSize(width: 470, height: 620), out + "/settings.png", dark: false)
+print("rendered")
+}
+
+@MainActor
 func snap<V: View>(_ view: V, _ size: NSSize, _ path: String, dark: Bool) {
     let host = NSHostingView(rootView: view.environment(\.colorScheme, dark ? .dark : .light))
     host.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -21,9 +33,8 @@ func snap<V: View>(_ view: V, _ size: NSSize, _ path: String, dark: Bool) {
 }
 
 let out = CommandLine.arguments[1]
-snap(Panel(m: model).background(Color(nsColor: .windowBackgroundColor)), NSSize(width: 330, height: 470),
-     out + "/panel-light.png", dark: false)
-snap(Panel(m: model).background(Color(nsColor: .windowBackgroundColor)), NSSize(width: 330, height: 470),
-     out + "/panel-dark.png", dark: true)
-snap(SettingsView(m: model), NSSize(width: 470, height: 620), out + "/settings.png", dark: false)
-print("rendered")
+Task { @MainActor in
+    render(out)
+    exit(0)
+}
+RunLoop.main.run()
