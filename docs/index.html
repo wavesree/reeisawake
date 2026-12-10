@@ -287,6 +287,29 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
   <p class="lede" style="margin-top:22px">You can add your own rules (for example "anything touching the production database") or switch built-in ones off. Want the full picture? Read the <a href="writeup/" style="color:#ffb3cd">security write-up</a> or the <a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md" style="color:#ffb3cd">threat model</a>, which lists what could go wrong and how each risk is handled.</p>
 </div></section>
 
+<section class="band more" id="guard"><div class="wrap">
+  <h2>Guard mode, AI security and GRC</h2>
+  <p class="lede">What a SOC analyst or a GRC team would ask for, in a tool you can install in two minutes.</p>
+  <div class="g4b">
+    <div class="f"><div class="e">🕵️</div><h3>Network attack alert</h3><p>Spots signs of ARP spoofing, when someone on your Wi-Fi pretends to be the router to read your traffic (ATT&amp;CK T1557.002).</p></div>
+    <div class="f"><div class="e">🔌</div><h3>New USB alert</h3><p>A USB device nobody has seen before is plugged in while you're away? Your phone hears about it (T1200).</p></div>
+    <div class="f"><div class="e">🚨</div><h3>Panic button</h3><p>One tap denies everything, locks the screen and sleeps the Mac. Only the Mac itself can undo it.</p></div>
+    <div class="f"><div class="e">🔐</div><h3>MFA for risky commands</h3><p>Approving a risky command needs a 6-digit code from your authenticator app. A stolen chat can't approve it.</p></div>
+    <div class="f"><div class="e">🧪</div><h3>Prompt-injection tripwire</h3><p>If an AI agent reads a web page that tries to hijack it, that session's actions need your OK for 30 minutes (ATLAS AML.T0051).</p></div>
+    <div class="f"><div class="e">🍯</div><h3>Honeytokens</h3><p>Fake secrets that no real task needs. An agent that reaches for them is blocked and reported (T1552.001).</p></div>
+    <div class="f"><div class="e">🧬</div><h3>Self-integrity check</h3><p>SHA-256 fingerprints of its own files and hooks, checked every 10 minutes, so tampering doesn't go unnoticed (T1554).</p></div>
+    <div class="f"><div class="e">🛡</div><h3>Mac security score</h3><p>FileVault, firewall, SIP, Gatekeeper and screen lock, checked in seconds with exact steps to fix each one.</p></div>
+    <div class="f"><div class="e">📋</div><h3>UAE + ISO + NIST mapping</h3><p>24 controls mapped to the UAE IA Standard, Dubai ISR, the UAE PDPL, ISO/IEC 27001:2022 and NIST CSF 2.0.</p></div>
+    <div class="f"><div class="e">📡</div><h3>SIEM export</h3><p>The audit log as CEF, LEEF or JSON for Microsoft Sentinel, IBM QRadar or Splunk, plus a MITRE ATT&amp;CK Navigator layer.</p></div>
+    <div class="f"><div class="e">🏛</div><h3>Data sovereignty</h3><p>A data map of every place data goes. Sovereign mode keeps alerts on a server you control, in the UAE if you like.</p></div>
+    <div class="f"><div class="e">🤖</div><h3>Works with the Claude app</h3><p>Ask Claude "is my Mac ready?" or "keep it awake for 2 hours" (MCP). It can never approve its own risky command.</p></div>
+    <div class="f"><div class="e">💬</div><h3>Plain English</h3><p>Text "keep it awake for 3 hours" or "lock it" to your bot. No commands to remember.</p></div>
+    <div class="f"><div class="e">🪟</div><h3>Windows too</h3><p>The same guards on Windows laptops, with a tray icon. No admin rights needed, and the lid setting is put back when it stops.</p></div>
+    <div class="f"><div class="e">👀</div><h3>Living eyes</h3><p>The menu bar eyes blink, get sleepy on low battery and go wide when something needs you.</p></div>
+    <div class="f"><div class="e">🏆</div><h3>Achievements</h3><p>Night owl, Guardian, Fort Knox… plus a short story of your week every Sunday.</p></div>
+  </div>
+</div></section>
+
 <style>
 .guards{background:var(--butter)}
 .g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:26px}

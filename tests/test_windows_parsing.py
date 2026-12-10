@@ -1,0 +1,60 @@
+"""Windows adapter: parsing tests run everywhere; the live tests run only on Windows (CI windows-latest)."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(__file__))
+from test_reeisawake import Base  # noqa: E402
+
+POWERCFG = """Subgroup GUID: 4f971e89-eebd-4455-a8de-9e59040e7347  (Power buttons and lid)
+    Power Setting GUID: 5ca83367-6e45-459f-a27b-476b1d01c936  (Lid close action)
+      Possible Setting Index: 000
+      Possible Setting Friendly Name: Do nothing
+    Current AC Power Setting Index: 0x00000001
+    Current DC Power Setting Index: 0x00000002
+"""
+ARP = """
+Interface: 192.168.1.23 --- 0x7
+  Internet Address      Physical Address      Type
+  192.168.1.1           a0-b1-c2-d3-e4-f5     dynamic
+  192.168.1.255         ff-ff-ff-ff-ff-ff     static
+  224.0.0.22            01-00-5e-00-00-16     static
+"""
+
+
+class TestWindowsParsing(Base):
+    def test_powercfg(self):
+        self.assertEqual(self.r.parse_powercfg_lid(POWERCFG), (1, 2))
+        self.assertEqual(self.r.parse_powercfg_lid("nothing"), (None, None))
+
+    def test_arp(self):
+        self.assertEqual(self.r.parse_windows_arp(ARP), {"192.168.1.1": "a0:b1:c2:d3:e4:f5"})
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows only")
+class TestWindowsLive(Base):
+    def setUp(self):
+        super().setUp()
+        self.r.use_windows_adapter(vars(self.r))   # undo the fake battery from Base
+
+    def test_sensors(self):
+        b = self.r.battery()
+        self.assertIn("on_ac", b)
+        self.assertGreaterEqual(self.r.idle_seconds(), 0)
+        self.assertIsInstance(self.r.claude_app_open(), bool)
+
+    def test_hold_release_restores_lid_action(self):
+        before = self.r.win_lid_action()
+        if before == (None, None):
+            self.skipTest("this machine has no lid setting (a server)")
+        self.r.hold(self.r.load_config(), "test")
+        self.assertEqual(self.r.win_lid_action(), (0, 0))
+        self.assertTrue(self.r.holding())
+        self.r.release("test")
+        self.assertEqual(self.r.win_lid_action(), before)
+        self.assertFalse(self.r.holding())
+
+    def test_audit_lock_works(self):
+        self.r.audit("windows_test")
+        ok, n, _ = self.r.verify_audit()
+        self.assertTrue(ok)
