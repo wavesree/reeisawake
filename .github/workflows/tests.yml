@@ -77,3 +77,19 @@ jobs:
           git -c user.name="ci" -c user.email="ci@users.noreply.github.com" add -A
           git -c user.name="ci" -c user.email="ci@users.noreply.github.com" commit -qm "App pictures for ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-previews
+
+  homebrew:
+    # Installs Reeisawake with Homebrew from this repo and runs its setup.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: brew install (from main)
+        run: |
+          brew tap wavesree/reeisawake "https://github.com/${{ github.repository }}"
+          cp Formula/reeisawake.rb "$(brew --repo wavesree/reeisawake)/Formula/reeisawake.rb"
+          brew install --HEAD reeisawake
+          brew test --HEAD reeisawake || brew test reeisawake
+      - name: reeisawake-setup
+        run: printf 'y\ns\n' | reeisawake-setup | tee setup.log && ! grep -q "Could not start" setup.log
+      - name: Check
+        run: ~/.reeisawake/bin/reeisawake doctor | tee doctor.log; grep -q "Background service running" doctor.log

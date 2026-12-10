@@ -44,7 +44,7 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
 <nav><div class="wrap">
   <a class="logo" href="#top"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><ellipse cx="10" cy="15" rx="8" ry="11" fill="#fff" stroke="currentColor" stroke-width="2.2"/><ellipse cx="24" cy="15" rx="8" ry="11" fill="#fff" stroke="currentColor" stroke-width="2.2"/><circle cx="12.5" cy="17" r="4" fill="#2b2138"/><circle cx="26.5" cy="17" r="4" fill="#2b2138"/><circle cx="14" cy="15.5" r="1.3" fill="#fff"/><circle cx="28" cy="15.5" r="1.3" fill="#fff"/></svg>Reeisawake</a>
   <div class="links">
-    <a class="opt" href="#how">How it works</a><a class="opt" href="#everywhere">Features</a><a class="opt" href="#security">Security</a><a class="opt" href="#install">Install</a><a class="opt" href="#faq">FAQ</a>
+    <a class="opt" href="#how">How it works</a><a class="opt" href="#everywhere">Features</a><a class="opt" href="writeup/">Write-up</a><a class="opt" href="#security">Security</a><a class="opt" href="#install">Install</a><a class="opt" href="#faq">FAQ</a>
     <button id="theme" aria-label="Switch light or dark mode">🌙</button>
   </div>
 </div></nav>
@@ -198,8 +198,8 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
           <div class="mbmenu"><span>👀 Holding awake: yes</span><span>🖥 Claude app: open (keeps Mac awake)</span><span>☀️ Stay awake (until I stop it)</span><hr><span class="hl">✅ Allow it</span><span>❌ Deny it</span><hr><span>⏸ Pause keeping awake</span><span>📄 Weekly security report</span></div>
         </div>
       </div>
-      <h3>👀 Menu bar icon</h3>
-      <p>👀 means your Mac is being kept awake, 💤 means normal. One click shows the status and lets you approve, pause or restore sleep. Works with the free SwiftBar or xbar apps.</p>
+      <h3>👀 A real Mac app</h3>
+      <p>👀 means your Mac is being kept awake, 💤 means normal. Click it for a panel with switches and buttons, plus a Settings window for everything else. Your Mac builds it during install, so there's no "unknown developer" warning.</p>
     </div>
     <div class="ev">
       <div class="stage" style="background:linear-gradient(135deg,#d6f5e1,#fff1b8)">
@@ -228,6 +228,29 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
     </div>
   </div>
   <p class="small" style="margin-top:14px">Pictures show example data.</p>
+</div></section>
+
+<style>
+.more{background:var(--blue)}
+.g4b{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:24px}
+.f{background:var(--card);border-radius:20px;padding:18px}
+.f .e{font-size:26px}
+.f p{margin:.3em 0 0;color:var(--mute);font-size:15px}
+@media(max-width:900px){.g4b{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.g4b{grid-template-columns:1fr}}
+</style>
+<section class="band more" id="features"><div class="wrap">
+  <h2>Small things that keep it reachable</h2>
+  <p class="lede">Most of the time you won't notice any of this. That's the point.</p>
+  <div class="g4b">
+    <div class="f"><div class="e">📲</div><h3>Phone remote</h3><p>A home-screen app with big buttons and a live status card. <code>reeisawake remote</code> sends you your private link.</p></div>
+    <div class="f"><div class="e">🔁</div><h3>Claude app reopens</h3><p>If the Claude app closes while you're away, it opens again by itself.</p></div>
+    <div class="f"><div class="e">📶</div><h3>Wi-Fi watch</h3><p>Notices when the Mac drops offline, reconnects Wi-Fi, and tells you when it's back.</p></div>
+    <div class="f"><div class="e">👁</div><h3>Keep screen on</h3><p>For websites that only work while they're showing on screen. Lid open, screen stays on.</p></div>
+    <div class="f"><div class="e">🗓</div><h3>Schedules</h3><p>Stay awake at set times, like Sunday to Thursday, 8:00 to 15:30.</p></div>
+    <div class="f"><div class="e">🏠</div><h3>Trusted networks</h3><p>Only stays awake at home or at university, never by mistake in a café.</p></div>
+    <div class="f"><div class="e">🔓</div><h3>Lid-open alert</h3><p>If someone opens your laptop while you're away, your phone knows. It can lock the screen too.</p></div>
+    <div class="f"><div class="e">🔋</div><h3>Early warning</h3><p>A message at 25% battery, before the safety sleep at 10%.</p></div>
+  </div>
 </div></section>
 
 <style>
@@ -261,7 +284,7 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
     <div class="chips" id="chips"></div>
     <div id="verdict" aria-live="polite"></div>
   </div>
-  <p class="lede" style="margin-top:22px">You can add your own rules (for example "anything touching the production database") or switch built-in ones off. Want the full picture? Read the <a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md" style="color:#ffb3cd">threat model</a>, which lists what could go wrong and how each risk is handled.</p>
+  <p class="lede" style="margin-top:22px">You can add your own rules (for example "anything touching the production database") or switch built-in ones off. Want the full picture? Read the <a href="writeup/" style="color:#ffb3cd">security write-up</a> or the <a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md" style="color:#ffb3cd">threat model</a>, which lists what could go wrong and how each risk is handled.</p>
 </div></section>
 
 <style>
@@ -293,15 +316,16 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
   <div>
     <h2>Install in about two minutes</h2>
     <p class="lede">The installer asks for your Mac password once. It uses it to allow just one thing: turning lid-close sleep off and on. Nothing else gets admin rights.</p>
-    <div class="need"><span>macOS 13+</span><span>Python 3 (comes with Xcode tools)</span><span>The Claude desktop app (Claude Code optional)</span></div>
+    <div class="need"><span>macOS 13+</span><span>Xcode Command Line Tools</span><span>The Claude desktop app (Claude Code optional)</span></div>
   </div>
   <div class="term">
     <button class="copy" id="copyBtn">Copy</button>
-<pre id="installCode">git clone https://github.com/wavesree/reeisawake.git
-cd reeisawake
-./install.sh
-<span class="c"># then check everything:</span>
-reeisawake doctor</pre>
+<pre id="installCode">brew tap wavesree/reeisawake https://github.com/wavesree/reeisawake
+brew install reeisawake
+reeisawake-setup
+<span class="c"># or without Homebrew:</span>
+git clone https://github.com/wavesree/reeisawake.git
+cd reeisawake && ./install.sh</pre>
   </div>
 </div></section>
 
@@ -324,7 +348,8 @@ tr:last-child td{border-bottom:0}td.y{color:#1f9d57;font-weight:800}td.n{color:v
       <tr><td>Battery floor and heat guard</td><td class="n">No</td><td class="y">Yes</td></tr>
       <tr><td>Risky-command guard (MITRE ATT&amp;CK)</td><td class="n">No</td><td class="y">16 rules</td></tr>
       <tr><td>Tamper-evident audit log</td><td class="n">No</td><td class="y">SHA-256 chain</td></tr>
-      <tr><td>Menu bar icon and Apple Watch approvals</td><td class="n">No</td><td class="y">Yes</td></tr>
+      <tr><td>Mac app, phone remote and Apple Watch approvals</td><td class="n">No</td><td class="y">Yes</td></tr>
+      <tr><td>Lid-open alert and remote lock</td><td class="n">No</td><td class="y">Yes</td></tr>
       <tr><td>Weekly PDF security report</td><td class="n">No</td><td class="y">Every Sunday</td></tr>
     </tbody>
   </table>
@@ -345,6 +370,8 @@ details p{color:var(--mute)}
   <details><summary>Can I wake my Mac from my phone if it's already asleep?</summary><p>No, and no app can: a sleeping Mac turns its Wi-Fi off, so nothing reaches it. The trick is to never let it fall asleep: leave the Claude app open (or turn on Stay awake) before you close the lid, and Reeisawake keeps it reachable.</p></details>
   <details><summary>Does it work with Claude Code?</summary><p>Yes. Claude Code tasks keep running with the lid closed, permission questions come to your phone, and risky commands are checked. Grok works too, except for phone approvals.</p></details>
   <details><summary>I have an iPhone. Which app should I use?</summary><p>Use the Telegram bot: its Allow and Deny buttons work on iPhone. The ntfy iPhone app shows alerts but may not show buttons, so with ntfy, answer with the Apple Shortcut (it works on Apple Watch too). Run <code>reeisawake shortcut</code> to set it up.</p></details>
+  <details><summary>What if someone opens my laptop while I'm away?</summary><p>Your phone gets an alert with the time and a short "while you were away" report. In Settings you can make it lock the screen the moment the lid opens, and you can send /lock from your phone at any time.</p></details>
+  <details><summary>How do I update it?</summary><p>Click the menu bar icon and choose ⬆️ Update. It downloads the newest version and installs it with no questions, keeping your settings.</p></details>
   <details><summary>How do I remove it?</summary><p>Run <code>./uninstall.sh</code>. It restores normal sleep and removes the hooks, the service and the permission rule.</p></details>
 </div></section>
 

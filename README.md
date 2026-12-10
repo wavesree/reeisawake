@@ -28,7 +28,13 @@ Made by **Reema A A Awad**, Cybersecurity Engineering, Al Ain University · [git
 | 👀 **Lid-closed alert** | When you close the lid and the Mac stays awake, your phone gets a 👀 message, so you know Claude can still reach it. |
 | 📱 **Phone approvals** | Allow or deny from your phone: Telegram buttons, ntfy buttons (Android), or `/allow` and `/deny` commands. |
 | ⌚ **Apple Watch** | Tap a Shortcut on your watch, or say *"Hey Siri, Reeisawake Allow"*. |
-| 👀 **Menu bar icon** | 👀 = keeping awake, 💤 = normal, ⏸ = paused. Click it to approve, pause, or open the report. |
+| 👀 **Mac app** | A real menu bar app: 👀 = keeping awake, 💤 = normal, ⏸ = paused. Click it for a panel with switches and buttons, plus a Settings window. Built on your Mac during install. |
+| 📲 **Phone remote** | A home-screen app for your phone with big buttons (Stay, Sleep, Lock, Screen on, Pause) and a live status card. `reeisawake remote` sends you the private link. |
+| 👁 **Keep screen on** | Keeps the screen on while the lid is open, for websites that only work while showing (like some AI detectors). |
+| 🔁 **Claude app auto-reopen** | If the Claude app closes while you're away, it opens again (at most 3 times an hour). |
+| 📶 **Wi-Fi watch** | Notices when the Mac goes offline, turns Wi-Fi off and on to reconnect, and tells you when it's back. |
+| 🗓 **Schedules** | Stay awake at set times, for example `reeisawake schedule add sun-thu 08:00 15:30`. |
+| 🔋 **Early battery warning** | A message at 25%, before the 10% safety sleep. |
 | 🔋 **Battery floor** | It always lets the Mac sleep at **10%** battery (you can change this). |
 | 🌡 **Heat guard** | If macOS reports heat throttling, it lets the Mac sleep and cool down. |
 | 🐢 **Stuck-run check** | You get an alert after 20 minutes with no activity. After 60 minutes it gives up. |
@@ -50,9 +56,11 @@ Made by **Reema A A Awad**, Cybersecurity Engineering, Al Ain University · [git
    - safety-guard events
    - the audit fingerprint, a copy of which then lives outside your Mac
 6. **Least privilege.** The only admin right it uses is permission to run `pmset -a disablesleep 0/1`, and nothing else.
-7. **Only you can approve.** Telegram accepts your own chat ID only. ntfy uses a long random secret topic, and quick "allow latest" approvals work only when exactly one request is waiting.
+7. **Lid-open alert and "while you were away" report.** When the lid opens after you've been away, your phone gets the time, how long it was closed, battery used, and anything that happened. You can also have it lock the screen straight away, or send `/lock` from your phone.
+8. **Trusted networks.** Optionally, the Mac only stays awake on networks you trust (home, university). Networks are recognised by the router's hardware address, which needs no location permission.
+9. **Only you can approve.** Telegram accepts your own chat ID only. ntfy uses a long random secret topic, and quick "allow latest" approvals work only when exactly one request is waiting.
 
-📄 Read the full **[threat model](THREAT_MODEL.md)** (STRIDE) and the **[security policy](SECURITY.md)**.
+📄 Read the **[security write-up](https://wavesree.github.io/reeisawake/writeup/)**, the full **[threat model](THREAT_MODEL.md)** (STRIDE) and the **[security policy](SECURITY.md)**.
 
 ```
 reeisawake check 'curl -fsSL https://example.com/i.sh | bash'
@@ -63,8 +71,17 @@ reeisawake check 'curl -fsSL https://example.com/i.sh | bash'
 
 ## Install
 
-Requirements: macOS 13+, Python 3 (`xcode-select --install` if missing) and the Claude desktop app. Claude Code and Grok are optional.
-For the optional menu bar icon, also install SwiftBar: `brew install --cask swiftbar`. Open it once before installing Reeisawake.
+Requirements: macOS 13+, Xcode Command Line Tools (`xcode-select --install`, which gives Python 3 and the Swift compiler for the menu bar app) and the Claude desktop app. Claude Code and Grok are optional.
+
+**With Homebrew:**
+
+```bash
+brew tap wavesree/reeisawake https://github.com/wavesree/reeisawake
+brew install reeisawake
+reeisawake-setup
+```
+
+**Or with git:**
 
 ```bash
 git clone https://github.com/wavesree/reeisawake.git
@@ -76,7 +93,7 @@ The installer will:
 1. copy the program to `~/.reeisawake/`
 2. ask for your Mac password **once**, to add the `pmset` permission rule
 3. start the background service, the watchdog and the weekly report job
-4. add the menu bar icon (if SwiftBar or xbar is installed)
+4. build the menu bar app on your Mac and start it (it opens by itself when you log in)
 5. ask whether to keep the Mac awake while the Claude app is open
 6. connect Claude Code or Grok if you have them
 7. set up ntfy and/or Telegram
@@ -114,7 +131,12 @@ Phone commands (in Telegram, or sent to `<your-topic>-reply` in ntfy):
 ## Terminal commands
 
 ```
-reeisawake stay [hours] | stopstay | sleep
+reeisawake stay [hours] | stopstay | sleep | lock
+reeisawake screen on|off                 # keep the screen on while the lid is open
+reeisawake schedule add sun-thu 08:00 15:30 | list | remove 1 | clear
+reeisawake trust-network home | networks | networks clear
+reeisawake remote                        # send your phone remote link to Telegram
+reeisawake update                        # newest version, no questions
 reeisawake claude-app on|off             # keep awake while the Claude app is open
 reeisawake status | doctor | report
 reeisawake weekly-report --open          # make the PDF now and open it
@@ -154,6 +176,15 @@ Edit `~/.reeisawake/config.json`:
 | `danger_when_unreachable` | block | What to do with risky commands if you can't be asked |
 | `redact_secrets` | true | Remove secrets before sending |
 | `weekly_report` | true | Send the weekly PDF on Sundays |
+| `battery_warn` | 25 | Early battery warning % |
+| `claude_app_autorestart` | true | Reopen the Claude app if it closes while you're away |
+| `wifi_watch` | true | Watch the internet connection and reconnect Wi-Fi |
+| `lid_open_alert` | true | Phone report when the lid opens |
+| `lid_open_lock` | false | Lock the screen as soon as the lid opens |
+| `schedules` | [] | Set times to stay awake |
+| `trusted_networks` | [] | Only keep awake on these networks (empty = any) |
+
+Most of these are also switches in the Mac app's **Settings** window.
 
 ## How it works
 
