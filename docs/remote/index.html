@@ -92,6 +92,7 @@ padding:12px 18px;border-radius:999px;font-weight:700;transition:transform .25s;
   <button class="b plain" id="pauseBtn" data-cmd="/pause">⏸ Pause</button>
   <button class="b plain" data-cmd="/report">📋 Report<small>sent as a message</small></button>
   <button class="b mint" data-cmd="/ready">✅ Ready check<small>can Claude reach it?</small></button>
+  <button class="b pink" id="panicBtn" data-cmd="/panic" style="grid-column:1/-1">🚨 Panic<small>deny everything, lock and sleep the Mac</small></button>
   <button class="b plain wide" id="refresh">🔄 Refresh status</button>
 </section>
 
@@ -180,6 +181,7 @@ function show(s){
   $('battBar').style.background = pct !== null && pct <= 25 ? '#ff8fb5' : '#59d38b';
   const eta = s.battery_eta_minutes == null ? '' : (s.battery_eta_minutes >= 60 ? `${Math.floor(s.battery_eta_minutes/60)} h ${s.battery_eta_minutes%60} min` : `${s.battery_eta_minutes} min`);
   $('battText').textContent = pct === null ? 'No battery info' : `Battery ${pct}% · ${s.on_ac ? 'plugged in' : 'on battery'} · sleeps at ${s.battery_floor}%` + (eta ? ` · about ${eta} left` : '');
+  if (s.lockdown) { $('sub').textContent = '🚨 Panic mode is on. Turn it off at the Mac.'; }
   const rd = $('ready');
   if (s.ready === true || s.ready === false) {
     rd.hidden = false;
@@ -204,7 +206,12 @@ function show(s){
 }
 
 document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('click', async()=>{
-  const cmd = b.dataset.cmd;
+  let cmd = b.dataset.cmd;
+  if(cmd === '/panic' && !confirm('Panic mode denies every waiting request, locks the screen and puts the Mac to sleep. Phone approvals stay blocked until you turn it off at the Mac. Continue?')) return;
+  if(cmd === '/allow' && last && last.mfa){
+    const code = (prompt('Risky commands need the 6-digit code from your authenticator app. (Leave empty for normal requests.)') || '').trim();
+    if(code) cmd += ' ' + code;
+  }
   if(await send(cmd)){ toast('Sent ' + cmd); setTimeout(refresh, 2500); }
 }));
 $('refresh').addEventListener('click', refresh);

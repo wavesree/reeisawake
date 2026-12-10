@@ -93,6 +93,19 @@ final class Model: ObservableObject {
         }
     }
 
+    @Published var mfaURI = ""
+
+    func startMFASetup() {
+        Task {
+            let out = await CLI.run(["mfa", "setup", "--json"])
+            if let data = out.data(using: .utf8),
+               let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+               let uri = obj["uri"] as? String {
+                self.mfaURI = uri
+            }
+        }
+    }
+
     func loadPairLink() {
         Task {
             let out = await CLI.run(["pair", "--json"])
@@ -207,10 +220,12 @@ enum Eyes {
                                    width: r * 2, height: r * 2)
                 NSBezierPath(ovalIn: pupil).fill()
                 if mood == "sleepy" {
-                    // heavy eyelid over the top half
-                    let lid = NSBezierPath(rect: NSRect(x: rect.minX, y: rect.midY + eyeH * 0.05,
-                                                        width: eyeW, height: eyeH / 2))
-                    lid.fill()
+                    // heavy eyelid over the top half, kept inside the eye
+                    NSGraphicsContext.saveGraphicsState()
+                    NSBezierPath(ovalIn: rect.insetBy(dx: 0.8, dy: 0.8)).addClip()
+                    NSBezierPath(rect: NSRect(x: rect.minX, y: rect.midY + eyeH * 0.05,
+                                              width: eyeW, height: eyeH / 2)).fill()
+                    NSGraphicsContext.restoreGraphicsState()
                 }
             }
             if mood == "paused" {
@@ -422,6 +437,16 @@ struct Panel: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                if m.bool("lockdown") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("🚨 Panic mode is on").font(.callout.weight(.semibold))
+                        Text("Phone approvals are blocked and the Mac isn't kept awake.").font(.caption)
+                        BigButton(title: "Turn panic mode off", color: pink) { m.act(["unpanic"]) }
+                    }
+                    .padding(8)
+                    .background(pink.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                }
+
                 if let ready = m.ready {
                     HStack(alignment: .top, spacing: 6) {
                         Text(ready ? "✅" : "⚠️")
@@ -475,6 +500,12 @@ struct Panel: View {
                         }
                         BigButton(title: "📄 Weekly report", color: mint) { m.act(["weekly-report", "--open"]) }
                     }
+                    if !m.bool("lockdown") {
+                        GridRow {
+                            BigButton(title: "🚨 Panic: deny all, lock, sleep", color: pink) { m.act(["panic"]) }
+                                .gridCellColumns(2)
+                        }
+                    }
                 }
 
                 if !m.lastMessage.isEmpty {
@@ -513,6 +544,7 @@ struct SettingsView: View {
     @State private var from = "08:00"
     @State private var to = "16:00"
     @State private var networkName = ""
+    @State private var mfaCode = ""
 
     private func toggle(_ title: String, _ key: String) -> some View {
         Toggle(title, isOn: Binding(
@@ -536,6 +568,43 @@ struct SettingsView: View {
                 toggle("Alert my phone when the lid is opened", "lid_open_alert")
                 toggle("Lock the screen as soon as the lid opens", "lid_open_lock")
                 Button("🔒 Lock screen now") { m.act(["lock"]) }
+            }
+            Section("Guard mode") {
+                toggle("Warn me about network attacks (ARP spoofing)", "network_watch")
+                Picker("New USB device alert", selection: Binding(
+                    get: { m.str("usb_alert").isEmpty ? "away" : m.str("usb_alert") },
+                    set: { v in m.setLocal("usb_alert", v); m.act(["config", "usb_alert", v]) })) {
+                    Text("When I'm away").tag("away")
+                    Text("Always").tag("always")
+                    Text("Off").tag("off")
+                }
+                toggle("Check that Reeisawake itself wasn't tampered with", "integrity_check")
+                Button("Check now") { m.act(["integrity"]) }
+            }
+            Section("AI security") {
+                toggle("Prompt-injection tripwire", "injection_tripwire")
+                Toggle("Honeytokens (fake secrets that catch AI agents)", isOn: Binding(
+                    get: { m.bool("honeytokens") },
+                    set: { v in m.setLocal("honeytokens", v); m.act(["honeytoken", v ? "on" : "off"]) }))
+                if m.bool("mfa") {
+                    Text("🔐 MFA is on: risky commands need your 6-digit code (/allow 123456).")
+                    HStack {
+                        TextField("Code to turn it off", text: $mfaCode).labelsHidden().frame(width: 130)
+                        Button("Turn MFA off") { m.act(["mfa", "off", mfaCode]); mfaCode = "" }
+                    }
+                } else if !m.mfaURI.isEmpty {
+                    Text("Scan with an authenticator app, then type the code it shows.").font(.caption)
+                    if let img = QR.image(m.mfaURI, scale: 5) {
+                        Image(nsImage: img).interpolation(.none).resizable().frame(width: 140, height: 140)
+                            .padding(6).background(.white, in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    HStack {
+                        TextField("123456", text: $mfaCode).labelsHidden().frame(width: 100)
+                        Button("Confirm") { m.act(["mfa", "confirm", mfaCode]); mfaCode = ""; m.mfaURI = "" }
+                    }
+                } else {
+                    Button("Set up MFA for risky commands…") { m.startMFASetup() }
+                }
             }
             Section("Extras") {
                 toggle("Soft sounds (awake, task done, alerts)", "sounds")
