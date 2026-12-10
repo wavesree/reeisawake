@@ -22,3 +22,21 @@ jobs:
         run: bash -n install.sh && bash -n uninstall.sh && bash -n extras/menubar/reeisawake.10s.sh
       - name: Unit tests
         run: python -W ignore -m unittest discover -v tests
+
+  install:
+    # Runs the real installer twice on a Mac (first install, then an update),
+    # so installer bugs are caught before anyone runs it.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: First install
+        run: printf 'y\ns\n' | ./install.sh
+      - name: Update (second run)
+        run: printf 'y\ns\n' | ./install.sh
+      - name: Check
+        run: |
+          ~/.reeisawake/bin/reeisawake --version
+          ~/.reeisawake/bin/reeisawake status
+          sudo -n -l /usr/bin/pmset -a disablesleep 1
+      - name: Uninstall
+        run: printf 'y\n' | ./uninstall.sh
