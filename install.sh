@@ -46,8 +46,8 @@ if sudo /usr/sbin/visudo -cf "$RULE_TMP" >/dev/null; then
 else
   warn "Could not validate the permission rule. Lid-closed mode will not work."
 fi
-fi
 rm -f "$RULE_TMP"
+fi
 
 # --- 2. Background service + watchdog ------------------------------------------
 say "⚙️  Background service and watchdog"
@@ -67,7 +67,7 @@ write_plist() {  # label, args..., extra-xml
 </dict></plist>
 PLIST
   launchctl bootout "gui/$UIDN/$label" 2>/dev/null || true
-  launchctl bootstrap "gui/$UIDN" "$AGENTS_DIR/$label.plist"
+  launchctl bootstrap "gui/$UIDN" "$AGENTS_DIR/$label.plist" || warn "Could not start $label (log out and back in, then run ./install.sh again)"
 }
 write_plist dev.reeisawake.daemon   "<key>RunAtLoad</key><true/><key>KeepAlive</key><true/>" "$PY" "$BIN" daemon
 write_plist dev.reeisawake.watchdog "<key>RunAtLoad</key><true/><key>StartInterval</key><integer>60</integer>" "$PY" "$BIN" watchdog

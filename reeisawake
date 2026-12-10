@@ -34,7 +34,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -1027,7 +1027,7 @@ def handle_command(cfg, text, via="phone"):
     if cmd == "/pause":
         open(PAUSE_FLAG, "w").close()
         audit("paused", via="phone")
-        return "⏸ Paused. Your Mac can sleep normally. Send /resume to continue."
+        return "⏸ Paused. Your Mac can sleep normally. Send /resume, or open the lid, to switch Reeisawake back on."
     if cmd == "/resume":
         try:
             os.remove(PAUSE_FLAG)
@@ -1205,11 +1205,11 @@ def cmd_daemon(_args):
             batt = battery()
             hot = cfg["heat_guard"] and (thermal_hot() or now() < heat_until)
             lid = lid_closed()
-            # A /sleep pause ends by itself when you open the lid again.
+            # A pause (from /pause or /sleep) ends by itself when you open the lid again.
             if last_lid and not lid and os.path.exists(PAUSE_FLAG):
                 try:
-                    if open(PAUSE_FLAG).read().strip() == "sleep":
-                        os.remove(PAUSE_FLAG)
+                    os.remove(PAUSE_FLAG)
+                    audit("resumed", via="lid_opened")
                 except OSError:
                     pass
             info = stay_info()
