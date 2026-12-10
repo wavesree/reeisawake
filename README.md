@@ -66,6 +66,21 @@ Made by **Reema A A Awad**, Cybersecurity Engineering, Al Ain University · [git
 8. **Trusted networks.** Optionally, the Mac only stays awake on networks you trust (home, university). Networks are recognised by the router's hardware address, which needs no location permission.
 9. **Only you can approve.** Telegram accepts your own chat ID only. ntfy uses a long random secret topic, and quick "allow latest" approvals work only when exactly one request is waiting.
 
+**Guard mode**
+
+10. **Network attack alert.** Every 30 seconds it looks at the Mac's ARP table (the list that maps the IP addresses on your Wi-Fi to hardware addresses). If another device starts answering with your router's hardware address, or the router's address changes suddenly on the same connection, your phone gets an alert. These are the classic signs of ARP spoofing, where someone puts themselves between you and the internet to read your traffic (MITRE ATT&CK T1557.002).
+11. **New USB device alert.** If a USB device that was never seen before is plugged in while you're away, your phone hears about it. That covers things like a "Rubber Ducky" that pretends to be a keyboard (T1200).
+12. **Panic button.** `/panic` from the phone, a button in the menu or `reeisawake panic` does all of this at once: denies every waiting request, stops keeping the Mac awake, locks the screen and puts the Mac to sleep. Phone approvals then stay blocked until you turn it off **at the Mac**, so a stolen phone can't undo it.
+13. **Self-integrity check.** At install it saves a SHA-256 fingerprint of Reeisawake's program, app, background services and agent hooks, and every 10 minutes it checks they haven't changed. It also checks that sudo still allows only the two `pmset` commands (T1554).
+
+**AI security**
+
+14. **Prompt-injection tripwire.** It reads what AI agents bring back from websites, files and tools, and looks for text written to hijack them, like "ignore previous instructions", hidden chat tags, invisible characters, or "send your API keys to…". If it finds any, your phone is told, and for 30 minutes that session's commands, file edits and web requests need your OK (MITRE ATLAS AML.T0051).
+15. **Honeytokens.** `reeisawake honeytoken on` creates a folder of fake secrets (`~/Secrets-backup`) that no real task needs. If an AI agent tries to open them, the command is blocked and you get an alert (T1552.001).
+16. **MFA for risky commands.** With `reeisawake mfa setup` (or one button in Settings), approving a risky command from the phone needs the 6-digit code from an authenticator app: `/allow 123456`. Someone who gets into your Telegram or ntfy topic still can't approve one. Codes work once only (RFC 6238 TOTP).
+
+> **Why there's no "intruder photo".** Taking a photo of whoever opens the laptop sounds fun, but under UAE law (Article 44 of Federal Decree-Law No. 34 of 2021) photographing or keeping photos of a person without their consent is a crime, even in a private place. It would also collect personal data the PDPL asks us to minimise. So Reeisawake alerts and locks instead, and records only times and events, never pictures. This decision is in the risk register.
+
 📄 Read the **[security write-up](https://wavesree.github.io/reeisawake/writeup/)**, the full **[threat model](THREAT_MODEL.md)** (STRIDE) and the **[security policy](SECURITY.md)**.
 
 ```
@@ -126,6 +141,8 @@ Phone commands (in Telegram, or sent to `<your-topic>-reply` in ntfy):
 | Command | What it does |
 |---|---|
 | `/ready` | Can Claude on your phone reach the Mac right now? |
+| `/panic` | Emergency: deny everything, lock the screen, sleep. Only the Mac can turn it off |
+| `/allow 123456` | Approve a risky command when MFA is on |
 | `/stay` · `/stay 4` | Keep the Mac awake until you stop it, or for 4 hours |
 | `/stopstay` | Stop staying awake |
 | `/sleep` | Put the Mac to sleep now |

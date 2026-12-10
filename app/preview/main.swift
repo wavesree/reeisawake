@@ -14,12 +14,14 @@ model.s = ["holding": true, "reason": "claude_app", "battery": 64, "on_ac": fals
            "claude_app_autorestart": true, "wifi_watch": true, "battery_warn": 25, "phone": true,
            "mood": "awake", "ready": true, "ready_problems": [], "battery_eta_minutes": 312,
            "permission": true, "claude_code_hooks": false, "screen_lock": "delayed", "sounds": true,
-           "morning_recap": true, "welcome_done": false]
+           "morning_recap": true, "welcome_done": false,
+           "network_watch": true, "usb_alert": "away", "integrity_check": true, "injection_tripwire": true,
+           "honeytokens": true, "mfa": false, "lockdown": false]
 model.pairLink = "https://wavesree.github.io/reeisawake/remote/#t=reeisawake-preview-only-not-a-real-topic"
 
-snap(Panel(m: model).background(Color(nsColor: .windowBackgroundColor)), NSSize(width: 330, height: 540),
+snap(Panel(m: model).background(Color(nsColor: .windowBackgroundColor)), NSSize(width: 330, height: 590),
      out + "/panel-light.png", dark: false)
-snap(Panel(m: model).background(Color(nsColor: .windowBackgroundColor)), NSSize(width: 330, height: 540),
+snap(Panel(m: model).background(Color(nsColor: .windowBackgroundColor)), NSSize(width: 330, height: 590),
      out + "/panel-dark.png", dark: true)
 snap(WelcomeView(m: model).background(Color(nsColor: .windowBackgroundColor)), NSSize(width: 520, height: 640),
      out + "/welcome.png", dark: false)
@@ -32,7 +34,7 @@ snap(HStack(spacing: 24) { ForEach(moods, id: \.self) { mood in
             Text(mood) } } }.padding(20).background(.white),
      NSSize(width: 560, height: 140), out + "/eyes.png", dark: false)
 snap(SettingsView(m: model), NSSize(width: 470, height: 680), out + "/settings.png", dark: false)
-snap(ScrollView { SettingsView(m: model).frame(height: 1150) }.scrollDisabled(true), NSSize(width: 470, height: 1150), out + "/settings-full.png", dark: false)
+snap(ScrollView { SettingsView(m: model).frame(height: 1500) }.scrollDisabled(true), NSSize(width: 470, height: 1500), out + "/settings-full.png", dark: false)
 print("rendered")
 }
 

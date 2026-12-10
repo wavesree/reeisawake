@@ -191,6 +191,9 @@ if "$PY" "$BIN" config | grep -q '"enabled": true'; then
   echo "Run this any time to set up the Shortcut:  reeisawake shortcut"
 fi
 
+# --- 7. Fingerprint of what was just installed (for the self-integrity check) ------
+"$PY" "$BIN" integrity record || true
+
 say "🩺 Final check"
 "$PY" "$BIN" doctor || true
 if [[ -n "$UPDATE" ]]; then
