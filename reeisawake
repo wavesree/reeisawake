@@ -36,7 +36,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -86,6 +86,9 @@ DEFAULT_CONFIG = {
     "honeytoken_folder": "Secrets-backup",
     "honeytoken_marker": "",
     "mfa": {"enabled": False, "secret": ""},   # 6-digit code needed to approve risky commands
+    "sovereign_mode": False,        # only send alerts to servers you control (no third-party cloud)
+    "sovereign_location": "",       # where your own alert server is, e.g. "AE"
+    "ntfy_server": "",              # shortcut setting: sets ntfy.server
     "battery_floor": 10,            # % - always let the Mac sleep at or below this (on battery)
     "allow_on_battery": True,       # keep working when unplugged
     "heat_guard": True,             # let the Mac sleep if macOS reports heat throttling
@@ -514,14 +517,14 @@ def notify(cfg, title, message, priority=3, tags=None, approval_id=None):
         title, message = redact(title), redact(message)
     message = message[:1500]
     sent = False
-    if cfg["ntfy"]["enabled"] and cfg["ntfy"]["topic"]:
+    if cfg["ntfy"]["enabled"] and cfg["ntfy"]["topic"] and channel_allowed(cfg, "ntfy"):
         try:
             send_ntfy(cfg, title, message, priority, tags, approval_id)
             sent = True
         except Exception as e:  # network problems must never break the agent
             log("ntfy send failed: %s" % e)
     t = cfg["telegram"]
-    if t["enabled"] and t["bot_token"] and t["chat_id"]:
+    if t["enabled"] and t["bot_token"] and t["chat_id"] and channel_allowed(cfg, "telegram"):
         try:
             send_telegram(cfg, title, message, approval_id)
             sent = True
@@ -1027,7 +1030,7 @@ def holding():
 # ---------------------------------------------------------------------------
 # Commands from the phone (/status, /pause, ...)
 # ---------------------------------------------------------------------------
-HELP = ("Reeisawake commands:\n/ready - can Claude on your phone reach the Mac?\n/panic - emergency: deny everything, lock and sleep\n/stay - keep the Mac awake until you stop it (/stay 4 = 4 hours)\n"
+HELP = ("Reeisawake commands:\n/ready - can Claude on your phone reach the Mac?\n/panic - emergency: deny everything, lock and sleep\n/score - Mac security score\n/story - your week\n/stay - keep the Mac awake until you stop it (/stay 4 = 4 hours)\n"
         "/stopstay - stop staying awake\n/lock - lock the screen now\n"
         "/screen on|off - keep the screen on while the lid is open\n/schedule - show your schedules\n/allow - approve the latest request\n/deny - deny the latest request\n"
         "/status - what is running\n/pause - let the Mac sleep normally\n"
@@ -1109,6 +1112,12 @@ def handle_command(cfg, text, via="phone"):
         return "Nothing to answer: no request is waiting, or more than one is (then use the buttons)."
     if cmd == "/panic":
         return panic(via)
+    if cmd == "/score":
+        sc, _ = security_score(cfg)
+        audit("security_score", score=sc, via=via)
+        return "🛡 Mac security score: %d/100 (grade %s). Details on the Mac: reeisawake score" % (sc, score_grade(sc))
+    if cmd == "/story":
+        return story_text()
     if cmd == "/stay":
         parts = text.split()
         try:
@@ -1220,7 +1229,8 @@ def ntfy_listener(stop):
         stop.wait(3)
 
 
-TG_COMMANDS = [("ready", "Can Claude on my phone reach the Mac?"), ("panic", "Emergency: deny all, lock, sleep"), ("stay", "Keep the Mac awake (lid closed too)"), ("stopstay", "Stop staying awake"),
+TG_COMMANDS = [("ready", "Can Claude on my phone reach the Mac?"), ("panic", "Emergency: deny all, lock, sleep"),
+               ("score", "Mac security score"), ("story", "This week as a short story"), ("stay", "Keep the Mac awake (lid closed too)"), ("stopstay", "Stop staying awake"),
                ("sleep", "Sleep the Mac now"), ("status", "What is running"),
                ("lock", "Lock the screen now"), ("screen", "Keep screen on: /screen on or off"),
                ("schedule", "Show your schedules"),
@@ -1476,6 +1486,8 @@ def state_dict(cfg):
         "network_watch": cfg.get("network_watch", True), "usb_alert": cfg.get("usb_alert", "away"),
         "integrity_check": cfg.get("integrity_check", True),
         "injection_tripwire": cfg.get("injection_tripwire", True),
+        "sovereign_mode": cfg.get("sovereign_mode", False),
+        "sovereignty_ok": not sovereignty_findings(cfg),
         "daemon": daemon_alive(),
         "sessions": len(load_sessions()),
         "pending_request": latest_pending(600) is not None,
@@ -2098,6 +2110,23 @@ class Guard:
             self.usb(cfg, t, away)
         if cfg.get("integrity_check", True) and self.due("integrity", 600, t):
             self.integrity(cfg, t)
+        if self.due("achievements", 900, t):
+            self.achievements(cfg)
+
+    def achievements(self, cfg):
+        have = earned_achievements(cfg)
+        g = read_json(GUARD_STATE, {}) or {}
+        if "achievements" not in g:          # first run: remember quietly
+            g["achievements"] = sorted(have)
+            write_json(GUARD_STATE, g)
+            return
+        new = [a for a in ACHIEVEMENTS if a[0] in have and a[0] not in g["achievements"]]
+        if new:
+            g["achievements"] = sorted(have | set(g["achievements"]))
+            write_json(GUARD_STATE, g)
+            for aid, title, desc in new:
+                audit("achievement", id=aid)
+                notify(cfg, "🏆 Achievement unlocked", "%s\n%s" % (title, desc), priority=2)
 
     def network(self, cfg, t):
         cur = current_network()
@@ -2141,6 +2170,559 @@ class Guard:
             notify(cfg, "🧬 Reeisawake was changed", "\n".join("• " + p for p in new) +
                    "\n\nIf you didn't update it, someone may have tampered with it. Run 'reeisawake integrity' "
                    "at the Mac. (MITRE ATT&CK T1554)", priority=5)
+
+
+# ---------------------------------------------------------------------------
+# GRC & SOC: control catalogue, compliance mapping, Mac security score, SIEM export,
+# ATT&CK Navigator layer, data sovereignty
+# ---------------------------------------------------------------------------
+# One list of controls drives everything: `reeisawake compliance`, the Excel mapping and the docs.
+# Frameworks: ISO/IEC 27001:2022 Annex A, NIST CSF 2.0, UAE IA Regulation v1.1 (TDRA),
+# Dubai ISR v3.1 domains (DESC), UAE PDPL (Federal Decree-Law 45/2021), MITRE ATT&CK / ATLAS.
+CONTROLS = [
+    # id, name, what it does, status, ISO 27001:2022, NIST CSF 2.0, UAE IA, DESC ISR domain, PDPL, ATT&CK/ATLAS
+    ("RC-01", "Least-privilege sleep control",
+     "sudo may only run 'pmset -a disablesleep 0/1'; nothing else runs as admin.", "Implemented",
+     "A.8.2, A.8.18", "PR.AA-05", "T5.2.2, T5.5.4", "5 Access Control", "", "T1548.003"),
+    ("RC-02", "Risky-command guard",
+     "16 rules check every AI-agent command; risky ones need your OK or are blocked when you're away.",
+     "Implemented", "A.8.16, A.8.19", "DE.CM-09, PR.PS-05", "T3.4.1, T3.6.3", "6 Operation, Systems and Communication Management", "",
+     "T1485, T1105, T1027, T1059.004, T1548.003, T1222.002, T1565, T1552.004, T1552.001, T1555.001, T1048, T1543.001, T1561, T1562.001, T1070.003"),
+    ("RC-03", "Human approval from the phone",
+     "A person approves or denies each request; quick 'allow latest' works only if exactly one is waiting.",
+     "Implemented", "A.5.15, A.8.2", "PR.AA-05", "T5.6.1, T5.2.2", "5 Access Control", "", ""),
+    ("RC-04", "MFA for risky approvals",
+     "Allowing a risky command needs a one-time 6-digit TOTP code (RFC 6238); codes can't be reused.",
+     "Implemented (opt-in)", "A.8.5", "PR.AA-03", "T5.5.2, T5.2.3", "5 Access Control", "", "T1078"),
+    ("RC-05", "Secret redaction",
+     "Keys, tokens, passwords and private keys are replaced with [REDACTED] before anything is sent or logged.",
+     "Implemented", "A.8.11, A.8.12", "PR.DS-02", "T7.6.4, M5.2.4", "2 Information and Information Assets Management",
+     "Art. 5, Art. 20", "T1552"),
+    ("RC-06", "Tamper-evident audit log",
+     "Every event is chained with SHA-256; editing or deleting a line breaks the chain.", "Implemented",
+     "A.8.15", "PR.PS-04", "T3.6.2, T3.6.4", "11 Compliance and Audit", "Art. 20", "T1070"),
+    ("RC-07", "Weekly security report",
+     "A PDF every Sunday with tasks, awake hours, risky commands by ATT&CK technique and the audit fingerprint.",
+     "Implemented", "A.5.36, A.8.16", "GV.OV-03, DE.AE-06", "M6.2.1", "12 Information Security Assurance and Performance Assessment", "", ""),
+    ("RC-08", "Battery floor, heat guard and watchdog",
+     "Sleeps at the battery floor or when hot; a watchdog restores normal sleep within a minute if the service dies.",
+     "Implemented", "A.7.11, A.8.6", "PR.IR-04", "T3.3.1, T2.3.2", "7 Business Continuity Planning", "", ""),
+    ("RC-09", "Lid-open alert, lock and away report",
+     "Phone alert when the lid opens after you were away, optional instant lock, /lock from the phone.",
+     "Implemented", "A.7.7, A.8.1", "DE.CM-02, PR.AA-06", "T2.3.8, T2.3.9", "5 Access Control", "", ""),
+    ("RC-10", "Trusted networks",
+     "Optionally only stays awake on networks you trust, identified by the router's hardware address.",
+     "Implemented (opt-in)", "A.8.1, A.8.20", "PR.IR-01", "T5.4.5, T4.5.4", "6 Operation, Systems and Communication Management", "", ""),
+    ("RC-11", "Network attack alert",
+     "Watches the ARP table for signs of ARP spoofing / man-in-the-middle.", "Implemented",
+     "A.8.16, A.8.20", "DE.CM-01", "T4.5.1, T3.6.3", "6 Operation, Systems and Communication Management", "", "T1557.002"),
+    ("RC-12", "New USB device alert",
+     "Alerts the phone when an unknown USB device is plugged in while you're away.", "Implemented",
+     "A.7.10, A.8.1", "DE.CM-09", "T1.4.1", "2 Information and Information Assets Management", "", "T1200"),
+    ("RC-13", "Panic button (incident containment)",
+     "Denies all waiting requests, stops staying awake, locks and sleeps; only the Mac can undo it.",
+     "Implemented", "A.5.24, A.5.26", "RS.MA-01, RS.MI-01", "T8.2.1", "4 Incident and Problem Management", "", ""),
+    ("RC-14", "Self-integrity check",
+     "SHA-256 fingerprints of the program, app, services and hooks, plus a sudo rule check, every 10 minutes.",
+     "Implemented", "A.8.9, A.8.32", "PR.PS-01, ID.RA-09", "T3.2.3, T7.5.1, M5.4.1", "6 Operation, Systems and Communication Management", "", "T1554"),
+    ("RC-15", "Prompt-injection tripwire",
+     "Scans what AI agents read; a hit puts the session under approval for 30 minutes.", "Implemented",
+     "A.8.7, A.8.16", "DE.AE-02, DE.CM-09", "T7.3.1, T3.4.1", "8 Information Systems Acquisition, Development and Management", "", "AML.T0051"),
+    ("RC-16", "Honeytokens",
+     "Fake secrets nobody should touch; any AI agent that tries is blocked and you're alerted.",
+     "Implemented (opt-in)", "A.8.16", "DE.CM-09, DE.AE-02", "T3.6.3", "6 Operation, Systems and Communication Management", "", "T1552.001"),
+    ("RC-17", "Secure development and automated testing",
+     "Every change runs 90+ unit tests and real installs on macOS in CI before release.", "Implemented",
+     "A.8.25, A.8.28, A.8.29", "PR.PS-06", "T7.2.1, T3.3.2, T7.6.1", "8 Information Systems Acquisition, Development and Management", "", ""),
+    ("RC-18", "Controlled updates",
+     "Updates come only from the owner's repository (fast-forward only) or a pinned Homebrew revision.",
+     "Implemented", "A.5.21, A.8.19, A.8.32", "ID.RA-09, PR.PS-02", "T7.8.1, T7.5.1", "8 Information Systems Acquisition, Development and Management", "", "T1195"),
+    ("RC-19", "Privacy by design (local-only, minimal data)",
+     "All data stays in ~/.reeisawake (mode 700); no accounts, no analytics, no photos; only short alerts leave the Mac.",
+     "Implemented", "A.5.34, A.8.10", "PR.DS-01", "M5.2.4", "2 Information and Information Assets Management",
+     "Art. 5, Art. 20", ""),
+    ("RC-20", "Data sovereignty mode and data map",
+     "Lists every place data goes; sovereign mode blocks third-party cloud channels and keeps alerts on a server you control.",
+     "Implemented (opt-in)", "A.5.14, A.5.23, A.5.34", "ID.AM-07, GV.SC-05", "T6.3.1, T4.2.1, M5.2.4", "13 Cloud Security",
+     "Art. 22, Art. 23", ""),
+    ("RC-21", "SIEM export",
+     "Exports the audit log as CEF, LEEF or JSON for Splunk, Microsoft Sentinel or IBM QRadar.", "Implemented",
+     "A.5.28, A.8.15", "DE.AE-03", "T3.6.2, T8.2.9", "4 Incident and Problem Management", "", ""),
+    ("RC-22", "Log retention",
+     "Keeps the audit log on the Mac only; automatic archiving after a retention period.", "Partial (manual)",
+     "A.5.33, A.8.15", "PR.PS-04", "M5.2.3, T3.6.4", "11 Compliance and Audit", "Art. 5", ""),
+    ("RC-23", "Mac security score",
+     "Checks FileVault, firewall, SIP, Gatekeeper, screen lock and Reeisawake's own settings.", "Implemented",
+     "A.5.36, A.8.8, A.8.9", "ID.RA-01, PR.PS-01", "M5.4.1, T3.2.1", "12 Information Security Assurance and Performance Assessment", "", ""),
+    ("RC-24", "No intruder photos (legal decision)",
+     "Not built: photographing people without consent is a crime in the UAE (FDL 34/2021 Art. 44).", "Decision",
+     "A.5.31, A.5.34", "GV.OC-03", "M5.2.1, M5.2.4", "11 Compliance and Audit", "Art. 5", ""),
+]
+CONTROL_FIELDS = ["id", "name", "description", "status", "iso27001", "nist_csf", "uae_ia", "desc_isr", "pdpl", "attack"]
+
+
+def controls():
+    return [dict(zip(CONTROL_FIELDS, c)) for c in CONTROLS]
+
+
+def cmd_compliance(args):
+    """Shows how Reeisawake's controls map to ISO 27001, NIST CSF, UAE IA, Dubai ISR and the UAE PDPL."""
+    if "--open" in args:
+        return open_as_text(cmd_compliance, args, "compliance-mapping.txt")
+    rows = controls()
+    if "--json" in args:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return 0
+    if "--csv" in args:
+        import csv
+        w = csv.writer(sys.stdout)
+        w.writerow(CONTROL_FIELDS)
+        for r in rows:
+            w.writerow([r[k] for k in CONTROL_FIELDS])
+        return 0
+    want = None
+    for fw in ("iso", "nist", "uae", "desc", "pdpl"):
+        if fw in args:
+            want = fw
+    key = {"iso": "iso27001", "nist": "nist_csf", "uae": "uae_ia", "desc": "desc_isr", "pdpl": "pdpl"}.get(want)
+    print("Reeisawake control catalogue (%d controls)%s\n" % (len(rows), " → " + want.upper() if want else ""))
+    for r in rows:
+        if key and not r[key]:
+            continue
+        print("%s  %s  [%s]" % (r["id"], r["name"], r["status"]))
+        if key:
+            print("       %s: %s" % (want.upper(), r[key]))
+        else:
+            print("       ISO %s | NIST %s | UAE IA %s | DESC %s%s" % (
+                r["iso27001"], r["nist_csf"], r["uae_ia"], r["desc_isr"].split(" ")[0],
+                " | PDPL " + r["pdpl"] if r["pdpl"] else ""))
+    print("\nThis is a mapping of a personal tool to framework controls, not a certification.")
+    return 0
+
+
+# --- Mac security score -------------------------------------------------------------
+def _ok_if(cmd, rx, timeout=10):
+    code, out = run(cmd, timeout=timeout)
+    if code != 0 and not out:
+        return None
+    return bool(re.search(rx, out, re.I))
+
+
+def security_checks(cfg):
+    """(id, title, weight, ok True/False/None, how to fix, ISO, NIST). None = couldn't check."""
+    ok_audit, _, _ = verify_audit()
+    integ = integrity_check()
+    return [
+        ("filevault", "FileVault disk encryption is on", 15,
+         _ok_if(["/usr/bin/fdesetup", "status"], r"FileVault is On"),
+         "System Settings → Privacy & Security → FileVault → Turn On", "A.8.24", "PR.DS-01"),
+        ("firewall", "Firewall is on", 10,
+         _ok_if(["/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate"], r"enabled|State = [12]"),
+         "System Settings → Network → Firewall → On", "A.8.20", "PR.IR-01"),
+        ("stealth", "Firewall stealth mode is on", 5,
+         _ok_if(["/usr/libexec/ApplicationFirewall/socketfilterfw", "--getstealthmode"], r"enabled|is on"),
+         "System Settings → Network → Firewall → Options → Enable stealth mode", "A.8.20", "PR.IR-01"),
+        ("sip", "System Integrity Protection is on", 10,
+         _ok_if(["/usr/bin/csrutil", "status"], r"enabled"),
+         "Restart in Recovery and run 'csrutil enable'", "A.8.9", "PR.PS-01"),
+        ("gatekeeper", "Gatekeeper is on (blocks unknown apps)", 10,
+         _ok_if(["/usr/sbin/spctl", "--status"], r"assessments enabled"),
+         "Terminal: sudo spctl --global-enable", "A.8.7", "PR.PS-05"),
+        ("screenlock", "Password needed immediately after sleep", 10,
+         None if screen_lock_setting() is None else screen_lock_setting() == "immediate",
+         "System Settings → Lock Screen → Require password → Immediately", "A.7.7", "PR.AA-06"),
+        ("guest", "Guest account is off", 5,
+         _ok_if(["/usr/bin/defaults", "read", "/Library/Preferences/com.apple.loginwindow", "GuestEnabled"], r"^0"),
+         "System Settings → Users & Groups → Guest User → Off", "A.5.15", "PR.AA-05"),
+        ("updates", "Automatic update checks are on", 5,
+         _ok_if(["/usr/bin/defaults", "read", "/Library/Preferences/com.apple.SoftwareUpdate",
+                 "AutomaticCheckEnabled"], r"^1"),
+         "System Settings → General → Software Update → Automatic updates", "A.8.8", "PR.PS-02"),
+        ("audit", "Reeisawake audit log chain is intact", 10, ok_audit,
+         "Run 'reeisawake audit verify' to see where it breaks", "A.8.15", "PR.PS-04"),
+        ("integrity", "Reeisawake files unchanged since install", 10,
+         None if integ is None else not integ, "Run 'reeisawake integrity'", "A.8.32", "PR.PS-01"),
+        ("mfa", "MFA protects risky approvals", 5, mfa_on(cfg),
+         "Run 'reeisawake mfa setup' or use Settings → AI security", "A.8.5", "PR.AA-03"),
+        ("honeytokens", "Honeytokens are set", 5, bool(cfg.get("honeytokens")),
+         "Run 'reeisawake honeytoken on'", "A.8.16", "DE.CM-09"),
+    ]
+
+
+def security_score(cfg):
+    checks = security_checks(cfg)
+    known = [c for c in checks if c[3] is not None]
+    total = sum(c[2] for c in known) or 1
+    got = sum(c[2] for c in known if c[3])
+    return round(100 * got / total), checks
+
+
+def score_grade(score):
+    return "A" if score >= 90 else "B" if score >= 75 else "C" if score >= 60 else "D" if score >= 40 else "E"
+
+
+def cmd_score(args):
+    if "--open" in args:
+        return open_as_text(cmd_score, args, "security-score.txt")
+    cfg = load_config()
+    score, checks = security_score(cfg)
+    if "--json" in args:
+        print(json.dumps({"score": score, "grade": score_grade(score), "checks": [
+            {"id": c[0], "title": c[1], "weight": c[2], "ok": c[3], "fix": c[4], "iso27001": c[5], "nist_csf": c[6]}
+            for c in checks]}, indent=2))
+        return 0
+    print("🛡 Mac security score: %d/100 (grade %s)\n" % (score, score_grade(score)))
+    for cid, title, w, ok, fix, iso, nist in checks:
+        mark = "✅" if ok else ("➖" if ok is None else "❌")
+        print("%s %s  (ISO %s, NIST %s)" % (mark, title, iso, nist))
+        if ok is False:
+            print("     Fix: %s" % fix)
+        if ok is None:
+            print("     Couldn't check this one.")
+    print("\nThese checks follow the spirit of the CIS Apple macOS Benchmark; they are a quick self-check, not an audit.")
+    audit("security_score", score=score)
+    return 0
+
+
+# --- SIEM export ------------------------------------------------------------------------
+SEVERITY = {"panic": 10, "risky_command_blocked": 8, "honeytoken": 9, "network_alert": 9, "integrity_alert": 9,
+            "injection_alert": 7, "usb_alert": 7, "risky_command": 6, "mfa_failed": 6, "approval_auto_denied": 6,
+            "watchdog_restored_sleep": 5, "battery_warning": 3, "phone_answer": 3, "lid_opened": 3}
+_TECH_RX = re.compile(r"\b(T\d{4}(?:\.\d{3})?|AML\.T\d{4})\b")
+
+
+def event_technique(e):
+    if e.get("mitre"):
+        return str(e["mitre"])
+    if e.get("event") in ("risky_command", "risky_command_blocked") and e.get("rules"):
+        ids = []
+        for rid in str(e["rules"]).split(","):
+            for r_id, _rx, _why, mitre in DANGER_RULES:
+                if r_id == rid:
+                    ids.append(mitre.split(" ")[0])
+        return ",".join(ids)
+    return ""
+
+
+def _cef_escape(v, header=False):
+    v = str(v).replace("\\", "\\\\").replace("\n", " ")
+    return v.replace("|", "\\|") if header else v.replace("=", "\\=")
+
+
+def to_cef(e, host):
+    ev = e.get("event", "event")
+    sev = SEVERITY.get(ev, 2)
+    try:
+        rt = int(datetime.fromisoformat(e["ts"]).timestamp() * 1000)
+    except (KeyError, ValueError):
+        rt = 0
+    ext = {"rt": rt, "dhost": host, "act": ev, "cs1Label": "mitre", "cs1": event_technique(e),
+           "cs2Label": "audit_hash", "cs2": e.get("hash", "")}
+    for k in ("agent", "tool", "rules", "verdict", "via", "reason", "device", "command", "kind"):
+        if e.get(k) not in (None, ""):
+            ext["cs3Label" if "cs3" not in ext else "cs4Label"] = k
+            ext["cs3" if "cs3" not in ext else "cs4"] = e[k]
+            if "cs4" in ext:
+                break
+    return "CEF:0|Reema A A Awad|Reeisawake|%s|%s|%s|%d|%s" % (
+        _cef_escape(VERSION, True), _cef_escape(ev, True), _cef_escape(ev.replace("_", " "), True), sev,
+        " ".join("%s=%s" % (k, _cef_escape(v)) for k, v in ext.items() if v not in (None, "")))
+
+
+def to_leef(e, host):
+    ev = e.get("event", "event")
+    attrs = {"devTime": e.get("ts", ""), "devTimeFormat": "yyyy-MM-dd'T'HH:mm:ss", "sev": SEVERITY.get(ev, 2),
+             "identHostName": host, "mitre": event_technique(e), "auditHash": e.get("hash", "")}
+    for k in ("agent", "tool", "rules", "verdict", "via", "reason", "device", "kind"):
+        if e.get(k) not in (None, ""):
+            attrs[k] = e[k]
+    body = "\t".join("%s=%s" % (k, str(v).replace("\t", " ").replace("\n", " ")) for k, v in attrs.items())
+    return "LEEF:2.0|Reema A A Awad|Reeisawake|%s|%s|^|%s" % (VERSION, ev, body.replace("\t", "^"))
+
+
+def to_ecs_json(e, host):
+    ev = e.get("event", "event")
+    tech = event_technique(e)
+    doc = {"@timestamp": e.get("ts"), "event": {"action": ev, "kind": "alert" if SEVERITY.get(ev, 2) >= 6 else "event",
+           "module": "reeisawake", "severity": SEVERITY.get(ev, 2)},
+           "host": {"name": host}, "observer": {"product": "Reeisawake", "vendor": "Reema A A Awad", "version": VERSION},
+           "labels": {k: v for k, v in e.items() if k not in ("ts", "event", "hash", "prev") and isinstance(v, (str, int, float))},
+           "reeisawake": {"hash": e.get("hash"), "prev": e.get("prev")}}
+    if tech:
+        doc["threat"] = {"framework": "MITRE ATT&CK", "technique": {"id": tech.split(",")}}
+    return json.dumps(doc, ensure_ascii=False)
+
+
+SIEM_FORMATS = {"cef": to_cef, "leef": to_leef, "json": to_ecs_json}
+
+
+def cmd_export(args):
+    """reeisawake export [cef|leef|json] [--days N] [--out FILE]"""
+    fmt = next((a for a in args if a in SIEM_FORMATS), "json")
+    days = 30
+    if "--days" in args:
+        days = int(args[args.index("--days") + 1])
+    out = None
+    if "--out" in args:
+        out = os.path.expanduser(args[args.index("--out") + 1])
+    host = socket.gethostname()
+    lines = [SIEM_FORMATS[fmt](e, host) for e in read_audit(now() - days * 86400)]
+    text = "\n".join(lines) + ("\n" if lines else "")
+    if out:
+        with open(out, "w") as f:
+            f.write(text)
+        os.chmod(out, 0o600)
+        print("Exported %d events as %s to %s" % (len(lines), fmt.upper(), out))
+        print({"cef": "Microsoft Sentinel / ArcSight: send through a syslog (CEF) collector.",
+               "leef": "IBM QRadar: add a Universal LEEF log source.",
+               "json": "Splunk: upload as _json, or send to the HTTP Event Collector."}[fmt])
+    else:
+        sys.stdout.write(text)
+    audit("siem_export", format=fmt, events=len(lines), days=days)
+    return 0
+
+
+# --- ATT&CK Navigator layer --------------------------------------------------------------
+def attack_layer(days=30):
+    """A layer file for https://mitre-attack.github.io/attack-navigator/ : techniques Reeisawake watches
+    (score 1) plus how often each was seen in your audit log."""
+    seen = {}
+    for e in read_audit(now() - days * 86400):
+        for t in filter(None, event_technique(e).split(",")):
+            if t.startswith("T"):
+                seen[t] = seen.get(t, 0) + 1
+    covered = {}
+    for c in controls():
+        for t in [x.strip() for x in c["attack"].split(",") if x.strip().startswith("T")]:
+            covered.setdefault(t, []).append(c["id"] + " " + c["name"])
+    techs = []
+    for t in sorted(set(covered) | set(seen)):
+        n = seen.get(t, 0)
+        techs.append({"techniqueID": t, "score": 1 + n, "enabled": True,
+                      "comment": "Watched by: %s. Seen %d time(s) in the last %d days." % (
+                          "; ".join(covered.get(t, ["(detected)"])), n, days),
+                      "showSubtechniques": "." in t})
+    return {"name": "Reeisawake coverage + detections (%d days)" % days,
+            "versions": {"attack": "16", "navigator": "5.1.0", "layer": "4.5"}, "domain": "enterprise-attack",
+            "description": "Techniques Reeisawake detects or blocks on this Mac, scored by how often they were seen. "
+                           "Generated by Reeisawake %s." % VERSION,
+            "techniques": techs, "sorting": 3, "hideDisabled": False,
+            "gradient": {"colors": ["#d9ecff", "#ffd6e3", "#ff6f91"], "minValue": 1,
+                         "maxValue": max([x["score"] for x in techs] + [2])},
+            "legendItems": [{"label": "Watched, not seen", "color": "#d9ecff"},
+                            {"label": "Seen often", "color": "#ff6f91"}],
+            "metadata": [{"name": "tool", "value": "Reeisawake"}, {"name": "author", "value": "Reema A A Awad"}]}
+
+
+def cmd_attack_layer(args):
+    days = int(args[args.index("--days") + 1]) if "--days" in args else 30
+    out = os.path.expanduser(args[args.index("--out") + 1]) if "--out" in args else None
+    text = json.dumps(attack_layer(days), indent=2)
+    if out:
+        with open(out, "w") as f:
+            f.write(text)
+        print("Saved %s. Open https://mitre-attack.github.io/attack-navigator/ → Open Existing Layer → "
+              "Upload from local." % out)
+    else:
+        print(text)
+    return 0
+
+
+# --- data sovereignty -----------------------------------------------------------------------
+def data_flows(cfg):
+    """Every place Reeisawake sends data. 'controlled' = a server you (or your organisation) run."""
+    n, t = cfg["ntfy"], cfg["telegram"]
+    public_ntfy = urllib.parse.urlparse(n["server"]).hostname in ("ntfy.sh", "www.ntfy.sh")
+    flows = [{"id": "ntfy", "name": "ntfy push alerts and phone remote", "enabled": bool(n["enabled"] and n["topic"]),
+              "destination": n["server"],
+              "operator": "public ntfy.sh service (third party)" if public_ntfy else "your own ntfy server",
+              "location": "outside your control (third-party cloud)" if public_ntfy
+              else (cfg.get("sovereign_location") or "where you host it"),
+              "controlled": not public_ntfy,
+              "data": "alert titles and short texts (secrets redacted), approve/deny replies, status JSON"},
+             {"id": "telegram", "name": "Telegram bot", "enabled": bool(t["enabled"] and t["bot_token"]),
+              "destination": "api.telegram.org", "operator": "Telegram (third party)",
+              "location": "outside your control (third-party cloud)", "controlled": False,
+              "data": "alert texts (secrets redacted), button answers, the weekly PDF report"},
+             {"id": "updates", "name": "Updates", "enabled": True,
+              "destination": "github.com/wavesree/reeisawake (or Homebrew)", "operator": "GitHub (third party)",
+              "location": "outside your control (third-party cloud)", "controlled": False,
+              "data": "nothing personal: the Mac only downloads code when you press Update"},
+             {"id": "online-check", "name": "Internet check", "enabled": cfg.get("wifi_watch", True),
+              "destination": "1.1.1.1:443 and 8.8.8.8:53", "operator": "Cloudflare / Google DNS",
+              "location": "anycast (nearest server)", "controlled": False,
+              "data": "a connection attempt only; no data is sent"},
+             {"id": "local", "name": "Everything else", "enabled": True, "destination": "~/.reeisawake on this Mac",
+              "operator": "you", "location": "this Mac", "controlled": True,
+              "data": "config, sessions, audit log, reports, battery history"}]
+    for f in flows:
+        f["blocked_in_sovereign_mode"] = f["id"] in ("telegram",) or (f["id"] == "ntfy" and public_ntfy)
+    return flows
+
+
+def channel_allowed(cfg, channel):
+    """In sovereign mode, alerts may only use servers you control."""
+    if not cfg.get("sovereign_mode"):
+        return True
+    if channel == "telegram":
+        return False
+    if channel == "ntfy":
+        return urllib.parse.urlparse(cfg["ntfy"]["server"]).hostname not in ("ntfy.sh", "www.ntfy.sh")
+    return True
+
+
+def sovereignty_findings(cfg):
+    out = []
+    for f in data_flows(cfg):
+        if f["enabled"] and not f["controlled"] and f["id"] in ("ntfy", "telegram"):
+            out.append("%s sends %s to %s, which is %s." % (f["name"], f["data"], f["destination"], f["location"]))
+    return out
+
+
+def open_as_text(fn, args, name):
+    """Runs a command, saves what it prints to a text file and opens it (used by the Mac app's buttons)."""
+    import contextlib
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        fn([a for a in args if a != "--open"])
+    os.makedirs(REPORTS, mode=0o700, exist_ok=True)
+    path = os.path.join(REPORTS, name)
+    with open(path, "w") as f:
+        f.write(buf.getvalue())
+    run(["/usr/bin/open", "-e", path])
+    print(buf.getvalue().strip().splitlines()[0] if buf.getvalue().strip() else "Done")
+    return 0
+
+
+def cmd_datamap(args):
+    if "--open" in args:
+        return open_as_text(cmd_datamap, args, "data-map.txt")
+    cfg = load_config()
+    flows = data_flows(cfg)
+    if "--json" in args:
+        print(json.dumps({"sovereign_mode": cfg.get("sovereign_mode", False), "flows": flows}, indent=2))
+        return 0
+    print("🗺  Where Reeisawake's data goes (sovereign mode: %s)\n" % ("ON" if cfg.get("sovereign_mode") else "off"))
+    for f in flows:
+        state = "on" if f["enabled"] else "off"
+        if cfg.get("sovereign_mode") and f["blocked_in_sovereign_mode"]:
+            state = "BLOCKED by sovereign mode"
+        print("• %s [%s]\n    to: %s\n    run by: %s\n    where: %s\n    what: %s\n"
+              % (f["name"], state, f["destination"], f["operator"], f["location"], f["data"]))
+    probs = sovereignty_findings(cfg)
+    if probs and not cfg.get("sovereign_mode"):
+        print("⚠️ Data leaving your control:\n  - " + "\n  - ".join(probs))
+        print("\nTo keep it in your country: host your own ntfy server (see docs/grc/self-host-ntfy.md), then\n"
+              "  reeisawake config ntfy_server https://ntfy.your-domain.ae\n  reeisawake sovereign on AE")
+    return 0
+
+
+def cmd_sovereign(args):
+    cfg = load_config()
+    arg = args[0] if args else "status"
+    if arg == "on":
+        cfg["sovereign_mode"] = True
+        if len(args) > 1:
+            cfg["sovereign_location"] = " ".join(args[1:])
+        save_config(cfg)
+        audit("sovereign_mode", on=True, location=cfg.get("sovereign_location", ""))
+        print("🏛  Sovereign mode is ON. Alerts only go to servers you control.")
+        if not channel_allowed(cfg, "ntfy"):
+            print("⚠️ Your ntfy server is the public ntfy.sh, so phone alerts are now OFF until you set your own "
+                  "server:  reeisawake config ntfy_server https://ntfy.your-domain.ae")
+        if cfg["telegram"]["enabled"]:
+            print("ℹ️ Telegram is paused while sovereign mode is on.")
+    elif arg == "off":
+        cfg["sovereign_mode"] = False
+        save_config(cfg)
+        audit("sovereign_mode", on=False)
+        print("Sovereign mode is off.")
+    else:
+        print("🏛  Sovereign mode: %s%s" % ("ON" if cfg.get("sovereign_mode") else "off",
+                                           " (%s)" % cfg["sovereign_location"] if cfg.get("sovereign_location") else ""))
+    return 0
+
+
+# --- achievements & weekly story --------------------------------------------------------------
+ACHIEVEMENTS = [
+    ("first-night", "🌙 First night shift", "Stayed awake with the lid closed for the first time"),
+    ("night-owl", "🦉 Night owl", "Stayed awake 8 hours in one go"),
+    ("marathon", "🏃 Marathon", "24 hours awake in total"),
+    ("light-sleeper", "🪶 Light on battery", "A long night (4 h+) that used under 20% battery"),
+    ("guardian", "🛡 Guardian", "Blocked a risky command"),
+    ("fort-knox", "🏰 Fort Knox", "MFA, honeytokens and the integrity check all on"),
+    ("paired", "📱 Pocket remote", "Paired your phone"),
+    ("clean-chain", "🔗 Clean chain", "Audit log checked and intact with 100+ events"),
+    ("sovereign", "🏛 Sovereign", "Sovereign mode on with your own alert server"),
+    ("scorer", "💯 Top marks", "Mac security score of 90 or more"),
+]
+
+
+def earned_achievements(cfg, entries=None):
+    entries = read_audit() if entries is None else entries
+    stops = [e for e in entries if e.get("event") == "awake_stop"]
+    total_min = sum(e.get("minutes") or 0 for e in stops)
+    ok, n, _ = verify_audit()
+    have = set()
+    if any(e.get("event") == "lid_closed" for e in entries) and stops:
+        have.add("first-night")
+    if any((e.get("minutes") or 0) >= 480 for e in stops):
+        have.add("night-owl")
+    if total_min >= 1440:
+        have.add("marathon")
+    if any((e.get("minutes") or 0) >= 240 and e.get("battery_used") is not None and e["battery_used"] < 20 for e in stops):
+        have.add("light-sleeper")
+    if any(e.get("event") in ("risky_command_blocked", "honeytoken") for e in entries):
+        have.add("guardian")
+    if mfa_on(cfg) and cfg.get("honeytokens") and cfg.get("integrity_check", True):
+        have.add("fort-knox")
+    if channels_enabled(cfg):
+        have.add("paired")
+    if ok and n >= 100:
+        have.add("clean-chain")
+    if cfg.get("sovereign_mode") and channel_allowed(cfg, "ntfy") and cfg["ntfy"]["enabled"]:
+        have.add("sovereign")
+    if any(e.get("event") == "security_score" and (e.get("score") or 0) >= 90 for e in entries):
+        have.add("scorer")
+    return have
+
+
+def cmd_achievements(args):
+    if "--open" in args:
+        return open_as_text(cmd_achievements, args, "achievements.txt")
+    have = earned_achievements(load_config())
+    print("🏆 Achievements (%d of %d)\n" % (len(have), len(ACHIEVEMENTS)))
+    for aid, title, desc in ACHIEVEMENTS:
+        print("%s %s: %s" % ("✅" if aid in have else "⬜", title, desc))
+    return 0
+
+
+def story_text(days=7):
+    """The week as a short story, for the weekly message."""
+    since = now() - days * 86400
+    es = read_audit(since)
+    stops = [e for e in es if e.get("event") == "awake_stop"]
+    hours = sum(e.get("minutes") or 0 for e in stops) / 60
+    longest = max([e.get("minutes") or 0 for e in stops] + [0]) / 60
+    lids = sum(1 for e in es if e.get("event") == "lid_closed")
+    tasks = sum(1 for e in es if e.get("event") == "task_done")
+    caught = sum(1 for e in es if e.get("event") in ("risky_command", "honeytoken", "injection_alert"))
+    alerts = sum(1 for e in es if e.get("event") in ("network_alert", "usb_alert", "integrity_alert"))
+    parts = ["📖 Your week with Reeisawake"]
+    if not stops and not tasks:
+        parts.append("A quiet week. Your Mac slept like normal and nothing needed you. 😴")
+        return "\n".join(parts)
+    parts.append("Your Mac stayed up %.1f hours for you this week%s, with the lid closed %d time%s."
+                 % (hours, " (the longest stretch was %.1f h)" % longest if longest >= 1 else "", lids,
+                    "" if lids == 1 else "s"))
+    if tasks:
+        parts.append("Claude Code finished %d task%s while it kept watch." % (tasks, "" if tasks == 1 else "s"))
+    parts.append("It caught %d risky thing%s%s." % (caught, "" if caught == 1 else "s",
+                                                    " and raised %d security alert%s" % (alerts, "" if alerts == 1 else "s")
+                                                    if alerts else ""))
+    ok, _, _ = verify_audit()
+    parts.append("The audit log is %s. 👀" % ("intact" if ok else "BROKEN, please check it"))
+    return "\n".join(parts)
 
 
 # ---------------------------------------------------------------------------
@@ -2634,6 +3216,14 @@ def cmd_config(args):
         if k == "battery_floor" and not 5 <= v <= 50:
             print("battery_floor must be between 5 and 50")
             return 1
+        if k == "ntfy_server":
+            if not re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d+)?/?", v):
+                print("Use an https:// address, like https://ntfy.example.ae")
+                return 1
+            cfg["ntfy"]["server"] = v.rstrip("/")
+            save_config(cfg)
+            print("ntfy server = %s" % cfg["ntfy"]["server"])
+            return 0
         cfg[k] = v
         save_config(cfg)
         print("%s = %s" % (k, v))
@@ -2943,7 +3533,7 @@ def send_file(cfg, path, title, message):
     sent = False
     ascii_ = lambda s: s.encode("ascii", "ignore").decode()
     n = cfg["ntfy"]
-    if n["enabled"] and n["topic"]:
+    if n["enabled"] and n["topic"] and channel_allowed(cfg, "ntfy"):
         try:
             hdrs = {"Filename": name, "Title": ascii_(title), "Message": ascii_(message).replace("\n", " ")}
             hdrs.update(ntfy_auth(cfg))
@@ -2952,7 +3542,7 @@ def send_file(cfg, path, title, message):
         except Exception as e:
             log("ntfy file send failed: %s" % e)
     t = cfg["telegram"]
-    if t["enabled"] and t["bot_token"] and t["chat_id"]:
+    if t["enabled"] and t["bot_token"] and t["chat_id"] and channel_allowed(cfg, "telegram"):
         try:
             boundary = "----reeisawake" + secrets.token_hex(8)
             parts = []
@@ -2993,6 +3583,7 @@ def cmd_weekly_report(args):
             d["tasks"], d["awake_hours"], d["risky"], d["blocked"], "intact" if d["audit_ok"] else "FAILED CHECK")
         print("Sent to phone ✔" if send_file(cfg, out, "Reeisawake weekly security report", summary)
               else "Could not send (phone alerts not set up?)")
+        notify(cfg, "📖 Your week", story_text(days), priority=2)
     if "--open" in args:
         run(["/usr/bin/open", out])
     return 0
@@ -3370,7 +3961,10 @@ COMMANDS = {
     "update": cmd_update, "stay": cmd_stay, "lock": cmd_lock, "screen": cmd_screen, "schedule": cmd_schedule,
     "remote": cmd_remote, "pair": cmd_pair, "permission": cmd_permission, "ready": cmd_ready,
     "welcome-done": cmd_welcome_done, "panic": cmd_panic, "unpanic": cmd_unpanic,
-    "honeytoken": cmd_honeytoken, "mfa": cmd_mfa, "integrity": cmd_integrity, "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
+    "honeytoken": cmd_honeytoken, "mfa": cmd_mfa, "integrity": cmd_integrity,
+    "compliance": cmd_compliance, "score": cmd_score, "export": cmd_export, "attack-layer": cmd_attack_layer,
+    "datamap": cmd_datamap, "sovereign": cmd_sovereign, "achievements": cmd_achievements,
+    "story": lambda a: print(story_text()) or 0, "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
 }
 
 USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use Claude from your phone.
@@ -3390,6 +3984,12 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake mfa setup|confirm CODE|off CODE   6-digit code to approve risky commands
   reeisawake honeytoken on|off fake secrets that catch AI agents (or malware) going where they shouldn't
   reeisawake integrity [record]  check Reeisawake's own files and hooks weren't changed
+  reeisawake score             Mac security score (FileVault, firewall, SIP, lock screen, …)
+  reeisawake compliance [iso|nist|uae|desc|pdpl] [--csv|--json]   control mapping
+  reeisawake export cef|leef|json [--days N] [--out FILE]  audit log for Splunk / Sentinel / QRadar
+  reeisawake attack-layer [--out FILE]  MITRE ATT&CK Navigator layer of what it watches and saw
+  reeisawake datamap           where your data goes; reeisawake sovereign on AE|off
+  reeisawake achievements      your badges;  reeisawake story  this week as a short story
   reeisawake permission        allow lid-closed mode (asks for your password in a Mac dialog)
   reeisawake pair              print your phone remote link (the Mac app shows it as a QR code)
   reeisawake remote            send your phone remote link to Telegram

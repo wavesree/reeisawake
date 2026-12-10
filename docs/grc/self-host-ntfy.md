@@ -1,0 +1,46 @@
+# Keep your alerts in the UAE: host your own ntfy server
+
+Reeisawake's phone alerts can go through the free public server `ntfy.sh`. That's easy, but the messages then pass through a server run by someone else, outside the UAE. If you want the data to stay in a place you control (data sovereignty), run your own ntfy server and switch on sovereign mode.
+
+## What you need
+
+- A small Linux server in the UAE: a VM in a UAE cloud region, or a machine at home or at work.
+- A domain name, for example `ntfy.example.ae`, pointing to that server.
+- Docker.
+
+## Steps
+
+1. **Start ntfy** with Docker:
+
+   ```bash
+   docker run -d --name ntfy --restart unless-stopped \
+     -p 80:80 -p 443:443 \
+     -v /var/cache/ntfy:/var/cache/ntfy -v /etc/ntfy:/etc/ntfy \
+     binwiederhier/ntfy serve
+   ```
+
+2. **Turn on HTTPS.** Put it behind a reverse proxy such as Caddy, which gets a free certificate for you, or follow the TLS section of the ntfy docs. Reeisawake only accepts `https://` addresses.
+
+3. **Lock it down.** In `/etc/ntfy/server.yml`, set `auth-default-access: deny-all` and create a user and an access token. Only someone with the token can then read or send messages.
+
+4. **Point Reeisawake at it:**
+
+   ```bash
+   reeisawake config ntfy_server https://ntfy.example.ae
+   reeisawake setup ntfy            # paste the access token when asked
+   reeisawake sovereign on AE
+   reeisawake datamap               # check: no third-party cloud for alerts
+   ```
+
+5. **Phone:** in the ntfy app, add your server under Settings → Default server. Then scan the pairing QR code again from the Reeisawake menu.
+
+## What sovereign mode changes
+
+| Channel | Normal | Sovereign mode |
+|---|---|---|
+| Your own ntfy server | used | used |
+| Public ntfy.sh | used | **blocked** |
+| Telegram | used | **blocked** |
+| Updates from GitHub | when you press Update | when you press Update (code only, no personal data) |
+
+Everything else (audit log, config, reports) never leaves the Mac.

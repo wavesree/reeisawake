@@ -606,7 +606,32 @@ struct SettingsView: View {
                     Button("Set up MFA for risky commands…") { m.startMFASetup() }
                 }
             }
+            Section("GRC & SOC") {
+                HStack {
+                    Button("🛡 Security score") { m.act(["score", "--open"]) }
+                    Button("📋 Compliance mapping") { m.act(["compliance", "--open"]) }
+                }
+                Text("Export the audit log for a SIEM (saved in Downloads):").font(.caption)
+                HStack {
+                    Button("Splunk (JSON)") { m.act(["export", "json", "--out", "~/Downloads/reeisawake-events.json"]) }
+                    Button("Sentinel (CEF)") { m.act(["export", "cef", "--out", "~/Downloads/reeisawake-events.cef"]) }
+                    Button("QRadar (LEEF)") { m.act(["export", "leef", "--out", "~/Downloads/reeisawake-events.leef"]) }
+                }
+                Button("MITRE ATT&CK Navigator layer") {
+                    m.act(["attack-layer", "--out", "~/Downloads/reeisawake-attack-layer.json"])
+                }
+            }
+            Section("Data sovereignty") {
+                Toggle("Sovereign mode: only send alerts to a server I control", isOn: Binding(
+                    get: { m.bool("sovereign_mode") },
+                    set: { v in m.setLocal("sovereign_mode", v); m.act(["sovereign", v ? "on" : "off"]) }))
+                Text(m.bool("sovereignty_ok") ? "✅ No data goes to third-party cloud services."
+                     : "ℹ️ Some alerts use third-party cloud services (Telegram or public ntfy.sh).")
+                    .font(.caption)
+                Button("🗺 Show where my data goes") { m.act(["datamap", "--open"]) }
+            }
             Section("Extras") {
+                Button("🏆 My achievements") { m.act(["achievements", "--open"]) }
                 toggle("Soft sounds (awake, task done, alerts)", "sounds")
                 toggle("Morning recap on my phone (only after a night awake)", "morning_recap")
                 Button("Show the welcome guide again") { WelcomeWindow.show(m) }
