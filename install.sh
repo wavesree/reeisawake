@@ -15,6 +15,7 @@ if ! "$PY" -c 'import sys; assert sys.version_info >= (3, 8)' 2>/dev/null; then
 fi
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
+UPDATE="${REEISAWAKE_UPDATE:-}"   # set by "reeisawake update": no questions, keep current choices
 BASE="$HOME/.reeisawake"
 BIN="$BASE/bin/reeisawake"
 AGENTS_DIR="$HOME/Library/LaunchAgents"
@@ -26,12 +27,15 @@ mkdir -p "$BASE/bin" "$BASE/logs" "$AGENTS_DIR"
 chmod 700 "$BASE"
 install -m 755 "$SRC/reeisawake" "$BIN"
 "$PY" "$BIN" init >/dev/null
+"$PY" "$BIN" config source_dir "$SRC" >/dev/null   # lets the menu bar "Update" button find this folder
 ok "Program copied to $BIN"
 
 # --- 1. Permission to keep the Mac awake with the lid closed --------------------
 say "🔑 Permission to keep your Mac awake with the lid closed"
 if sudo -n -l /usr/bin/pmset -a disablesleep 1 >/dev/null 2>&1 && [[ -f /etc/sudoers.d/reeisawake ]]; then
   ok "Permission rule already in place (no password needed)"
+elif [[ -n "$UPDATE" ]]; then
+  warn "Permission rule missing. Run ./install.sh in Terminal once to add it (needs your password)."
 else
 echo "macOS only lets an administrator stop lid-close sleep. Reeisawake adds a rule that"
 echo "allows ONLY these two exact commands without a password, nothing else:"
@@ -107,7 +111,9 @@ say "🖥  Use Claude from your phone"
 echo "Reeisawake can keep your Mac awake (lid closed too) whenever the Claude app is open,"
 echo "so you can keep working with Claude from your phone. The 10% battery floor and heat"
 echo "guard still protect your Mac."
-if yesno "Keep the Mac awake while the Claude app is open?"; then
+if [[ -n "$UPDATE" ]]; then
+  ok "Keeping your current choice: $("$PY" "$BIN" claude-app)"
+elif yesno "Keep the Mac awake while the Claude app is open?"; then
   "$PY" "$BIN" claude-app on >/dev/null; ok "Claude app mode on"
 else
   "$PY" "$BIN" claude-app off >/dev/null; ok "Claude app mode off (use 'reeisawake stay' when you need it)"
@@ -117,8 +123,14 @@ fi
 say "🤖 Connecting AI coding agents (optional)"
 "$PY" "$BIN" remove-hooks codex >/dev/null 2>&1 || true   # Codex support was removed
 AGENTS=()
-if [[ -d "$HOME/.claude" ]] || command -v claude >/dev/null; then yesno "Connect Claude Code?" && AGENTS+=(claude); fi
-if [[ -d "$HOME/.grok"   ]] || command -v grok   >/dev/null; then yesno "Connect Grok?" && AGENTS+=(grok); fi
+if [[ -n "$UPDATE" ]]; then
+  # refresh only the agents that are already connected
+  grep -qs reeisawake "$HOME/.claude/settings.json" && AGENTS+=(claude)
+  grep -qs reeisawake "$HOME/.grok/hooks/reeisawake.json" && AGENTS+=(grok)
+else
+  if [[ -d "$HOME/.claude" ]] || command -v claude >/dev/null; then yesno "Connect Claude Code?" && AGENTS+=(claude); fi
+  if [[ -d "$HOME/.grok"   ]] || command -v grok   >/dev/null; then yesno "Connect Grok?" && AGENTS+=(grok); fi
+fi
 if [[ ${#AGENTS[@]} -gt 0 ]]; then
   "$PY" "$BIN" setup-hooks "${AGENTS[@]}"
 else
@@ -137,13 +149,13 @@ ok "Added the 'reeisawake' command (open a new terminal window to use it)"
 say "📱 Phone alerts"
 if "$PY" "$BIN" config | grep -q '"enabled": true'; then
   ok "Phone alerts already set up (change them with: reeisawake setup ntfy | telegram)"
-  ch=s_quiet
+elif [[ -n "$UPDATE" ]]; then
+  echo "  Phone alerts not set up yet. Later:  reeisawake setup telegram"
 else
 read -r -p "Set up now? (n) ntfy  (t) Telegram  (b) both  (s) skip [b]: " ch || ch=""
 case "${ch:-b}" in
   n|N) "$PY" "$BIN" setup ntfy ;;
   t|T) "$PY" "$BIN" setup telegram ;;
-  s_quiet) ;;
   s|S) echo "Later run:  reeisawake setup ntfy   or   reeisawake setup telegram" ;;
   *)   "$PY" "$BIN" setup ntfy; "$PY" "$BIN" setup telegram ;;
 esac

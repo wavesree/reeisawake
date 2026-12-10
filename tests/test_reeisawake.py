@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
 import tempfile
 import time
 import unittest
@@ -372,6 +373,50 @@ class TestStayAwake(Base):
         text = out.getvalue()
         self.assertIn("Stay awake (until I stop it)", text)
         self.assertIn("Keep awake while Claude app is open", text)
+
+
+class TestUpdate(Base):
+    def git(self, *args, cwd=None):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def setUp(self):
+        super().setUp()
+        t = self.tmp.name
+        self.origin, self.work, self.src = (os.path.join(t, n) for n in ("origin.git", "work", "src"))
+        self.git("init", "-q", "--bare", "-b", "main", self.origin)
+        self.git("clone", "-q", self.origin, self.work)
+        open(os.path.join(self.work, "install.sh"), "w").write("echo installed > \"$HOME/installed.txt\"\n")
+        open(os.path.join(self.work, "reeisawake"), "w").write("print('1.0.0')\n")
+        self.git("add", "-A", cwd=self.work)
+        self.git("commit", "-qm", "v1", cwd=self.work)
+        self.git("push", "-q", "origin", "HEAD:main", cwd=self.work)
+        self.git("clone", "-q", self.origin, self.src)
+        cfg = self.r.load_config()
+        cfg["source_dir"] = self.src
+        self.r.save_config(cfg)
+
+    def test_already_up_to_date(self):
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(self.r.cmd_update([]), 0)
+        self.assertIn("newest version", out.getvalue())
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "installed.txt")))
+
+    def test_pulls_and_installs(self):
+        open(os.path.join(self.work, "reeisawake"), "w").write("print('2.0.0')\n")
+        self.git("commit", "-qam", "v2", cwd=self.work)
+        self.git("push", "-q", "origin", "HEAD:main", cwd=self.work)
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(self.r.cmd_update([]), 0)
+        self.assertIn("2.0.0", out.getvalue())
+        self.assertTrue(os.path.exists(os.path.join(self.tmp.name, "installed.txt")))
+
+    def test_missing_folder(self):
+        cfg = self.r.load_config()
+        cfg["source_dir"] = os.path.join(self.tmp.name, "nope")
+        self.r.save_config(cfg)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.r.cmd_update([]), 1)
 
 
 if __name__ == "__main__":

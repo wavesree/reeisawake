@@ -34,7 +34,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -79,6 +79,7 @@ DEFAULT_CONFIG = {
     "custom_rules": [],             # your own risky patterns: {"id","pattern","why","mitre"}
     "disabled_rules": [],           # built-in rule ids to switch off, e.g. ["sudo"]
     "weekly_report": True,          # send the weekly PDF security report to your phone
+    "source_dir": "",               # the downloaded reeisawake folder, used by "update"
     "ntfy": {"enabled": False, "server": "https://ntfy.sh", "topic": "", "token": ""},
     "telegram": {"enabled": False, "bot_token": "", "chat_id": ""},
 }
@@ -1892,6 +1893,7 @@ def cmd_menubar(_args):
     act("▶️ Resume" if paused else "⏸ Pause keeping awake", "resume" if paused else "pause")
     act("💻 Away mode off" if away else "📱 Away mode on (approvals to phone)", "back" if away else "away")
     act("📄 Weekly security report (PDF)", "weekly-report", "--open")
+    act("⬆️ Update Reeisawake", "update")
     act("🔒 Check audit log", "audit", "verify", terminal=True)
     act("🛟 Restore normal sleep now", "release")
     print('⚙️ Open settings | bash="/usr/bin/open" param1="-t" param2="%s" terminal=false' % CONFIG_PATH)
@@ -1953,6 +1955,55 @@ something you didn't see. Keep these links private: they work like a password.""
     return 0
 
 
+def mac_notification(title, text):
+    """Small notification in the corner of the Mac screen (used by the menu bar Update button)."""
+    esc = lambda x: x.replace("\\", "\\\\").replace('"', '\\"')
+    run(["/usr/bin/osascript", "-e", 'display notification "%s" with title "%s"' % (esc(text), esc(title))])
+
+
+def cmd_update(_args):
+    """Download the newest version from GitHub and install it, with no questions."""
+    cfg = load_config()
+    src = cfg.get("source_dir") or os.path.join(HOME, "reeisawake")
+    if not os.path.isdir(os.path.join(src, ".git")):
+        msg = "Couldn't find the reeisawake folder (%s). Run ./install.sh from it once." % src
+        print(msg)
+        mac_notification("Reeisawake update failed", msg)
+        return 1
+    print("Checking for updates…")
+    code, out = run(["/usr/bin/git", "-C", src, "pull", "--ff-only"], timeout=120)
+    if code != 0:
+        msg = "Download failed. Are you online? (%s)" % short(out.strip().splitlines()[-1] if out.strip() else "", 120)
+        print(msg)
+        mac_notification("Reeisawake update failed", msg)
+        audit("update_failed", step="download")
+        return 1
+    if "Already up to date" in out or "Already up-to-date" in out:
+        print("👍 You already have the newest version (%s)." % VERSION)
+        mac_notification("Reeisawake", "You already have the newest version.")
+        return 0
+    env = dict(os.environ, REEISAWAKE_UPDATE="1")
+    os.makedirs(LOGS, exist_ok=True)
+    log_path = os.path.join(LOGS, "update.log")
+    try:
+        with open(log_path, "w") as lf:
+            p = subprocess.run(["/bin/bash", os.path.join(src, "install.sh")], cwd=src, env=env,
+                               stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT, timeout=300)
+        ok = p.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        ok = False
+    code, new_ver = run([PYTHON, os.path.join(src, "reeisawake"), "--version"])
+    new_ver = new_ver.strip() if code == 0 else "?"
+    audit("update", ok=ok, version=new_ver)
+    if ok:
+        print("✅ Updated to version %s." % new_ver)
+        mac_notification("Reeisawake updated", "Now on version %s." % new_ver)
+        return 0
+    print("Something went wrong. Details: %s" % log_path)
+    mac_notification("Reeisawake update failed", "Open Terminal and run ./install.sh in the reeisawake folder.")
+    return 1
+
+
 def cmd_stay(args):
     try:
         hours = float(args[0]) if args else None
@@ -1992,7 +2043,7 @@ COMMANDS = {
     "away": cmd_simple("away"), "back": cmd_simple("back"), "release": cmd_release, "test": cmd_test,
     "check": cmd_check, "rules": cmd_rules, "shortcut": cmd_shortcut, "menubar": cmd_menubar,
     "weekly-report": cmd_weekly_report, "allow": cmd_answer("allow"), "deny": cmd_answer("deny"),
-    "stay": cmd_stay, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
+    "update": cmd_update, "stay": cmd_stay, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
 }
 
 USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use Claude from your phone.
@@ -2001,6 +2052,7 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake stopstay          stop staying awake
   reeisawake claude-app on|off keep awake whenever the Claude app is open (default: on)
   reeisawake sleep             put the Mac to sleep now
+  reeisawake update            download and install the newest version
   reeisawake status            what is running right now
   reeisawake doctor            check that everything is set up
   reeisawake setup ntfy        link the ntfy phone app

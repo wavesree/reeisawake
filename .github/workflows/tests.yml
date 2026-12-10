@@ -33,6 +33,8 @@ jobs:
         run: printf 'y\ns\n' | ./install.sh
       - name: Update (second run)
         run: printf 'y\ns\n' | ./install.sh | tee second.log && ! grep -q "Could not start" second.log
+      - name: Update from the menu bar button (no questions)
+        run: REEISAWAKE_UPDATE=1 ./install.sh < /dev/null | tee third.log && ! grep -q "Could not start" third.log
       - name: Check
         run: |
           ~/.reeisawake/bin/reeisawake --version
