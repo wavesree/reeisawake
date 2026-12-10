@@ -41,7 +41,7 @@ jobs:
           ~/.reeisawake/bin/reeisawake status
           sleep 5
           launchctl print "gui/$(id -u)/dev.reeisawake.daemon" | grep -q "state = running"
-          grep -q '"version": "0.2' ~/.reeisawake/audit.log
+          grep -q "\"version\": \"$(./reeisawake --version)\"" ~/.reeisawake/audit.log
           sudo -n -l /usr/bin/pmset -a disablesleep 1
       - name: Uninstall
         run: printf 'y\n' | ./uninstall.sh
