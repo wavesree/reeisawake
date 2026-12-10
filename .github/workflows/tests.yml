@@ -45,3 +45,19 @@ jobs:
           sudo -n -l /usr/bin/pmset -a disablesleep 1
       - name: Uninstall
         run: printf 'y\n' | ./uninstall.sh
+
+  mac-app:
+    # Builds the menu bar app exactly the way install.sh does on your Mac.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Reeisawake.app
+        run: app/build.sh "$RUNNER_TEMP/out"
+      - name: Check the app bundle
+        run: |
+          APP="$RUNNER_TEMP/out/Reeisawake.app"
+          test -x "$APP/Contents/MacOS/Reeisawake"
+          plutil -lint "$APP/Contents/Info.plist"
+          test -f "$APP/Contents/Resources/AppIcon.icns"
+          codesign --verify "$APP"
+          file "$APP/Contents/MacOS/Reeisawake"

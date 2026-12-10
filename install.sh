@@ -90,19 +90,36 @@ ok "Service started (restarts by itself if it crashes)"
 ok "Watchdog checks every minute and restores normal sleep if anything goes wrong"
 ok "Weekly security report (PDF) goes to your phone every Sunday at 6 pm"
 
-# --- Menu bar icon (SwiftBar or xbar) ---------------------------------------------
+# --- Menu bar app ------------------------------------------------------------------
+# Built on this Mac from app/ReeisawakeApp.swift, so macOS doesn't warn about an unknown developer.
 PLUGIN_DIR=""
 if [[ -d /Applications/SwiftBar.app ]]; then
   PLUGIN_DIR="$(defaults read com.ameba.SwiftBar PluginDirectory 2>/dev/null || true)"
 elif [[ -d /Applications/xbar.app ]]; then
   PLUGIN_DIR="$HOME/Library/Application Support/xbar/plugins"
 fi
-if [[ -n "$PLUGIN_DIR" ]]; then
+APP_PATH=""
+if command -v swiftc >/dev/null 2>&1; then
+  echo "  Building the Reeisawake menu bar app (about a minute)…"
+  APP_PATH="$("$SRC/app/build.sh" "$HOME/Applications" 2>"$BASE/logs/app-build.log" | tail -1)" || APP_PATH=""
+fi
+if [[ -n "$APP_PATH" && -d "$APP_PATH" ]]; then
+  ok "Mac app ready: $APP_PATH"
+  if [[ -n "$PLUGIN_DIR" && -f "$PLUGIN_DIR/reeisawake.10s.sh" ]]; then
+    rm -f "$PLUGIN_DIR/reeisawake.10s.sh"
+    ok "Removed the old SwiftBar icon (the app replaces it; you can delete SwiftBar if you like)"
+  fi
+  if [[ -z "${CI:-}" ]]; then
+    write_plist dev.reeisawake.app "<key>RunAtLoad</key><true/><key>LimitLoadToSessionType</key><string>Aqua</string><key>ProcessType</key><string>Interactive</string>" "$APP_PATH/Contents/MacOS/Reeisawake"
+    ok "Menu bar app started (👀 = keeping awake, 💤 = normal). It opens by itself when you log in."
+  fi
+elif [[ -n "$PLUGIN_DIR" ]]; then
+  warn "Couldn't build the Mac app (details: $BASE/logs/app-build.log). Using the SwiftBar icon instead."
   mkdir -p "$PLUGIN_DIR"
   install -m 755 "$SRC/extras/menubar/reeisawake.10s.sh" "$PLUGIN_DIR/reeisawake.10s.sh"
   ok "Menu bar icon added (👀 = keeping awake, 💤 = normal)"
 else
-  warn "For the menu bar icon: brew install --cask swiftbar, open it once, then run ./install.sh again"
+  warn "No menu bar icon: run  xcode-select --install  and then ./install.sh again"
 fi
 
 # --- 3. Claude app mode -----------------------------------------------------------
@@ -168,4 +185,7 @@ fi
 
 say "🩺 Final check"
 "$PY" "$BIN" doctor || true
+if [[ -n "$UPDATE" ]]; then
+  /usr/bin/osascript -e "display notification \"Now on version $("$PY" "$BIN" --version).\" with title \"Reeisawake updated\"" >/dev/null 2>&1 || true
+fi
 say "Done! Open the Claude app (or type: reeisawake stay), close the lid, and keep using Claude from your phone. 👀"
