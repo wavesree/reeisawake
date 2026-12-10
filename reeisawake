@@ -1370,6 +1370,9 @@ def state_dict(cfg):
         "trusted_networks": len(cfg.get("trusted_networks") or []),
         "network_trusted": network_trusted(cfg),
         "lid_open_alert": cfg.get("lid_open_alert", True), "lid_open_lock": cfg.get("lid_open_lock", False),
+        "claude_app_autorestart": cfg.get("claude_app_autorestart", True),
+        "wifi_watch": cfg.get("wifi_watch", True), "battery_warn": cfg.get("battery_warn", 25),
+        "phone": channels_enabled(cfg),
         "daemon": daemon_alive(),
         "sessions": len(load_sessions()),
         "pending_request": latest_pending(600) is not None,
@@ -2332,9 +2335,11 @@ def cmd_update(_args):
     log_path = os.path.join(LOGS, "update.log")
     try:
         with open(log_path, "w") as lf:
-            p = subprocess.run(["/bin/bash", os.path.join(src, "install.sh")], cwd=src, env=env,
-                               stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT, timeout=300)
-        ok = p.returncode == 0
+            # Own session: the installer restarts the menu bar app that may have started this update.
+            p = subprocess.Popen(["/bin/bash", os.path.join(src, "install.sh")], cwd=src, env=env,
+                                 stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT,
+                                 start_new_session=True)
+            ok = p.wait(timeout=600) == 0
     except (OSError, subprocess.SubprocessError):
         ok = False
     code, new_ver = run([PYTHON, os.path.join(src, "reeisawake"), "--version"])
