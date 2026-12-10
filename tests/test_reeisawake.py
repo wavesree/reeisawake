@@ -7,6 +7,7 @@ import os
 import subprocess
 import tempfile
 import time
+from datetime import datetime
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
@@ -417,6 +418,197 @@ class TestUpdate(Base):
         self.r.save_config(cfg)
         with redirect_stdout(io.StringIO()):
             self.assertEqual(self.r.cmd_update([]), 1)
+
+
+class TestSchedulesAndNetworks(Base):
+    def test_parse_days(self):
+        p = self.r.parse_days
+        self.assertEqual(p("mon-fri"), {0, 1, 2, 3, 4})
+        self.assertEqual(p("sun-thu"), {6, 0, 1, 2, 3})  # wraps around the week
+        self.assertEqual(p("sat,sun"), {5, 6})
+        self.assertEqual(p("weekdays"), {0, 1, 2, 3, 4})
+        self.assertEqual(p("daily"), set(range(7)))
+        with self.assertRaises(ValueError):
+            p("funday")
+
+    def test_schedule_active(self):
+        a = self.r.schedule_active
+        day = [{"days": "mon-fri", "from": "08:00", "to": "16:00"}]
+        self.assertTrue(a(day, datetime(2026, 12, 7, 9, 0)))     # Monday 09:00
+        self.assertFalse(a(day, datetime(2026, 12, 7, 16, 0)))   # 16:00 is the end
+        self.assertFalse(a(day, datetime(2026, 12, 12, 9, 0)))   # Saturday
+        night = [{"days": "fri", "from": "22:00", "to": "06:00"}]
+        self.assertTrue(a(night, datetime(2026, 12, 11, 23, 0)))  # Friday night
+        self.assertTrue(a(night, datetime(2026, 12, 12, 5, 0)))   # into Saturday morning
+        self.assertFalse(a(night, datetime(2026, 12, 12, 7, 0)))
+        self.assertFalse(a([{"days": "mon", "from": "bad", "to": "x"}], datetime(2026, 12, 7, 9, 0)))
+
+    def test_decide_schedule(self):
+        c = self.r.load_config()
+        self.assertEqual(self.r.decide([], c, {"pct": 80, "on_ac": True}, False, False, 1, schedule=True)[1], "schedule")
+
+    def test_schedule_cli(self):
+        with redirect_stdout(io.StringIO()) as out:
+            self.r.cmd_schedule(["add", "sun-thu", "08:00", "15:30"])
+            self.r.cmd_schedule(["add", "mon", "25:00", "x"])
+            self.r.cmd_schedule(["list"])
+        self.assertIn("sun-thu 08:00–15:30", out.getvalue())
+        self.assertIn("Couldn't read", out.getvalue())
+        self.assertEqual(len(self.r.load_config()["schedules"]), 1)
+        self.assertIn("sun-thu", self.r.handle_command(self.r.load_config(), "/schedule"))
+        with redirect_stdout(io.StringIO()):
+            self.r.cmd_schedule(["remove", "1"])
+        self.assertEqual(self.r.load_config()["schedules"], [])
+
+    def test_network_id_and_trust(self):
+        outputs = {"/sbin/route": (0, "   route to: default\n    gateway: 192.168.1.1\n  interface: en0\n"),
+                   "/usr/sbin/arp": (0, "? (192.168.1.1) at a4:2b:b0:1:2:3 on en0 ifscope [ethernet]\n")}
+        self.r.run = lambda cmd, timeout=10: outputs.get(cmd[0], (1, ""))
+        self.assertEqual(self.r.current_network()["id"], "a4:2b:b0:01:02:03")
+        cfg = self.r.load_config()
+        self.assertTrue(self.r.network_trusted(cfg))  # no list = any network
+        with redirect_stdout(io.StringIO()):
+            self.r.cmd_trust_network(["home"])
+        cfg = self.r.load_config()
+        self.assertTrue(self.r.network_trusted(cfg))
+        outputs["/usr/sbin/arp"] = (0, "? (10.0.0.1) at 11:22:33:44:55:66 on en0\n")
+        self.assertFalse(self.r.network_trusted(cfg))
+
+
+class TestDaemonTick(Base):
+    """A pretend Mac: every sensor is a variable the test changes."""
+
+    def setUp(self):
+        super().setUp()
+        r = self.r
+        self.mac = {"lid": False, "app": True, "batt": {"pct": 80, "on_ac": False}, "idle": 0,
+                    "online": True, "pm": [], "notes": [], "reopened": 0, "popen": [], "locks": 0}
+        m = self.mac
+        r.lid_closed = lambda: m["lid"]
+        r.claude_app_open = lambda: m["app"]
+        r.battery = lambda: dict(m["batt"])
+        r.idle_seconds = lambda: m["idle"]
+        r.thermal_hot = lambda: False
+        r.external_display = lambda: False
+        r.is_online = lambda: m["online"]
+        r.wifi_reconnect = lambda: m["pm"].append("wifi_reconnect")
+        r.sudo_pmset = lambda v: m["pm"].append("disablesleep %d" % v) or True
+        r.run = lambda cmd, timeout=10: (m["pm"].append(" ".join(cmd[1:])) or (0, ""))
+        r.notify = lambda cfg, title, msg, **k: m["notes"].append((title, msg)) or True
+        r.reopen_claude_app = lambda: m.__setitem__("reopened", m["reopened"] + 1)
+        r.lock_screen = lambda: m.__setitem__("locks", m["locks"] + 1)
+
+        class FakeProc:
+            def __init__(p, cmd):
+                p.cmd, p.alive = cmd, True
+                m["popen"].append(cmd)
+
+            def poll(p):
+                return None if p.alive else 0
+
+            def terminate(p):
+                p.alive = False
+        real_popen = r.subprocess.Popen
+        r.subprocess.Popen = FakeProc
+        self.addCleanup(setattr, r.subprocess, "Popen", real_popen)
+        self.clock = [1_000_000.0]
+        r.now = lambda: self.clock[0]
+        self.d = r.Daemon()
+
+    def tick(self, minutes=0):
+        self.clock[0] += minutes * 60
+        self.mac["notes"].clear()
+        return self.d.tick()
+
+    def titles(self):
+        return [t for t, _ in self.mac["notes"]]
+
+    def test_close_lid_then_open_gives_report(self):
+        self.assertEqual(self.tick(), (True, "claude_app"))
+        self.mac["lid"] = True
+        self.tick(1)
+        self.assertIn("👀 Lid closed, Mac staying awake", self.titles())
+        self.mac["batt"]["pct"] = 60
+        self.mac["lid"] = False
+        self.tick(30)
+        self.assertIn("🔓 Your Mac's lid was opened", self.titles())
+        report = dict(self.mac["notes"])["🔓 Your Mac's lid was opened"]
+        self.assertIn("80% → 60%", report)
+        self.assertIn("/lock", report)
+
+    def test_lock_on_open_when_enabled(self):
+        cfg = self.r.load_config(); cfg["lid_open_lock"] = True; self.r.save_config(cfg)
+        self.mac["lid"] = True; self.tick(1)
+        self.mac["lid"] = False; self.tick(5)
+        self.assertEqual(self.mac["locks"], 1)
+
+    def test_claude_app_reopened_only_when_away_and_max_three(self):
+        self.tick()
+        self.mac["app"] = False          # quit while at the desk: leave it closed
+        self.tick(1)
+        self.assertEqual(self.mac["reopened"], 0)
+        self.mac["app"] = True; self.tick(1)
+        self.mac["lid"] = True; self.tick(1)
+        for _ in range(5):               # keeps crashing while away
+            self.mac["app"] = False
+            self.tick(1)
+            self.mac["app"] = True
+            self.tick(1)
+        self.assertEqual(self.mac["reopened"], 3)
+
+    def test_battery_warning_once(self):
+        self.tick()
+        self.mac["batt"]["pct"] = 24; self.tick(1)
+        self.assertIn("🔋 Battery at 24%", self.titles())
+        self.mac["batt"]["pct"] = 22; self.tick(1)
+        self.assertEqual(self.titles(), [])
+
+    def test_untrusted_network_lets_mac_sleep(self):
+        cfg = self.r.load_config(); cfg["trusted_networks"] = [{"id": "aa", "name": "home"}]; self.r.save_config(cfg)
+        self.r.current_network = lambda: {"id": "bb", "gateway": "x"}
+        self.assertEqual(self.tick(), (False, "untrusted_network"))
+        self.assertIn("🛡 Unknown network", self.titles())
+        self.tick(1)
+        self.assertEqual(self.titles(), [])  # told you once
+
+    def test_wifi_watch_reconnects_and_reports(self):
+        self.tick()
+        self.mac["online"] = False
+        self.tick(1); self.tick(1); self.tick(1)
+        self.assertIn("wifi_reconnect", self.mac["pm"])
+        self.mac["online"] = True
+        self.tick(1)
+        self.assertIn("📶 Mac back online", self.titles())
+
+    def test_keep_screen_on(self):
+        self.r.set_screen(True)
+        self.tick()
+        self.assertEqual(self.mac["popen"], [["/usr/bin/caffeinate", "-d"]])
+        self.tick(1)
+        self.assertEqual(len(self.mac["popen"]), 1)  # not started twice
+        self.mac["lid"] = True; self.tick(1)          # pointless with the lid shut: stops
+        self.assertFalse(self.d.screen_proc)
+        self.mac["lid"] = False; self.mac["batt"]["pct"] = 9; self.tick(1)  # too low: stays off
+        self.assertFalse(self.d.screen_proc)
+
+    def test_schedule_keeps_awake_without_app(self):
+        self.mac["app"] = False
+        cfg = self.r.load_config()
+        cfg["schedules"] = [{"days": "daily", "from": "00:00", "to": "24:00"}]
+        self.r.save_config(cfg)
+        self.assertEqual(self.tick(), (True, "schedule"))
+
+    def test_phone_commands_and_state(self):
+        cfg = self.r.load_config()
+        self.assertIn("locked", self.r.handle_command(cfg, "/lock"))
+        self.assertEqual(self.mac["locks"], 1)
+        self.assertIn("stay on", self.r.handle_command(cfg, "/screen on"))
+        self.assertTrue(self.r.screen_on())
+        self.assertIn("OFF", self.r.handle_command(cfg, "/screen off") + self.r.handle_command(cfg, "/screen"))
+        st = self.r.state_dict(cfg)
+        for k in ("holding", "battery", "claude_app_open", "screen_on", "schedules", "recent", "version"):
+            self.assertIn(k, st)
+        json.dumps(st)
 
 
 if __name__ == "__main__":

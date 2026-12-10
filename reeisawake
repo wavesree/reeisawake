@@ -24,6 +24,7 @@ import os
 import re
 import secrets
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -34,7 +35,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -64,6 +65,13 @@ PYTHON = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.execu
 DEFAULT_CONFIG = {
     "claude_app_mode": True,        # keep the Mac awake (lid closed too) while the Claude app is open
     "stay_hours": 0,                # default length of "stay awake" (0 = until you stop it)
+    "claude_app_autorestart": True, # reopen the Claude app if it closes while you're away
+    "schedules": [],                # e.g. [{"days": "mon-fri", "from": "08:00", "to": "16:00"}]
+    "trusted_networks": [],         # only keep awake on these networks (empty = any network)
+    "lid_open_alert": True,         # phone alert + "while you were away" report when the lid opens
+    "lid_open_lock": False,         # lock the screen right away when the lid opens
+    "wifi_watch": True,             # notice when the Mac goes offline and try to reconnect Wi-Fi
+    "battery_warn": 25,             # early warning before the battery floor
     "battery_floor": 10,            # % - always let the Mac sleep at or below this (on battery)
     "allow_on_battery": True,       # keep working when unplugged
     "heat_guard": True,             # let the Mac sleep if macOS reports heat throttling
@@ -796,7 +804,7 @@ def cmd_hook(args):
 # ---------------------------------------------------------------------------
 # Awake decision (pure function, easy to test)
 # ---------------------------------------------------------------------------
-def decide(sessions, cfg, batt, hot, paused, t, stay=False, claude_app=False):
+def decide(sessions, cfg, batt, hot, paused, t, stay=False, claude_app=False, schedule=False):
     """Returns (want_awake, reason, alerts, session_updates).
     Reasons to stay awake: an agent is working, "stay awake" is on, or the Claude app is open
     (with claude_app_mode). alerts: list of (kind, session) ; session_updates: {key: changes}"""
@@ -817,6 +825,8 @@ def decide(sessions, cfg, batt, hot, paused, t, stay=False, claude_app=False):
         why = "working"
     elif stay:
         why = "stay"
+    elif schedule:
+        why = "schedule"
     elif claude_app and cfg.get("claude_app_mode", True):
         why = "claude_app"
     else:
@@ -949,7 +959,8 @@ def holding():
 # Commands from the phone (/status, /pause, ...)
 # ---------------------------------------------------------------------------
 HELP = ("Reeisawake commands:\n/stay - keep the Mac awake until you stop it (/stay 4 = 4 hours)\n"
-        "/stopstay - stop staying awake\n/allow - approve the latest request\n/deny - deny the latest request\n"
+        "/stopstay - stop staying awake\n/lock - lock the screen now\n"
+        "/screen on|off - keep the screen on while the lid is open\n/schedule - show your schedules\n/allow - approve the latest request\n/deny - deny the latest request\n"
         "/status - what is running\n/pause - let the Mac sleep normally\n"
         "/resume - keep working again\n/sleep - put the Mac to sleep now\n"
         "/away - send approvals to the phone even with the lid open\n/back - stop forcing away mode\n"
@@ -964,6 +975,11 @@ def status_text(cfg):
         lines.append("🔋 Battery: %d%% (%s)" % (b["pct"], "plugged in" if b["on_ac"] else "on battery"))
     lines.append("🌡 Heat warning: %s" % ("yes" if thermal_hot() else "no"))
     lines.append("☀️ Stay awake: %s" % stay_text())
+    lines.append("👁 Keep screen on: %s" % ("on" if screen_on() else "off"))
+    if cfg.get("schedules"):
+        lines.append("🗓 Schedule: %s" % ("active now" if schedule_active(cfg["schedules"]) else "not active now"))
+    if cfg.get("trusted_networks"):
+        lines.append("🛡 Network: %s" % ("trusted" if network_trusted(cfg) else "NOT trusted (won't keep awake)"))
     cfg_on = cfg.get("claude_app_mode", True)
     lines.append("🖥 Claude app: %s%s" % ("open" if claude_app_open() else "closed",
                                          " (keeps Mac awake)" if cfg_on else " (keep-awake mode off)"))
@@ -1023,6 +1039,20 @@ def handle_command(cfg, text, via="phone"):
         return start_stay(hours, via)
     if cmd in ("/stopstay", "/unstay"):
         return stop_stay(via)
+    if cmd == "/lock":
+        lock_screen()
+        return "🔒 Screen locked. It needs your password to unlock (if your Mac asks for it after the screen turns off)."
+    if cmd == "/screen":
+        arg = (text.split() + [""])[1].lower()
+        if arg in ("on", "off"):
+            return set_screen(arg == "on", via)
+        return "👁 Keep screen on is %s. Use /screen on or /screen off." % ("ON" if screen_on() else "OFF")
+    if cmd == "/schedule":
+        sch = cfg.get("schedules") or []
+        if not sch:
+            return "🗓 No schedules. Add one on the Mac: reeisawake schedule add mon-fri 08:00 16:00"
+        return "🗓 Schedules (%s now):\n" % ("active" if schedule_active(sch) else "not active") + "\n".join(
+            "%d. %s" % (i + 1, schedule_text(x)) for i, x in enumerate(sch))
     if cmd == "/status":
         return status_text(cfg)
     if cmd == "/pause":
@@ -1063,7 +1093,7 @@ def handle_command(cfg, text, via="phone"):
 
 
 # ---------------------------------------------------------------------------
-# Daemon
+# Phone listeners (ntfy + Telegram)
 # ---------------------------------------------------------------------------
 def ntfy_listener(stop):
     since = str(int(now()))
@@ -1093,6 +1123,10 @@ def ntfy_listener(stop):
                     elif m.group(2).lower() == "latest":
                         send_ntfy(cfg, "Reeisawake", "Nothing to answer: no request is waiting, "
                                   "or more than one is (then use the buttons).", priority=2)
+                elif text == "/state":
+                    # For the phone dashboard: a silent JSON reply on a separate "-state" topic.
+                    http("%s/%s-state" % (n["server"].rstrip("/"), n["topic"]), json.dumps(state_dict(cfg)),
+                         headers=dict(ntfy_auth(cfg), Title="state"), method="POST")
                 elif text.startswith("/"):
                     send_ntfy(cfg, "Reeisawake", redact(handle_command(cfg, text, "ntfy")), priority=2)
         except Exception as e:
@@ -1102,6 +1136,8 @@ def ntfy_listener(stop):
 
 TG_COMMANDS = [("stay", "Keep the Mac awake (lid closed too)"), ("stopstay", "Stop staying awake"),
                ("sleep", "Sleep the Mac now"), ("status", "What is running"),
+               ("lock", "Lock the screen now"), ("screen", "Keep screen on: /screen on or off"),
+               ("schedule", "Show your schedules"),
                ("allow", "Approve the latest request"), ("deny", "Deny the latest request"),
                ("pause", "Let the Mac sleep normally"), ("resume", "Undo pause"),
                ("away", "Send approvals here even with lid open"), ("back", "Stop away mode"),
@@ -1173,14 +1209,386 @@ def cleanup_state():
             pass
 
 
+# ---------------------------------------------------------------------------
+# Schedules, trusted networks, Wi-Fi watch, screen, lock
+# ---------------------------------------------------------------------------
+DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+SCREEN_FLAG = os.path.join(STATE, "screen")
+
+
+def parse_days(spec):
+    """'mon-fri', 'sun-thu', 'sat,sun', 'weekdays', 'weekends', 'daily' -> set of weekday numbers (mon=0)."""
+    spec = (spec or "daily").strip().lower()
+    alias = {"daily": "mon-sun", "everyday": "mon-sun", "every day": "mon-sun",
+             "weekdays": "mon-fri", "weekends": "sat,sun"}
+    spec = alias.get(spec, spec)
+    out = set()
+    for part in spec.replace(" ", "").split(","):
+        if not part:
+            continue
+        if "-" in part:
+            a, b = part.split("-", 1)
+            i, j = DAYS.index(a[:3]), DAYS.index(b[:3])
+            k = i
+            while True:
+                out.add(k)
+                if k == j:
+                    break
+                k = (k + 1) % 7
+        else:
+            out.add(DAYS.index(part[:3]))
+    return out
+
+
+def _minutes(hhmm):
+    h, m = str(hhmm).strip().split(":")
+    h, m = int(h), int(m)
+    if not (0 <= h <= 24 and 0 <= m < 60):
+        raise ValueError(hhmm)
+    return h * 60 + m
+
+
+def schedule_active(schedules, dt=None):
+    """True when dt falls inside any {"days": "...", "from": "HH:MM", "to": "HH:MM"} entry.
+    'to' earlier than 'from' means the window runs past midnight."""
+    dt = dt or datetime.now()
+    cur = dt.hour * 60 + dt.minute
+    wd = dt.weekday()
+    for s in schedules or []:
+        try:
+            days = parse_days(s.get("days"))
+            f, t = _minutes(s["from"]), _minutes(s["to"])
+        except (ValueError, KeyError, AttributeError):
+            continue
+        if f <= t:
+            if wd in days and f <= cur < t:
+                return True
+        elif (wd in days and cur >= f) or ((wd - 1) % 7 in days and cur < t):
+            return True
+    return False
+
+
+def schedule_text(s):
+    return "%s %s–%s" % (s.get("days", "daily"), s.get("from"), s.get("to"))
+
+
+def current_network():
+    """Identifies the network you're on by your router's hardware (MAC) address.
+    Needs no special permission, unlike reading the Wi-Fi name on new macOS versions."""
+    code, out = run(["/sbin/route", "-n", "get", "default"])
+    m = re.search(r"gateway:\s*(\S+)", out)
+    if code != 0 or not m:
+        return None
+    code, out = run(["/usr/sbin/arp", "-n", m.group(1)])
+    m2 = re.search(r" at ([0-9a-fA-F]{1,2}(?::[0-9a-fA-F]{1,2}){5}) ", out)
+    if not m2:
+        return None
+    mac = ":".join("%02x" % int(x, 16) for x in m2.group(1).split(":"))
+    return {"id": mac, "gateway": m.group(1)}
+
+
+def network_trusted(cfg):
+    nets = cfg.get("trusted_networks") or []
+    if not nets:
+        return True  # feature off: every network is fine
+    cur = current_network()
+    return bool(cur) and any(n.get("id") == cur["id"] for n in nets)
+
+
+def is_online():
+    for host, port in (("1.1.1.1", 443), ("8.8.8.8", 53)):
+        try:
+            socket.create_connection((host, port), timeout=3).close()
+            return True
+        except OSError:
+            continue
+    return False
+
+
+def wifi_device():
+    code, out = run(["/usr/sbin/networksetup", "-listallhardwareports"])
+    m = re.search(r"Hardware Port: (?:Wi-Fi|AirPort)\s*\nDevice: (\S+)", out)
+    return m.group(1) if m else "en0"
+
+
+def wifi_reconnect():
+    dev = wifi_device()
+    run(["/usr/sbin/networksetup", "-setairportpower", dev, "off"])
+    time.sleep(3)
+    run(["/usr/sbin/networksetup", "-setairportpower", dev, "on"])
+
+
+def lock_screen():
+    """Turns the screen off; macOS asks for your password when it comes back on
+    (if 'Require password after screen saver begins or display is turned off' is set to 'Immediately')."""
+    run([PMSET, "displaysleepnow"])
+    audit("screen_locked")
+
+
+def screen_on():
+    return os.path.exists(SCREEN_FLAG)
+
+
+def set_screen(on, via="mac"):
+    if on:
+        ensure_dirs()
+        open(SCREEN_FLAG, "w").close()
+        audit("screen_on", via=via)
+        return "👁 Screen will stay on while the lid is open (until you switch it off or the battery reaches its floor)."
+    try:
+        os.remove(SCREEN_FLAG)
+    except OSError:
+        pass
+    audit("screen_off", via=via)
+    return "👁 Screen can turn off normally again."
+
+
+def reopen_claude_app():
+    run(["/usr/bin/open", "-g", "-a", "Claude"])
+
+
+def state_dict(cfg):
+    """Machine-readable status for the Mac app and the phone dashboard."""
+    b = battery()
+    hold_info = read_json(HOLD_FLAG, {}) or {}
+    recent = [{"ts": e.get("ts"), "event": e.get("event")} for e in read_audit()[-8:]]
+    return {
+        "version": VERSION,
+        "holding": holding(),
+        "reason": hold_info.get("reason"),
+        "battery": b["pct"], "on_ac": b["on_ac"],
+        "battery_floor": cfg["battery_floor"],
+        "heat": thermal_hot(),
+        "stay": stay_text(), "stay_active": stay_active(),
+        "claude_app_open": claude_app_open(), "claude_app_mode": cfg.get("claude_app_mode", True),
+        "screen_on": screen_on(),
+        "paused": os.path.exists(PAUSE_FLAG),
+        "away_mode": os.path.exists(AWAY_FLAG),
+        "lid_closed": lid_closed(),
+        "schedules": [schedule_text(s) for s in cfg.get("schedules") or []],
+        "schedule_active": schedule_active(cfg.get("schedules")),
+        "trusted_networks": len(cfg.get("trusted_networks") or []),
+        "network_trusted": network_trusted(cfg),
+        "lid_open_alert": cfg.get("lid_open_alert", True), "lid_open_lock": cfg.get("lid_open_lock", False),
+        "daemon": daemon_alive(),
+        "sessions": len(load_sessions()),
+        "pending_request": latest_pending(600) is not None,
+        "recent": recent,
+        "time": iso(),
+    }
+
+
+def away_report(since, batt_start, batt_now):
+    """Summary of what happened while the lid was closed (built from the audit log)."""
+    entries = read_audit(since)
+    count = lambda *names: sum(1 for e in entries if e.get("event") in names)
+    mins = int((now() - since) / 60)
+    lines = ["At %s, after %s with the lid closed." % (datetime.now().strftime("%H:%M"),
+                                                     "%d h %d min" % (mins // 60, mins % 60) if mins >= 60
+                                                     else "%d min" % mins)]
+    if batt_start is not None and batt_now["pct"] is not None:
+        lines.append("🔋 Battery %d%% → %d%%%s." % (batt_start, batt_now["pct"],
+                                                   " (plugged in now)" if batt_now["on_ac"] else ""))
+    for label, n in (("🔁 Claude app reopened", count("claude_app_reopened")),
+                     ("📶 Internet drops", count("offline")),
+                     ("✅ Claude Code tasks finished", count("task_done")),
+                     ("🚨 Risky commands caught", count("risky_command"))):
+        if n:
+            lines.append("%s: %d" % (label, n))
+    lines.append("Not you? Send /lock to lock the screen.")
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Daemon
+# ---------------------------------------------------------------------------
+REASON_TEXT = {"working": "a Claude Code task is running", "stay": "Stay awake is on",
+               "schedule": "your schedule says so", "claude_app": "the Claude app is open"}
+
+
+class Daemon:
+    """One check every 10 seconds. Kept as a class so every step can be tested."""
+
+    def __init__(self):
+        self.heat_until = 0
+        self.last_reason = None
+        self.last_lid = lid_closed()
+        self.lid_alerted = False
+        self.app_seen = claude_app_open()
+        self.restarts = []
+        self.batt_warned = False
+        self.offline_since = None
+        self.last_net_check = 0
+        self.last_reconnect = 0
+        self.away_since = now() if self.last_lid else None
+        self.away_batt = None
+        self.untrusted_alerted = False
+        self.screen_proc = None
+
+    def tick(self):
+        cfg = load_config()
+        with open(HEARTBEAT, "w") as f:
+            f.write(iso())
+        t = now()
+        sessions = load_sessions()
+        batt = battery()
+        hot = cfg["heat_guard"] and (thermal_hot() or t < self.heat_until)
+        lid = lid_closed()
+        away = lid or idle_seconds() >= cfg["away_idle_seconds"]
+
+        # Lid closed: remember when, for the "while you were away" report.
+        if lid and not self.last_lid:
+            self.away_since, self.away_batt = t, batt["pct"]
+            audit("lid_closed", battery=batt["pct"])
+        # Lid opened: end any pause, send the away report / alert, optionally lock.
+        if self.last_lid and not lid:
+            if os.path.exists(PAUSE_FLAG):
+                try:
+                    os.remove(PAUSE_FLAG)
+                    audit("resumed", via="lid_opened")
+                except OSError:
+                    pass
+            audit("lid_opened")
+            if self.away_since and t - self.away_since >= 120 and cfg.get("lid_open_alert", True):
+                notify(cfg, "🔓 Your Mac's lid was opened", away_report(self.away_since, self.away_batt, batt),
+                       priority=4)
+            if cfg.get("lid_open_lock", False):
+                lock_screen()
+            self.away_since = None
+
+        if stay_info() and not stay_active():
+            stop_stay("timer")
+            notify(cfg, "☀️ Stay awake ended", "The time you set is over. Your Mac can sleep normally now.",
+                   priority=3)
+
+        # Claude app closed by itself while you're away: open it again (max 3 times an hour).
+        app = claude_app_open()
+        if (self.app_seen and not app and away and cfg.get("claude_app_mode", True)
+                and cfg.get("claude_app_autorestart", True)):
+            self.restarts = [r for r in self.restarts if t - r < 3600]
+            if len(self.restarts) < 3:
+                reopen_claude_app()
+                self.restarts.append(t)
+                audit("claude_app_reopened")
+                notify(cfg, "🔁 Claude app reopened", "It closed while you were away, so Reeisawake opened it again.",
+                       priority=3)
+                app = True
+        self.app_seen = app
+
+        sched = schedule_active(cfg.get("schedules"))
+        want, reason, alerts, updates = decide(sessions, cfg, batt, hot, os.path.exists(PAUSE_FLAG), t,
+                                               stay=stay_active(), claude_app=app, schedule=sched)
+        if want and reason != "working" and not network_trusted(cfg):
+            want, reason = False, "untrusted_network"
+            if not self.untrusted_alerted:
+                self.untrusted_alerted = True
+                notify(cfg, "🛡 Unknown network", "Your Mac isn't on one of your trusted networks, so Reeisawake "
+                       "lets it sleep normally here.", priority=3)
+        elif reason != "untrusted_network":
+            self.untrusted_alerted = False
+
+        for key, ch in updates.items():
+            update_session(key, **ch)
+        for kind, s in alerts:
+            nm = AGENT_NAMES.get(s.get("agent"), s.get("agent"))
+            proj = os.path.basename(s.get("cwd", "")) or "project"
+            if kind == "stuck":
+                audit("stuck_alert", session=s["_key"])
+                notify(cfg, "🐢 %s may be stuck" % nm,
+                       "%s: no activity for %d min. It might be running a long command.\n"
+                       "Send /sleep to let the Mac sleep, or ignore this." % (proj, cfg["stuck_minutes"]), priority=4)
+            else:
+                audit("stuck_released", session=s["_key"])
+                notify(cfg, "😴 Gave up waiting on %s" % nm, "%s: no activity for %d min, so your Mac may sleep now."
+                       % (proj, cfg["stuck_release_minutes"]), priority=3)
+
+        if reason == "heat" and self.last_reason != "heat":
+            self.heat_until = t + cfg["heat_cooldown_minutes"] * 60
+        if want and not holding():
+            hold(cfg, reason)
+        if want and lid and not self.lid_alerted:
+            self.lid_alerted = True
+            pct = "" if batt["pct"] is None else " Battery %d%%%s." % (
+                batt["pct"], " (plugged in)" if batt["on_ac"] else "")
+            notify(cfg, "👀 Lid closed, Mac staying awake",
+                   "Because %s, you can keep using Claude from your phone.%s\nSend /sleep to let it sleep."
+                   % (REASON_TEXT.get(reason, reason), pct), priority=2)
+        if not lid:
+            self.lid_alerted = False
+        if not want and holding():
+            release(reason)
+            if reason in ("battery_floor", "heat"):
+                msg = {"battery_floor": "Battery is at %s%%. Letting your Mac sleep to protect it." % batt["pct"],
+                       "heat": "Your Mac is getting hot. Letting it sleep for a while to cool down."}[reason]
+                notify(cfg, "🛡 Safety guard", msg, priority=4)
+            if lid and (not batt["on_ac"] or not external_display()):
+                run([PMSET, "sleepnow"])
+
+        self.battery_warning(cfg, batt)
+        self.wifi_watch(cfg, t)
+        self.manage_screen(cfg, batt, lid)
+        self.last_reason = reason
+        self.last_lid = lid
+        return want, reason
+
+    def battery_warning(self, cfg, batt):
+        warn = cfg.get("battery_warn", 25)
+        pct = batt["pct"]
+        if pct is None or batt["on_ac"] or pct > warn + 5:
+            self.batt_warned = False
+            return
+        if holding() and not self.batt_warned and cfg["battery_floor"] < pct <= warn:
+            self.batt_warned = True
+            audit("battery_warning", battery=pct)
+            notify(cfg, "🔋 Battery at %d%%" % pct,
+                   "Your Mac will sleep at %d%% to protect the battery. Plug in to keep going."
+                   % cfg["battery_floor"], priority=4)
+
+    def wifi_watch(self, cfg, t):
+        if not cfg.get("wifi_watch", True) or not holding() or t - self.last_net_check < 60:
+            return
+        self.last_net_check = t
+        if is_online():
+            if self.offline_since:
+                mins = max(1, int((t - self.offline_since) / 60))
+                audit("back_online", minutes=mins)
+                notify(cfg, "📶 Mac back online", "It was offline for about %d min. Claude can reach it again." % mins,
+                       priority=3)
+            self.offline_since = None
+            return
+        if not self.offline_since:
+            self.offline_since = t
+            audit("offline")
+        if t - self.offline_since >= 90 and t - self.last_reconnect >= 300:
+            self.last_reconnect = t
+            audit("wifi_reconnect")
+            wifi_reconnect()
+
+    def manage_screen(self, cfg, batt, lid):
+        low = batt["pct"] is not None and not batt["on_ac"] and batt["pct"] <= cfg["battery_floor"]
+        want_screen = screen_on() and not lid and not low and not os.path.exists(PAUSE_FLAG)
+        running = self.screen_proc is not None and self.screen_proc.poll() is None
+        if want_screen and not running:
+            self.screen_proc = subprocess.Popen(["/usr/bin/caffeinate", "-d"])
+        elif not want_screen and running:
+            self.screen_proc.terminate()
+            self.screen_proc = None
+
+    def stop(self):
+        if self.screen_proc is not None and self.screen_proc.poll() is None:
+            self.screen_proc.terminate()
+
+
 def cmd_daemon(_args):
     ensure_dirs()
     if holding():  # left over from a crash or restart
         release("startup_recovery")
     stop = threading.Event()
+    d = Daemon()
 
     def shutdown(*_):
         stop.set()
+        d.stop()
         if holding():
             release("daemon_stopped")
         sys.exit(0)
@@ -1191,74 +1599,9 @@ def cmd_daemon(_args):
         threading.Thread(target=fn, args=(stop,), daemon=True).start()
     log("daemon started (v%s)" % VERSION)
     audit("daemon_start", version=VERSION)
-    heat_until = 0
-    last_reason = None
-    last_lid = lid_closed()
-    lid_alerted = False
-    REASON_TEXT = {"working": "an agent is working", "stay": "Stay awake is on",
-                   "claude_app": "the Claude app is open"}
     while True:
-        cfg = load_config()
-        with open(HEARTBEAT, "w") as f:
-            f.write(iso())
         try:
-            sessions = load_sessions()
-            batt = battery()
-            hot = cfg["heat_guard"] and (thermal_hot() or now() < heat_until)
-            lid = lid_closed()
-            # A pause (from /pause or /sleep) ends by itself when you open the lid again.
-            if last_lid and not lid and os.path.exists(PAUSE_FLAG):
-                try:
-                    os.remove(PAUSE_FLAG)
-                    audit("resumed", via="lid_opened")
-                except OSError:
-                    pass
-            info = stay_info()
-            if info and not stay_active():
-                stop_stay("timer")
-                notify(cfg, "☀️ Stay awake ended", "The time you set is over. Your Mac can sleep normally now.",
-                       priority=3)
-            want, reason, alerts, updates = decide(sessions, cfg, batt, hot, os.path.exists(PAUSE_FLAG), now(),
-                                                   stay=stay_active(), claude_app=claude_app_open())
-            for key, ch in updates.items():
-                update_session(key, **ch)
-            for kind, s in alerts:
-                nm = AGENT_NAMES.get(s.get("agent"), s.get("agent"))
-                proj = os.path.basename(s.get("cwd", "")) or "project"
-                if kind == "stuck":
-                    audit("stuck_alert", session=s["_key"])
-                    notify(cfg, "🐢 %s may be stuck" % nm,
-                           "%s: no activity for %d min. It might be running a long command.\n"
-                           "Send /sleep to let the Mac sleep, or ignore this." % (proj, cfg["stuck_minutes"]),
-                           priority=4, tags=["turtle"])
-                else:
-                    audit("stuck_released", session=s["_key"])
-                    notify(cfg, "😴 Gave up waiting on %s" % nm,
-                           "%s: no activity for %d min, so your Mac may sleep now." % (
-                               proj, cfg["stuck_release_minutes"]), priority=3)
-            if reason == "heat" and last_reason != "heat":
-                heat_until = now() + cfg["heat_cooldown_minutes"] * 60
-            if want and not holding():
-                hold(cfg, reason)
-            if want and lid and not lid_alerted:
-                lid_alerted = True
-                pct = "" if batt["pct"] is None else " Battery %d%%%s." % (
-                    batt["pct"], " (plugged in)" if batt["on_ac"] else "")
-                notify(cfg, "👀 Lid closed, Mac staying awake",
-                       "Because %s, you can keep using Claude from your phone.%s\nSend /sleep to let it sleep."
-                       % (REASON_TEXT.get(reason, reason), pct), priority=2, tags=["eyes"])
-            if not lid:
-                lid_alerted = False
-            if not want and holding():
-                release(reason)
-                if reason in ("battery_floor", "heat"):
-                    msg = {"battery_floor": "Battery is at %s%%. Letting your Mac sleep to protect it." % batt["pct"],
-                           "heat": "Your Mac is getting hot. Letting it sleep for a while to cool down."}[reason]
-                    notify(cfg, "🛡 Safety guard", msg, priority=4, tags=["shield"])
-                if lid_closed() and (not batt["on_ac"] or not external_display()):
-                    run([PMSET, "sleepnow"])
-            last_reason = reason
-            last_lid = lid
+            d.tick()
         except Exception as e:
             log("daemon loop error: %r" % e)
         cleanup_state()
@@ -1888,6 +2231,8 @@ def cmd_menubar(_args):
         act("☀️ Stay awake for 4 hours", "stay", "4")
     app_on = cfg.get("claude_app_mode", True)
     act(("✔︎ " if app_on else "") + "🖥 Keep awake while Claude app is open", "claude-app", "off" if app_on else "on")
+    act(("✔︎ " if screen_on() else "") + "👁 Keep screen on (lid open)", "screen", "off" if screen_on() else "on")
+    act("🔒 Lock screen now", "lock")
     act("😴 Sleep now", "sleep")
     print("---")
     act("▶️ Resume" if paused else "⏸ Pause keeping awake", "resume" if paused else "pause")
@@ -2004,6 +2349,96 @@ def cmd_update(_args):
     return 1
 
 
+def cmd_lock(_args):
+    lock_screen()
+    print("🔒 Screen locked.")
+    return 0
+
+
+def cmd_screen(args):
+    if args and args[0] in ("on", "off"):
+        print(set_screen(args[0] == "on"))
+    else:
+        print("Keep screen on: %s  (use: reeisawake screen on|off)" % ("ON" if screen_on() else "OFF"))
+    return 0
+
+
+def cmd_schedule(args):
+    cfg = load_config()
+    sch = cfg.get("schedules") or []
+    sub = args[0] if args else "list"
+    if sub == "add" and len(args) == 4:
+        entry = {"days": args[1], "from": args[2], "to": args[3]}
+        try:
+            parse_days(entry["days"])
+            _minutes(entry["from"]), _minutes(entry["to"])
+        except (ValueError, IndexError):
+            print("Couldn't read that. Example: reeisawake schedule add mon-fri 08:00 16:00")
+            return 1
+        sch.append(entry)
+        cfg["schedules"] = sch
+        save_config(cfg)
+        audit("schedule_added", schedule=schedule_text(entry))
+        print("🗓 Added: %s" % schedule_text(entry))
+        return 0
+    if sub == "remove" and len(args) == 2 and args[1].isdigit() and 1 <= int(args[1]) <= len(sch):
+        gone = sch.pop(int(args[1]) - 1)
+        cfg["schedules"] = sch
+        save_config(cfg)
+        print("Removed: %s" % schedule_text(gone))
+        return 0
+    if sub == "clear":
+        cfg["schedules"] = []
+        save_config(cfg)
+        print("All schedules removed.")
+        return 0
+    if not sch:
+        print("No schedules.\nExample: reeisawake schedule add mon-fri 08:00 16:00   (days: mon-fri, sat,sun, daily …)")
+    for i, x in enumerate(sch, 1):
+        print("%d. %s" % (i, schedule_text(x)))
+    if sch:
+        print("Active now: %s" % ("yes" if schedule_active(sch) else "no"))
+    return 0
+
+
+def cmd_trust_network(args):
+    cfg = load_config()
+    cur = current_network()
+    if not cur:
+        print("Couldn't identify this network. Are you connected?")
+        return 1
+    nets = [n for n in cfg.get("trusted_networks") or [] if n.get("id") != cur["id"]]
+    nets.append({"id": cur["id"], "name": " ".join(args) or "network %d" % (len(nets) + 1)})
+    cfg["trusted_networks"] = nets
+    save_config(cfg)
+    audit("network_trusted", name=nets[-1]["name"])
+    print("🛡 Trusted: %s. Reeisawake now only keeps your Mac awake on your trusted networks." % nets[-1]["name"])
+    return 0
+
+
+def cmd_networks(args):
+    cfg = load_config()
+    nets = cfg.get("trusted_networks") or []
+    if args and args[0] == "clear":
+        cfg["trusted_networks"] = []
+        save_config(cfg)
+        print("Trusted networks cleared: Reeisawake works on any network again.")
+        return 0
+    if not nets:
+        print("No trusted networks: Reeisawake works on any network.\n"
+              "On a network you trust (home, university), run:  reeisawake trust-network home")
+        return 0
+    cur = current_network()
+    for n in nets:
+        print("%s %s" % ("•" if not cur or n["id"] != cur["id"] else "✔ (here)", n.get("name")))
+    return 0
+
+
+def cmd_state(_args):
+    print(json.dumps(state_dict(load_config()), indent=2))
+    return 0
+
+
 def cmd_stay(args):
     try:
         hours = float(args[0]) if args else None
@@ -2043,7 +2478,8 @@ COMMANDS = {
     "away": cmd_simple("away"), "back": cmd_simple("back"), "release": cmd_release, "test": cmd_test,
     "check": cmd_check, "rules": cmd_rules, "shortcut": cmd_shortcut, "menubar": cmd_menubar,
     "weekly-report": cmd_weekly_report, "allow": cmd_answer("allow"), "deny": cmd_answer("deny"),
-    "update": cmd_update, "stay": cmd_stay, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
+    "update": cmd_update, "stay": cmd_stay, "lock": cmd_lock, "screen": cmd_screen, "schedule": cmd_schedule,
+    "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
 }
 
 USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use Claude from your phone.
@@ -2053,6 +2489,11 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake claude-app on|off keep awake whenever the Claude app is open (default: on)
   reeisawake sleep             put the Mac to sleep now
   reeisawake update            download and install the newest version
+  reeisawake screen on|off     keep the screen on while the lid is open
+  reeisawake lock              lock the screen now
+  reeisawake schedule add mon-fri 08:00 16:00   stay awake on a schedule (also: list, remove N, clear)
+  reeisawake trust-network home   only keep awake on networks you trust (also: networks, networks clear)
+  reeisawake state             full status as JSON (used by the Mac app and phone dashboard)
   reeisawake status            what is running right now
   reeisawake doctor            check that everything is set up
   reeisawake setup ntfy        link the ntfy phone app
