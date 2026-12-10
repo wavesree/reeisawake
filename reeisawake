@@ -17,7 +17,11 @@ Only uses the Python standard library (python3 ships with Xcode Command Line Too
 """
 
 import base64
-import fcntl
+try:
+    import fcntl
+except ImportError:          # Windows
+    fcntl = None
+    import msvcrt
 import hashlib
 import io
 import json
@@ -36,7 +40,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "0.7.0"
+VERSION = "1.0.0"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -58,11 +62,28 @@ AWAY_FLAG = os.path.join(STATE, "away")
 STAY_FLAG = os.path.join(STATE, "stay.json")
 LOCK = os.path.join(STATE, ".lock")
 
+IS_WINDOWS = sys.platform == "win32"
+IS_MAC = sys.platform == "darwin"
 PMSET = "/usr/bin/pmset"
 REMOTE_URL = "https://wavesree.github.io/reeisawake/remote/"
 SUDO = "/usr/bin/sudo"
 IOREG = "/usr/sbin/ioreg"
 PYTHON = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
+
+
+def _flock(f, on):
+    """Cross-platform exclusive file lock (fcntl on macOS/Linux, msvcrt on Windows)."""
+    if fcntl is not None:
+        fcntl.flock(f, fcntl.LOCK_EX if on else fcntl.LOCK_UN)
+        return
+    fd = f.fileno()
+    pos = os.lseek(fd, 0, os.SEEK_CUR)
+    os.lseek(fd, 0, os.SEEK_SET)
+    try:
+        msvcrt.locking(fd, msvcrt.LK_LOCK if on else msvcrt.LK_UNLCK, 1)
+    except OSError:
+        pass
+    os.lseek(fd, pos, os.SEEK_SET)
 
 DEFAULT_CONFIG = {
     "claude_app_mode": True,        # keep the Mac awake (lid closed too) while the Claude app is open
@@ -143,11 +164,11 @@ def write_json(path, data, mode=0o600):
 def state_lock():
     ensure_dirs()
     with open(LOCK, "a") as lf:
-        fcntl.flock(lf, fcntl.LOCK_EX)
+        _flock(lf, True)
         try:
             yield
         finally:
-            fcntl.flock(lf, fcntl.LOCK_UN)
+            _flock(lf, False)
 
 
 def log(msg):
@@ -329,7 +350,7 @@ def audit(event, **fields):
         ensure_dirs()
         fd = os.open(AUDIT, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
         with os.fdopen(fd, "r+b") as f:
-            fcntl.flock(f, fcntl.LOCK_EX)
+            _flock(f, True)
             last = _last_line(f)
             prev = GENESIS
             if last:
@@ -344,7 +365,7 @@ def audit(event, **fields):
             entry["hash"] = _entry_hash(entry)
             f.seek(0, os.SEEK_END)
             f.write((json.dumps(entry, sort_keys=True) + "\n").encode())
-            fcntl.flock(f, fcntl.LOCK_UN)
+            _flock(f, False)
     except OSError as e:
         log("audit failed: %s" % e)
 
@@ -1166,7 +1187,7 @@ def handle_command(cfg, text, via="phone"):
         if holding():
             release("phone_sleep")
         audit("sleep_now", via="phone")
-        threading.Timer(3, lambda: run([PMSET, "sleepnow"])).start()
+        threading.Timer(3, lambda: sleep_now()).start()
         return "😴 Putting your Mac to sleep. Open the lid to use it again (it wakes up normally)."
     if cmd == "/away":
         open(AWAY_FLAG, "w").close()
@@ -1224,6 +1245,8 @@ def ntfy_listener(stop):
                          headers=dict(ntfy_auth(cfg), Title="state"), method="POST")
                 elif text.startswith("/"):
                     send_ntfy(cfg, "Reeisawake", redact(handle_command(cfg, text, "ntfy")), priority=2)
+                elif text and not text.startswith("{"):
+                    send_ntfy(cfg, "Reeisawake", redact(answer_plain(cfg, text, "ntfy")), priority=2)
         except Exception as e:
             log("ntfy listen error: %s" % e)
         stop.wait(3)
@@ -1291,8 +1314,12 @@ def telegram_listener(stop):
                         continue
                     text = m.get("text", "")
                     if text.startswith("/"):
-                        tg_api(cfg, "sendMessage", {"chat_id": t["chat_id"],
-                                                    "text": redact(handle_command(cfg, text, "telegram"))})
+                        reply = handle_command(cfg, text, "telegram")
+                    elif text.strip():
+                        reply = answer_plain(cfg, text, "telegram")   # "keep it awake for 3 hours"
+                    else:
+                        continue
+                    tg_api(cfg, "sendMessage", {"chat_id": t["chat_id"], "text": redact(reply)})
         except Exception as e:
             log("telegram listen error: %s" % e)
             stop.wait(5)
@@ -1766,7 +1793,7 @@ def panic(via="mac"):
            "and put the Mac to sleep. Phone approvals are blocked until you run 'reeisawake unpanic' at the Mac."
            % denied, priority=5)
     lock_screen()
-    run([PMSET, "sleepnow"])
+    sleep_now()
     return "🚨 Panic mode on: %d request(s) denied, screen locked, Mac going to sleep." % denied
 
 
@@ -2726,6 +2753,213 @@ def story_text(days=7):
 
 
 # ---------------------------------------------------------------------------
+# AI: plain-English commands + an MCP server (Model Context Protocol) for AI apps
+# ---------------------------------------------------------------------------
+_NUM_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+              "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "half an": 0.5, "an": 1, "a": 1}
+
+
+def _duration_hours(text):
+    m = re.search(r"(\d+(?:\.\d+)?|half an|an|a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+                  r"\s*(hours?|hrs?|h|minutes?|mins?|m)\b", text)
+    if not m:
+        return None
+    n = _NUM_WORDS.get(m.group(1))
+    n = float(m.group(1)) if n is None else n
+    return round(n / 60, 2) if m.group(2).startswith("m") else n
+
+
+def parse_intent(text):
+    """Turns a plain-English message into a Reeisawake command. No AI model needed, so nothing leaves the Mac.
+    Returns the slash command, or None when it isn't sure (then it asks instead of guessing)."""
+    t = " " + re.sub(r"[^\w\s.']", " ", (text or "").lower()) + " "
+    if re.search(r"\b(panic|emergency|someone (?:has|took|stole|is using) my)\b", t):
+        return "/panic"
+    if re.search(r"\b(stop|don'?t|no longer|cancel|end)\b.*\b(awake|staying)\b|\bstop stay", t):
+        return "/stopstay"
+    if re.search(r"\b(keep|stay|stays|staying)\b.*\b(awake|on|up)\b|\bdon'?t (?:let it )?sleep\b|\bno sleep\b", t):
+        h = _duration_hours(t)
+        return "/stay %g" % h if h else "/stay"
+    if re.search(r"\b(go to sleep|sleep now|put (?:it|the mac|my mac) to sleep|let it sleep|shut ?down)\b", t):
+        return "/sleep"
+    if re.search(r"\block\b", t):
+        return "/lock"
+    if re.search(r"\b(ready|reach|reachable|online|connected|can claude)\b", t):
+        return "/ready"
+    if re.search(r"\bscore\b|\bhow (?:safe|secure)\b", t):
+        return "/score"
+    if re.search(r"\b(pause)\b", t):
+        return "/pause"
+    if re.search(r"\b(resume|unpause|carry on|continue)\b", t):
+        return "/resume"
+    if re.search(r"\b(story|my week|this week)\b", t):
+        return "/story"
+    if re.search(r"\b(report|summary|what happened)\b", t):
+        return "/report"
+    if re.search(r"\b(status|battery|how is|how's|what'?s up|doing)\b", t):
+        return "/status"
+    if re.search(r"\b(allow|approve|deny|reject)\b", t):
+        return None   # approvals are never guessed from free text: use the buttons or /allow, /deny
+    return None
+
+
+def answer_plain(cfg, text, via):
+    cmd = parse_intent(text)
+    if not cmd:
+        return ("I didn't catch that. Try \"keep it awake for 3 hours\", \"is it ready?\", \"lock it\", "
+                "\"put it to sleep\" or /help. Approvals always use the buttons or /allow and /deny.")
+    audit("plain_command", via=via, command=cmd)
+    return "(%s)\n%s" % (cmd, handle_command(cfg, cmd, via))
+
+
+def cmd_ask(args):
+    print(answer_plain(load_config(), " ".join(args), "mac"))
+    return 0
+
+
+# --- MCP server ---------------------------------------------------------------------
+MCP_PROTOCOL = "2025-06-18"
+MCP_TOOLS = [
+    {"name": "reeisawake_status", "description": "Is the Mac being kept awake, why, battery, heat and running AI-agent sessions.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "reeisawake_ready", "description": "Can Claude on the user's phone reach this Mac right now (awake, online, Claude app open)?",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "reeisawake_stay_awake", "description": "Keep the Mac awake (lid closed too) for a number of hours, at most 12. "
+     "Battery floor and heat guard still apply.",
+     "inputSchema": {"type": "object", "properties": {"hours": {"type": "number", "minimum": 0.25, "maximum": 12}},
+                     "required": ["hours"]}},
+    {"name": "reeisawake_stop_stay", "description": "Stop keeping the Mac awake; it can sleep normally again.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "reeisawake_check_command", "description": "Check a shell command against Reeisawake's risky-command rules "
+     "(MITRE ATT&CK mapped) before running it. Read-only.",
+     "inputSchema": {"type": "object", "properties": {"command": {"type": "string", "maxLength": 4000}},
+                     "required": ["command"]}},
+    {"name": "reeisawake_security_score", "description": "The Mac security score (FileVault, firewall, SIP, lock screen, ...).",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "reeisawake_recent_events", "description": "The latest audit-log events (type and time only, no command text).",
+     "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 50}}}},
+    {"name": "reeisawake_data_map", "description": "Where Reeisawake sends data and whether sovereign mode is on.",
+     "inputSchema": {"type": "object", "properties": {}}},
+]
+# Deliberately NOT offered to AI apps: allow/deny, unpanic, config, MFA, integrity record, hooks.
+# An AI must never be able to approve its own risky command or weaken the guards.
+MCP_RATE = 30   # calls per minute
+
+
+def mcp_call(name, args):
+    cfg = load_config()
+    if name == "reeisawake_status":
+        return status_text(cfg)
+    if name == "reeisawake_ready":
+        return ready_text(cfg)
+    if name == "reeisawake_stay_awake":
+        try:
+            hours = float(args.get("hours"))
+        except (TypeError, ValueError):
+            raise ValueError("hours must be a number")
+        if not 0.25 <= hours <= 12:
+            raise ValueError("hours must be between 0.25 and 12")
+        return start_stay(hours, "mcp")
+    if name == "reeisawake_stop_stay":
+        return stop_stay("mcp")
+    if name == "reeisawake_check_command":
+        hits = check_danger({"command": str(args.get("command", ""))[:4000]}, cfg)
+        if not hits:
+            return "No risky-command rule matched. (This is a pattern check, not a guarantee.)"
+        return "Risky:\n" + "\n".join("- %s [%s] (rule %s)" % (h["why"], h["mitre"], h["rule"]) for h in hits)
+    if name == "reeisawake_security_score":
+        sc, checks = security_score(cfg)
+        return "Score %d/100 (grade %s)\n" % (sc, score_grade(sc)) + "\n".join(
+            "%s %s" % ("ok " if c[3] else ("?  " if c[3] is None else "FIX"), c[1]) for c in checks)
+    if name == "reeisawake_recent_events":
+        lim = max(1, min(50, int(args.get("limit") or 10)))
+        return "\n".join("%s %s" % (e.get("ts"), e.get("event")) for e in read_audit()[-lim:]) or "No events yet."
+    if name == "reeisawake_data_map":
+        return json.dumps({"sovereign_mode": cfg.get("sovereign_mode", False),
+                           "flows": [{k: f[k] for k in ("name", "enabled", "destination", "location", "data")}
+                                     for f in data_flows(cfg)]}, indent=2)
+    raise KeyError(name)
+
+
+def mcp_handle(msg, calls):
+    """One JSON-RPC message in, one response out (None for notifications). calls = recent call times."""
+    mid, method, params = msg.get("id"), msg.get("method"), msg.get("params") or {}
+    if mid is None:
+        return None   # notification (e.g. notifications/initialized)
+    ok = lambda result: {"jsonrpc": "2.0", "id": mid, "result": result}
+    err = lambda code, text: {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": text}}
+    if method == "initialize":
+        return ok({"protocolVersion": params.get("protocolVersion") or MCP_PROTOCOL,
+                   "capabilities": {"tools": {"listChanged": False}},
+                   "serverInfo": {"name": "reeisawake", "version": VERSION},
+                   "instructions": "Reeisawake keeps this Mac awake and guards AI agents. You can check status, keep the Mac "
+                                   "awake for up to 12 hours and check commands. You cannot approve or deny requests."})
+    if method == "ping":
+        return ok({})
+    if method == "tools/list":
+        return ok({"tools": MCP_TOOLS})
+    if method == "tools/call":
+        t = now()
+        calls[:] = [c for c in calls if t - c < 60] + [t]
+        if len(calls) > MCP_RATE:
+            return ok({"content": [{"type": "text", "text": "Too many calls; wait a minute."}], "isError": True})
+        name = params.get("name", "")
+        try:
+            text = mcp_call(name, params.get("arguments") or {})
+            audit("mcp_call", tool=name)
+            return ok({"content": [{"type": "text", "text": redact(text)}], "isError": False})
+        except KeyError:
+            return err(-32602, "Unknown tool: %s" % name)
+        except ValueError as e:
+            return ok({"content": [{"type": "text", "text": str(e)}], "isError": True})
+    return err(-32601, "Method not found: %s" % method)
+
+
+def cmd_mcp(_args):
+    """MCP server over stdin/stdout (newline-delimited JSON-RPC), for Claude Desktop and other AI apps."""
+    calls = []
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except ValueError:
+            resp = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
+        else:
+            resp = mcp_handle(msg, calls) if isinstance(msg, dict) else None
+        if resp is not None:
+            sys.stdout.write(json.dumps(resp) + "\n")
+            sys.stdout.flush()
+    return 0
+
+
+def claude_desktop_config_path():
+    if IS_WINDOWS:
+        return os.path.join(os.environ.get("APPDATA", HOME), "Claude", "claude_desktop_config.json")
+    return os.path.join(HOME, "Library", "Application Support", "Claude", "claude_desktop_config.json")
+
+
+def cmd_setup_mcp(args):
+    """Adds Reeisawake to the Claude desktop app's MCP servers (keeps everything else in that file)."""
+    path = claude_desktop_config_path()
+    data = read_json(path, {}) or {}
+    servers = data.setdefault("mcpServers", {})
+    if args and args[0] == "remove":
+        servers.pop("reeisawake", None)
+        msg = "Removed Reeisawake from the Claude app."
+    else:
+        prog = BIN if os.path.exists(BIN) else program_path()
+        servers["reeisawake"] = {"command": PYTHON if not IS_WINDOWS else sys.executable, "args": [prog, "mcp"]}
+        msg = "Added. Quit and reopen the Claude app; then ask Claude \"is my Mac ready?\" or \"keep my Mac awake for 2 hours\"."
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    write_json(path, data, mode=0o600)
+    audit("mcp_setup", action="remove" if args and args[0] == "remove" else "add")
+    print(msg)
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # Daemon
 # ---------------------------------------------------------------------------
 REASON_TEXT = {"working": "a Claude Code task is running", "stay": "Stay awake is on",
@@ -2856,7 +3090,7 @@ class Daemon:
                 notify(cfg, "🛡 Safety guard", msg, priority=4)
                 play_sound(cfg, "alert")
             if lid and (not batt["on_ac"] or not external_display()):
-                run([PMSET, "sleepnow"])
+                sleep_now()
 
         self.battery_warning(cfg, batt)
         self.track_battery(batt, t)
@@ -2942,6 +3176,9 @@ class Daemon:
         low = batt["pct"] is not None and not batt["on_ac"] and batt["pct"] <= cfg["battery_floor"]
         want_screen = screen_on() and not lid and not low and not os.path.exists(PAUSE_FLAG)
         running = self.screen_proc is not None and self.screen_proc.poll() is None
+        if IS_WINDOWS:
+            win_execution_state(holding(), want_screen)
+            return
         if want_screen and not running:
             self.screen_proc = subprocess.Popen(["/usr/bin/caffeinate", "-d"])
         elif not want_screen and running:
@@ -2991,11 +3228,7 @@ def cmd_watchdog(_args):
     except OSError:
         age = 9999
     if age > 90:
-        sudo_pmset(0)
-        try:
-            os.remove(HOLD_FLAG)
-        except OSError:
-            pass
+        release("watchdog")   # macOS: pmset back to normal; Windows: lid action restored
         audit("watchdog_restored_sleep", heartbeat_age=int(age))
         notify(load_config(), "🐕 Watchdog", "Reeisawake stopped responding, so normal sleep was restored.",
                priority=4)
@@ -3964,7 +4197,8 @@ COMMANDS = {
     "honeytoken": cmd_honeytoken, "mfa": cmd_mfa, "integrity": cmd_integrity,
     "compliance": cmd_compliance, "score": cmd_score, "export": cmd_export, "attack-layer": cmd_attack_layer,
     "datamap": cmd_datamap, "sovereign": cmd_sovereign, "achievements": cmd_achievements,
-    "story": lambda a: print(story_text()) or 0, "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
+    "story": lambda a: print(story_text()) or 0,
+    "ask": cmd_ask, "mcp": cmd_mcp, "setup-mcp": cmd_setup_mcp, "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
 }
 
 USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use Claude from your phone.
@@ -3990,6 +4224,8 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake attack-layer [--out FILE]  MITRE ATT&CK Navigator layer of what it watches and saw
   reeisawake datamap           where your data goes; reeisawake sovereign on AE|off
   reeisawake achievements      your badges;  reeisawake story  this week as a short story
+  reeisawake ask "keep it awake for 3 hours"   plain English (also works by text from Telegram / ntfy)
+  reeisawake setup-mcp [remove]  let the Claude app check and control Reeisawake (MCP, safe tools only)
   reeisawake permission        allow lid-closed mode (asks for your password in a Mac dialog)
   reeisawake pair              print your phone remote link (the Mac app shows it as a QR code)
   reeisawake remote            send your phone remote link to Telegram
@@ -4016,7 +4252,234 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
 """ % VERSION
 
 
+# ---------------------------------------------------------------------------
+# Windows adapter: the same Reeisawake, with Windows ways to sense and control the laptop.
+# On Windows the lid-closed trick is "when I close the lid: Do nothing" (powercfg, per user,
+# no admin needed) plus SetThreadExecutionState to stop idle sleep. Both are undone on release.
+# ---------------------------------------------------------------------------
+WIN_LID_STATE = os.path.join(STATE, "win_lid.json")
+_LID_GUIDS = ["SUB_BUTTONS", "LIDACTION"]
+
+
+def _win_kernel32():
+    import ctypes
+    return ctypes.windll.kernel32
+
+
+def win_battery():
+    import ctypes
+
+    class SPS(ctypes.Structure):
+        _fields_ = [("ACLineStatus", ctypes.c_byte), ("BatteryFlag", ctypes.c_byte),
+                    ("BatteryLifePercent", ctypes.c_byte), ("SystemStatusFlag", ctypes.c_byte),
+                    ("BatteryLifeTime", ctypes.c_ulong), ("BatteryFullLifeTime", ctypes.c_ulong)]
+    s = SPS()
+    if not _win_kernel32().GetSystemPowerStatus(ctypes.byref(s)):
+        return {"pct": None, "on_ac": True}
+    pct = s.BatteryLifePercent & 0xFF
+    no_battery = (s.BatteryFlag & 0xFF) == 128 or pct == 255
+    return {"pct": None if no_battery else pct, "on_ac": s.ACLineStatus != 0}
+
+
+def win_idle_seconds():
+    import ctypes
+
+    class LII(ctypes.Structure):
+        _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+    lii = LII()
+    lii.cbSize = ctypes.sizeof(LII)
+    if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(lii)):
+        return 0
+    return ((_win_kernel32().GetTickCount() & 0xFFFFFFFF) - lii.dwTime) / 1000.0
+
+
+def parse_powercfg_lid(out):
+    """Reads the AC and DC 'lid close action' values from 'powercfg /query'. 0 = do nothing."""
+    ac = re.search(r"Current AC Power Setting Index:\s*0x([0-9a-fA-F]+)", out)
+    dc = re.search(r"Current DC Power Setting Index:\s*0x([0-9a-fA-F]+)", out)
+    return (int(ac.group(1), 16) if ac else None, int(dc.group(1), 16) if dc else None)
+
+
+def win_lid_action():
+    code, out = run(["powercfg", "/query", "SCHEME_CURRENT"] + _LID_GUIDS)
+    return parse_powercfg_lid(out) if code == 0 else (None, None)
+
+
+def win_set_lid_action(ac, dc):
+    ok = True
+    for flag, val in (("/setacvalueindex", ac), ("/setdcvalueindex", dc)):
+        if val is None:
+            continue
+        code, _ = run(["powercfg", flag, "SCHEME_CURRENT"] + _LID_GUIDS + [str(int(val))])
+        ok = ok and code == 0
+    run(["powercfg", "/setactive", "SCHEME_CURRENT"])
+    return ok
+
+
+ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 0x00000001, 0x00000002
+
+
+def win_execution_state(system, display=False):
+    flags = ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if system else 0) | (ES_DISPLAY_REQUIRED if display else 0)
+    try:
+        return bool(_win_kernel32().SetThreadExecutionState(flags))
+    except (AttributeError, OSError):
+        return False
+
+
+def win_hold(cfg, reason="working"):
+    b = battery()
+    if not os.path.exists(WIN_LID_STATE):
+        ac, dc = win_lid_action()
+        write_json(WIN_LID_STATE, {"ac": ac, "dc": dc})   # remember, to put it back exactly
+    lid_ok = win_set_lid_action(0, 0)
+    win_execution_state(True, screen_on())
+    method = "powercfg" if lid_ok else "execution-state"
+    write_json(HOLD_FLAG, {"since": now(), "battery": b["pct"], "method": method, "reason": reason})
+    audit("awake_start", method=method, battery=b["pct"], reason=reason)
+
+
+def win_release(reason):
+    info = read_json(HOLD_FLAG, {}) or {}
+    saved = read_json(WIN_LID_STATE)
+    if isinstance(saved, dict):
+        # 1 = sleep is the Windows default when nothing was saved
+        win_set_lid_action(1 if saved.get("ac") is None else saved["ac"], 1 if saved.get("dc") is None else saved["dc"])
+        try:
+            os.remove(WIN_LID_STATE)
+        except OSError:
+            pass
+    win_execution_state(False)
+    try:
+        os.remove(HOLD_FLAG)
+    except OSError:
+        pass
+    b = battery()
+    mins = round((now() - info.get("since", now())) / 60, 1) if info else 0
+    used = None
+    if info.get("battery") is not None and b["pct"] is not None:
+        used = max(0, info["battery"] - b["pct"])
+    audit("awake_stop", reason=reason, minutes=mins, battery_used=used)
+
+
+def win_claude_app_open():
+    code, out = run(["tasklist", "/FI", "IMAGENAME eq claude.exe", "/NH"])
+    return code == 0 and "claude.exe" in out.lower()
+
+
+def win_reopen_claude_app():
+    exe = os.path.join(os.environ.get("LOCALAPPDATA", ""), "AnthropicClaude", "claude.exe")
+    if os.path.exists(exe):
+        subprocess.Popen([exe], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def win_lock_screen():
+    run(["rundll32.exe", "user32.dll,LockWorkStation"])
+    audit("screen_locked")
+
+
+def win_sleep_now():
+    run(["rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0"])
+
+
+def parse_windows_arp(out):
+    table = {}
+    for m in re.finditer(r"^\s*(\d+\.\d+\.\d+\.\d+)\s+([0-9a-fA-F]{2}(?:-[0-9a-fA-F]{2}){5})\s+(\w+)", out, re.M):
+        mac = m.group(2).lower().replace("-", ":")
+        if mac not in ("ff:ff:ff:ff:ff:ff",) and not m.group(1).endswith(".255") and not m.group(1).startswith("224."):
+            table[m.group(1)] = mac
+    return table
+
+
+def win_arp_table():
+    code, out = run(["arp", "-a"])
+    return parse_windows_arp(out)
+
+
+def win_current_network():
+    code, out = run(["route", "print", "0.0.0.0"])
+    m = re.search(r"^\s*0\.0\.0\.0\s+0\.0\.0\.0\s+(\d+\.\d+\.\d+\.\d+)", out, re.M)
+    if not m:
+        return None
+    mac = win_arp_table().get(m.group(1))
+    return {"id": mac, "gateway": m.group(1)} if mac else None
+
+
+def win_usb_devices():
+    code, out = run(["powershell", "-NoProfile", "-Command",
+                     "Get-PnpDevice -PresentOnly -Class USB | Select-Object -ExpandProperty FriendlyName"], timeout=20)
+    return [line.strip() for line in out.splitlines() if line.strip()] if code == 0 else []
+
+
+def win_security_checks(cfg):
+    ok_audit, _, _ = verify_audit()
+    integ = integrity_check()
+    fw = _ok_if(["netsh", "advfirewall", "show", "allprofiles", "state"], r"State\s+ON")
+    av = _ok_if(["powershell", "-NoProfile", "-Command",
+                 "(Get-MpComputerStatus).RealTimeProtectionEnabled"], r"^True", timeout=20)
+    return [
+        ("firewall", "Windows Firewall is on", 15, fw, "Settings → Privacy & security → Windows Security → Firewall", "A.8.20", "PR.IR-01"),
+        ("defender", "Microsoft Defender real-time protection is on", 15, av,
+         "Windows Security → Virus & threat protection → Manage settings", "A.8.7", "DE.CM-09"),
+        ("bitlocker", "Disk encryption (BitLocker / Device encryption) is on", 15,
+         _ok_if(["manage-bde", "-status", "C:"], r"Protection On"), "Settings → Privacy & security → Device encryption",
+         "A.8.24", "PR.DS-01"),
+        ("audit", "Reeisawake audit log chain is intact", 10, ok_audit, "Run 'reeisawake audit verify'", "A.8.15", "PR.PS-04"),
+        ("integrity", "Reeisawake files unchanged since install", 10, None if integ is None else not integ,
+         "Run 'reeisawake integrity'", "A.8.32", "PR.PS-01"),
+        ("mfa", "MFA protects risky approvals", 5, mfa_on(cfg), "Run 'reeisawake mfa setup'", "A.8.5", "PR.AA-03"),
+        ("honeytokens", "Honeytokens are set", 5, bool(cfg.get("honeytokens")), "Run 'reeisawake honeytoken on'",
+         "A.8.16", "DE.CM-09"),
+    ]
+
+
+def win_permission_ok():
+    return win_lid_action() != (None, None)
+
+
+def win_notify_local(title, text):
+    """A Windows toast through PowerShell (no extra software)."""
+    ps = ("[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null;"
+          "$t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02);"
+          "$x = $t.GetElementsByTagName('text'); $x.Item(0).AppendChild($t.CreateTextNode($env:RW_T)) > $null;"
+          "$x.Item(1).AppendChild($t.CreateTextNode($env:RW_B)) > $null;"
+          "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Reeisawake').Show([Windows.UI.Notifications.ToastNotification]::new($t))")
+    env = dict(os.environ, RW_T=title, RW_B=text)
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-Command", ps], env=env, capture_output=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def use_windows_adapter(g):
+    """Swaps the macOS sensors and controls for the Windows ones (g = this module's globals)."""
+    g.update(battery=win_battery, idle_seconds=win_idle_seconds, lid_closed=lambda: False,
+             thermal_hot=lambda: False, external_display=lambda: False,
+             hold=win_hold, release=win_release, sudo_pmset=lambda v: True,
+             claude_app_open=win_claude_app_open, reopen_claude_app=win_reopen_claude_app,
+             lock_screen=win_lock_screen, arp_table=win_arp_table, current_network=win_current_network,
+             usb_devices=win_usb_devices, security_checks=win_security_checks,
+             permission_ok=win_permission_ok, screen_lock_setting=lambda: None,
+             wifi_reconnect=lambda: log("wifi reconnect is not supported on Windows yet"),
+             play_sound=lambda cfg, kind: None, sleep_now=win_sleep_now,
+             mac_notification=win_notify_local)
+
+
+def sleep_now():
+    run([PMSET, "sleepnow"])
+
+
+if IS_WINDOWS:
+    use_windows_adapter(globals())
+
+
 def main(argv):
+    if IS_WINDOWS:   # emoji in the output: never crash on an old console code page
+        for stream in (sys.stdout, sys.stderr):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (AttributeError, ValueError):
+                pass
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(USAGE)
         return 0

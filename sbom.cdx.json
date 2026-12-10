@@ -1,0 +1,29 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {"type": "application", "name": "Reeisawake", "version": "1.0.0",
+                  "licenses": [{"license": {"id": "MIT"}}],
+                  "authors": [{"name": "Reema A A Awad"}],
+                  "externalReferences": [{"type": "vcs", "url": "https://github.com/wavesree/reeisawake"}]}
+  },
+  "components": [
+    {"type": "framework", "name": "Python standard library (CPython)", "version": "3.9 or newer, as shipped by the OS or python.org",
+     "licenses": [{"license": {"id": "PSF-2.0"}}],
+     "description": "The only runtime dependency of the reeisawake program. No third-party Python packages are used."},
+    {"type": "framework", "name": "Apple SwiftUI, AppKit and Core Image", "version": "macOS 13 SDK or newer",
+     "licenses": [{"license": {"name": "Apple SDK licence (system frameworks, not redistributed)"}}],
+     "description": "Used by the menu bar app, compiled on the user's Mac."},
+    {"type": "framework", "name": ".NET System.Windows.Forms and System.Drawing (via Windows PowerShell)", "version": "as shipped with Windows",
+     "licenses": [{"license": {"name": "Microsoft Windows licence (system component, not redistributed)"}}],
+     "description": "Used by the Windows tray icon."}
+  ],
+  "services": [
+    {"name": "ntfy", "endpoints": ["https://ntfy.sh (default) or a self-hosted ntfy server"], "authenticated": false,
+     "x-trust-boundary": true, "data": [{"flow": "bi-directional", "classification": "alert text (secrets redacted)"}]},
+    {"name": "Telegram Bot API", "endpoints": ["https://api.telegram.org"], "authenticated": true,
+     "x-trust-boundary": true, "data": [{"flow": "bi-directional", "classification": "alert text (secrets redacted), weekly PDF"}]}
+  ],
+  "vulnerabilities": []
+}

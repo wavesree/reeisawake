@@ -23,6 +23,31 @@ jobs:
       - name: Unit tests
         run: python -W ignore -m unittest discover -v tests
 
+  windows:
+    # Windows version: unit tests, the live Windows tests (hold/release puts the lid setting back),
+    # then the real installer and uninstaller.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Windows tests
+        run: python -W ignore -m unittest -v tests.test_windows_parsing
+      - name: Commands work on Windows
+        shell: pwsh
+        run: |
+          python reeisawake --version
+          python reeisawake state | ConvertFrom-Json | Select-Object version, mood, battery
+          python reeisawake compliance --csv | Select-Object -First 3
+          python reeisawake score
+      - name: Install and uninstall
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File windows\install.ps1
+          & "$env:USERPROFILE\.reeisawake\bin\reeisawake.cmd" --version
+          powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1
+
   install:
     # Runs the real installer twice on a Mac (first install, then an update),
     # so installer bugs are caught before anyone runs it.

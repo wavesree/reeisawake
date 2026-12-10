@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to Reeisawake. Versions follow [semantic versioning](https://semver.org).
+
+## 1.0.0
+- **Windows version:** the same service and guards on Windows 10 and 11, with a tray icon (living eyes) and a PowerShell installer. It needs no admin rights: "close lid → do nothing" is set for your user only and put back on release, plus `SetThreadExecutionState` stops idle sleep.
+- **AI:** an MCP server, so the Claude app can check status, readiness and the security score, keep the Mac awake for up to 12 hours and check commands. It deliberately can't approve or deny requests.
+- **Plain English:** text "keep it awake for 3 hours", "lock it" or "is it ready?" to the Telegram bot or ntfy; `reeisawake ask`.
+- **Trust:** a CycloneDX SBOM, a notarisation script for when there is an Apple Developer ID, a vulnerability disclosure policy and this changelog.
+
+## 0.7.0
+- GRC and SOC: a 24-control catalogue mapped to ISO/IEC 27001:2022, NIST CSF 2.0, the UAE IA Standard, Dubai ISR and the UAE PDPL; a Mac security score; SIEM export (CEF, LEEF, JSON); a MITRE ATT&CK Navigator layer.
+- Data sovereignty: a data map and sovereign mode.
+- Achievements and a weekly story.
+
+## 0.6.0
+- Guard mode: network attack (ARP spoofing) alert, new USB device alert, panic button, self-integrity check.
+- AI security: prompt-injection tripwire, honeytokens, MFA (TOTP) for risky approvals.
+- Decision: no intruder photo (UAE Federal Decree-Law 34/2021 Art. 44).
+
+## 0.5.0
+- Welcome guide, QR phone pairing, living-eyes icon, "ready for Claude" check, battery time left, morning recap, sounds.
+
+## 0.4.0
+- Mac menu bar app, phone remote, keep screen on, Claude app auto-reopen, Wi-Fi watch, schedules, trusted networks, lid-open alert and lock, Homebrew, security write-up.

@@ -630,6 +630,14 @@ struct SettingsView: View {
                     .font(.caption)
                 Button("🗺 Show where my data goes") { m.act(["datamap", "--open"]) }
             }
+            Section("AI apps") {
+                Text("Let the Claude app check Reeisawake and keep the Mac awake for you (MCP). It can never approve risky commands.")
+                    .font(.caption)
+                HStack {
+                    Button("Connect to the Claude app") { m.act(["setup-mcp"]) }
+                    Button("Disconnect") { m.act(["setup-mcp", "remove"]) }
+                }
+            }
             Section("Extras") {
                 Button("🏆 My achievements") { m.act(["achievements", "--open"]) }
                 toggle("Soft sounds (awake, task done, alerts)", "sounds")

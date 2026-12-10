@@ -133,6 +133,20 @@ The installer will:
 6. connect Claude Code or Grok if you have them
 7. set up ntfy and/or Telegram
 
+**On Windows 10 or 11** (Python 3 from the Microsoft Store or python.org, no admin rights needed):
+
+```powershell
+git clone https://github.com/wavesree/reeisawake.git
+cd reeisawake
+powershell -ExecutionPolicy Bypass -File windows\install.ps1
+```
+
+The eyes appear in the system tray (bottom right). Right-click them for Stay awake, Sleep now, Lock, Ready check, Security score and Panic. On Windows, Reeisawake sets "when I close the lid: Do nothing" for your user while it holds the laptop awake, and puts your own setting back the moment it stops (a watchdog checks every minute). Lid-closed and heat detection aren't available on Windows, so "away" is based on idle time. Uninstall with `windows\uninstall.ps1`.
+
+**Connect it to the Claude app (MCP).** Run `reeisawake setup-mcp`, or press **Connect to the Claude app** in Settings, then reopen Claude. You can then ask Claude "is my Mac ready?", "keep my Mac awake for 2 hours" or "is this command risky?". MCP (Model Context Protocol) is the standard way for AI apps to use tools. The tools Reeisawake gives Claude are safe ones only: they can't approve or deny requests, change settings or turn off panic mode.
+
+**Plain English.** Text the Telegram bot (or ntfy) things like "keep it awake for 3 hours", "lock it", "is it ready?" or "how's the battery?". On the Mac: `reeisawake ask "put it to sleep"`. Approvals are never guessed from free text: they always need the buttons or `/allow` and `/deny`.
+
 **Updating?** Click the menu bar icon → **⬆️ Update Reeisawake**. It downloads the newest version and installs it with no questions, keeping all your settings (or run `reeisawake update`).
 
 ## Phone, Apple Watch and menu bar
