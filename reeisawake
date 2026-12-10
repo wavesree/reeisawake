@@ -2309,39 +2309,62 @@ def mac_notification(title, text):
     run(["/usr/bin/osascript", "-e", 'display notification "%s" with title "%s"' % (esc(text), esc(title))])
 
 
-def cmd_update(_args):
-    """Download the newest version from GitHub and install it, with no questions."""
-    cfg = load_config()
-    src = cfg.get("source_dir") or os.path.join(HOME, "reeisawake")
-    if not os.path.isdir(os.path.join(src, ".git")):
-        msg = "Couldn't find the reeisawake folder (%s). Run ./install.sh from it once." % src
-        print(msg)
-        mac_notification("Reeisawake update failed", msg)
-        return 1
-    print("Checking for updates…")
-    code, out = run(["/usr/bin/git", "-C", src, "pull", "--ff-only"], timeout=120)
-    if code != 0:
-        msg = "Download failed. Are you online? (%s)" % short(out.strip().splitlines()[-1] if out.strip() else "", 120)
-        print(msg)
-        mac_notification("Reeisawake update failed", msg)
-        audit("update_failed", step="download")
-        return 1
-    if "Already up to date" in out or "Already up-to-date" in out:
-        print("👍 You already have the newest version (%s)." % VERSION)
-        mac_notification("Reeisawake", "You already have the newest version.")
-        return 0
+def _brew():
+    return next((b for b in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if os.path.exists(b)), None)
+
+
+def _run_installer(src):
+    """Runs install.sh with no questions, in its own session (it restarts the menu bar app,
+    which may be the one that started this update)."""
     env = dict(os.environ, REEISAWAKE_UPDATE="1")
     os.makedirs(LOGS, exist_ok=True)
     log_path = os.path.join(LOGS, "update.log")
     try:
         with open(log_path, "w") as lf:
-            # Own session: the installer restarts the menu bar app that may have started this update.
             p = subprocess.Popen(["/bin/bash", os.path.join(src, "install.sh")], cwd=src, env=env,
                                  stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT,
                                  start_new_session=True)
-            ok = p.wait(timeout=600) == 0
+            return p.wait(timeout=600) == 0, log_path
     except (OSError, subprocess.SubprocessError):
-        ok = False
+        return False, log_path
+
+
+def cmd_update(_args):
+    """Download the newest version (from GitHub, or Homebrew if you installed with brew) and install it."""
+    cfg = load_config()
+    src = cfg.get("source_dir") or os.path.join(HOME, "reeisawake")
+    brew = _brew()
+    via_brew = not os.path.isdir(os.path.join(src, ".git")) and brew and (
+        "/Cellar/" in os.path.realpath(src) or "/opt/reeisawake" in src)
+    print("Checking for updates…")
+    if via_brew:
+        code, out = run([brew, "upgrade", "reeisawake"], timeout=900)
+        fresh = code == 0 and "already installed" not in out
+        if code != 0 and "already installed" not in out:
+            msg = "Homebrew couldn't update Reeisawake. Are you online?"
+            print(msg)
+            mac_notification("Reeisawake update failed", msg)
+            audit("update_failed", step="brew")
+            return 1
+    elif os.path.isdir(os.path.join(src, ".git")):
+        code, out = run(["/usr/bin/git", "-C", src, "pull", "--ff-only"], timeout=120)
+        if code != 0:
+            msg = "Download failed. Are you online? (%s)" % short(out.strip().splitlines()[-1] if out.strip() else "", 120)
+            print(msg)
+            mac_notification("Reeisawake update failed", msg)
+            audit("update_failed", step="download")
+            return 1
+        fresh = not ("Already up to date" in out or "Already up-to-date" in out)
+    else:
+        msg = "Couldn't find the reeisawake folder (%s). Run ./install.sh from it once." % src
+        print(msg)
+        mac_notification("Reeisawake update failed", msg)
+        return 1
+    if not fresh:
+        print("👍 You already have the newest version (%s)." % VERSION)
+        mac_notification("Reeisawake", "You already have the newest version.")
+        return 0
+    ok, log_path = _run_installer(src)
     code, new_ver = run([PYTHON, os.path.join(src, "reeisawake"), "--version"])
     new_ver = new_ver.strip() if code == 0 else "?"
     audit("update", ok=ok, version=new_ver)

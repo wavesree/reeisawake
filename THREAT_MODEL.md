@@ -43,6 +43,11 @@ A **threat model** lists what we protect, who could attack it, how, and what sto
 | T10 | Other local users read your config or log | Info disclosure | `~/.reeisawake` is mode 700, and files are 600 (only you can read them). Bot tokens are hidden in `config` output. | An admin on the same Mac can still read them. |
 | T11 | Hook files are changed to remove Reeisawake | Tampering | `reeisawake doctor` shows whether hooks are installed. | Not prevented: the user owns these files. |
 
+| T12 | Someone opens your Mac while you're away | Spoofing / Info disclosure | A lid-open alert goes to your phone with a "while you were away" report. It can optionally lock the screen at once (`lid_open_lock`), or you can send `/lock` from your phone. | The screen lock relies on macOS asking for your password after the display sleeps (System Settings → Lock Screen). |
+| T13 | A fake "trusted" network (same router address) keeps the Mac awake in a public place | Spoofing | Trusted networks are matched by the router's hardware (MAC) address, which is better than the Wi-Fi name. | A MAC address can be copied, so this is a convenience guard, not strong authentication. |
+| T14 | Someone gets the phone-remote link | Spoofing / Elevation | The link contains the secret topic, so it only goes to your private Telegram chat. The page keeps it only in that phone's browser storage and removes it from the address bar. The remote can't run commands, only switch modes, lock, sleep or answer requests. | Anyone holding the topic can use the remote. Use an ntfy access token or self-host ntfy for stronger protection. |
+| T15 | A bad update is pushed and installed by the Update button | Tampering | Updates only come from your own GitHub repository (or your Homebrew tap of it) over HTTPS, with fast-forward-only pulls. The installer is tested in CI on a real Mac before release. | Whoever controls the GitHub account controls the code. Turn on two-factor login for GitHub. |
+
 ## 4. Design choices
 
 - **Fail open for keep-awake, fail closed for risky commands.** If Reeisawake breaks, your agent still works normally (the hooks never crash it). But when you're away, a risky command needs an explicit yes.

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reeisawake security write-up</title>
+<meta name="claude:search" content="Security write-up for Reeisawake, an open-source macOS tool that keeps a MacBook awake with the lid closed so Claude can be used from a phone. Covers the threat model, least-privilege design, risky-command guard mapped to MITRE ATT&CK, secret redaction, a hash-chained audit log and testing on real Macs. Reads like an engineering blog post or case study.">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm engineering case study, first person, plain words
+   IDEA: a printed lab notebook page: one column, margin notes in pastel
+   PICTURE: a small trust-boundary diagram
+   COLOUR/TYPE: cream paper, plum ink, pink accent; Fredoka headings, Nunito Sans body
+   LAYOUT: 680px reading column, tables for the threat summary */
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#1c1726);--ink:light-dark(#2b2138,#f6effa);--mute:light-dark(#5e5470,#c6bbd4);
+--line:light-dark(#eadff0,#3d3450);--pink:light-dark(#ffdce8,#3a2231);--mint:light-dark(#d6f5e1,#1d3328);--accent:light-dark(#c2185b,#ff8fb5)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "Nunito Sans",system-ui,sans-serif}
+article{max-width:680px;margin:0 auto;padding:clamp(28px,6vw,72px) 20px}
+h1,h2{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(32px,6vw,46px);margin:0 0 8px}
+h2{font-size:24px;margin:40px 0 8px}
+.by{color:var(--mute);margin:0 0 28px}
+a{color:var(--accent)}
+code{font:14px "JetBrains Mono",monospace;background:var(--pink);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+.note{background:var(--mint);border-radius:16px;padding:14px 18px;margin:20px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:Fredoka,sans-serif;font-weight:600}
+figure{margin:24px 0}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+ul{padding-left:20px}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<article>
+<h1>Keeping a closed MacBook awake, without making it less safe</h1>
+<p class="by">Reema A A Awad · Cybersecurity Engineering, Al Ain University · <a href="https://github.com/wavesree/reeisawake">github.com/wavesree/reeisawake</a></p>
+
+<p>I use Claude on my phone a lot, and the Claude app can use my Mac to read files, open apps and browse. The catch is that a MacBook goes to sleep the moment you close the lid, and a sleeping Mac is offline. I wanted to close my laptop, put it on a shelf and keep working from my phone.</p>
+
+<p>Keeping a Mac awake is easy. Keeping it awake while you're away, with an AI able to run things on it, and not turning it into a security problem, took more thought. This page explains the choices I made.</p>
+
+<h2>What I was protecting</h2>
+<p>I started with a short threat model, using Microsoft's STRIDE checklist (spoofing, tampering, repudiation, information disclosure, denial of service and elevation of privilege). The things worth protecting were my files and secrets, the approvals I give from my phone, the record of what happened while I was away, the laptop itself (battery and heat), and the admin rights the tool needs.</p>
+
+<figure>
+<svg viewBox="0 0 640 200" role="img" aria-label="Diagram: the Mac side holds the agent, the hook and the background service; the internet side holds ntfy and Telegram; the phone receives alerts. Dashed lines mark the trust boundaries.">
+  <rect x="10" y="20" width="330" height="160" rx="18" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="6 5"/>
+  <text x="24" y="44" font-size="13" fill="currentColor" opacity=".7">Your Mac</text>
+  <rect x="30" y="60" width="120" height="44" rx="10" fill="#ffdce8"/><text x="90" y="87" text-anchor="middle" font-size="13" fill="#2b2138">Claude / agent</text>
+  <rect x="190" y="60" width="130" height="44" rx="10" fill="#fff1b8"/><text x="255" y="87" text-anchor="middle" font-size="13" fill="#2b2138">Reeisawake</text>
+  <rect x="190" y="120" width="130" height="40" rx="10" fill="#d6f5e1"/><text x="255" y="145" text-anchor="middle" font-size="12" fill="#2b2138">pmset (root, 2 cmds)</text>
+  <path d="M150 82H186M255 104V116" stroke="currentColor" stroke-width="2" fill="none"/>
+  <rect x="380" y="60" width="110" height="44" rx="10" fill="#d9ecff"/><text x="435" y="87" text-anchor="middle" font-size="13" fill="#2b2138">ntfy / Telegram</text>
+  <rect x="530" y="60" width="96" height="44" rx="10" fill="#ffdce8"/><text x="578" y="87" text-anchor="middle" font-size="13" fill="#2b2138">Phone</text>
+  <path d="M320 82H376M490 82H526" stroke="currentColor" stroke-width="2" fill="none"/>
+  <line x1="355" y1="20" x2="355" y2="180" stroke="#c2185b" stroke-width="2" stroke-dasharray="4 4"/>
+  <text x="360" y="170" font-size="12" fill="#c2185b">trust boundary</text>
+</svg>
+<figcaption>The three places where trust changes: the agent's commands, the internet, and the step up to admin rights.</figcaption>
+</figure>
+
+<h2>Least privilege for the one admin step</h2>
+<p>macOS only lets an administrator stop lid-close sleep. Running the whole tool as root would have been the lazy option. Instead, the installer adds a sudoers rule for exactly two commands, <code>pmset -a disablesleep 1</code> and <code>pmset -a disablesleep 0</code>, and checks it with <code>visudo</code> before installing it. Everything else runs as my normal user. If someone took over the tool, the most they could do with that rule is keep the Mac awake.</p>
+
+<h2>Fail safe, in two different directions</h2>
+<p>I made two opposite choices on purpose. For keeping the Mac awake, the tool fails open: if Reeisawake breaks, Claude keeps working normally, and a watchdog restores normal sleep within a minute. For risky commands, it fails closed: if Claude Code tries something dangerous while I'm away and I don't approve it on my phone, it's blocked.</p>
+
+<h2>Catching risky commands</h2>
+<p>The guard checks each command against 16 patterns, and each one maps to a MITRE ATT&amp;CK technique. Examples are piping a downloaded script into a shell (T1105), reading SSH keys (T1552.004), adding a launch agent for persistence (T1543.001) and clearing shell history (T1070.003). Using ATT&amp;CK names made the weekly report readable to anyone in security, not just to me. I'm honest in the docs that pattern matching is a safety net, not a sandbox: a determined attacker can hide a command inside a script.</p>
+
+<h2>Keeping secrets off other people's servers</h2>
+<p>Alerts go through ntfy and Telegram, which means through servers I don't control. So every message passes through a redaction step first, which replaces API keys, tokens, passwords, JWTs and private keys with <code>[REDACTED]</code>. Only short summaries ever leave the Mac, never code or files.</p>
+
+<h2>A log that shows if it was edited</h2>
+<p>Every important event goes into an audit log where each line stores the SHA-256 hash of the line before it. If someone changes or deletes a line, <code>reeisawake audit verify</code> points to exactly where the chain breaks. Someone with full control of my account could rewrite the whole chain, so the weekly PDF report includes the latest fingerprint. That gives me a copy outside the Mac to compare against.</p>
+
+<h2>When someone else opens the lid</h2>
+<p>A laptop that stays awake while you're away is also a laptop someone else might open. When the lid opens after I've been away, my phone gets a short report: when, how long the lid was closed, battery used and anything that happened in between. Optionally, the screen locks straight away. I can also send <code>/lock</code> from my phone at any time.</p>
+
+<h2>Trusted networks without location access</h2>
+<p>I didn't want my Mac staying awake in a café by mistake. Newer macOS versions hide the Wi-Fi name unless an app has location permission. So Reeisawake recognises a network by its router's hardware address instead, read from the ARP table. That's a convenience guard, not strong authentication, since a MAC address can be copied, and the threat model says so.</p>
+
+<div class="scroll">
+<table>
+<thead><tr><th>Threat</th><th>What stops it</th></tr></thead>
+<tbody>
+<tr><td>Fake approval sent to the alert channel</td><td>Long random topic, one-time request IDs, "allow latest" refuses if more than one request is waiting, Telegram only trusts my chat ID</td></tr>
+<tr><td>AI runs a destructive command while I'm away</td><td>16-rule guard mapped to ATT&amp;CK, blocked unless approved</td></tr>
+<tr><td>Secrets leak into notifications</td><td>Redaction before anything is sent or logged</td></tr>
+<tr><td>Audit log edited</td><td>SHA-256 hash chain plus an off-device fingerprint</td></tr>
+<tr><td>Admin rights abused</td><td>sudoers rule for two exact commands only</td></tr>
+<tr><td>Battery drain or overheating</td><td>10% battery floor, early warning at 25%, heat guard, watchdog</td></tr>
+<tr><td>Someone opens the laptop</td><td>Lid-open alert, optional instant lock, remote <code>/lock</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Testing on real Macs</h2>
+<p>I don't use a Mac for development every day, so I leaned on automated tests. There are around 50 unit tests, including a "pretend Mac" where battery, lid and Wi-Fi are variables the test changes. GitHub Actions also runs the real installer twice on a macOS machine (a fresh install, then an update), builds the menu bar app and installs it through Homebrew. That paid off quickly: the installer test caught a bug where an update stopped halfway, and another where macOS refused to restart the background service too soon after stopping it.</p>
+
+<div class="note"><b>What I'd do next:</b> sign the audit fingerprint with a key in the Mac's Secure Enclave, end-to-end encrypt notifications with a self-hosted ntfy server, and run Claude Code inside its sandbox mode as a second layer.</div>
+
+<footer>Reeisawake is free and open source (MIT). Read the full <a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">threat model</a> or the <a href="https://wavesree.github.io/reeisawake/">project page</a>.</footer>
+</article>
+</body>
+</html>
