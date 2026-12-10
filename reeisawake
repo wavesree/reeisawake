@@ -2434,6 +2434,31 @@ def cmd_networks(args):
     return 0
 
 
+REMOTE_URL = "https://wavesree.github.io/reeisawake/remote/"
+
+
+def cmd_remote(_args):
+    """Sends your private phone-remote link to Telegram (and prints it)."""
+    cfg = load_config()
+    n = cfg["ntfy"]
+    if not (n["enabled"] and n["topic"]):
+        print("The phone remote uses ntfy. Set it up first:  reeisawake setup ntfy")
+        return 1
+    link = REMOTE_URL + "#t=" + urllib.parse.quote(n["topic"])
+    if n["server"].rstrip("/") != "https://ntfy.sh":
+        link += "&s=" + urllib.parse.quote(n["server"])
+    print("Your private remote link (keep it secret, it works like a password):\n\n  %s\n" % link)
+    t = cfg["telegram"]
+    if t["enabled"] and t["bot_token"] and t["chat_id"]:
+        try:
+            tg_api(cfg, "sendMessage", {"chat_id": t["chat_id"], "disable_web_page_preview": True,
+                                        "text": "📱 Your Reeisawake remote. Open it, then Share → Add to Home Screen:\n\n" + link})
+            print("Also sent to your Telegram ✔  Open it on your phone and choose Share → Add to Home Screen.")
+        except Exception as e:
+            log("remote link send failed: %s" % e)
+    return 0
+
+
 def cmd_state(_args):
     print(json.dumps(state_dict(load_config()), indent=2))
     return 0
@@ -2479,7 +2504,7 @@ COMMANDS = {
     "check": cmd_check, "rules": cmd_rules, "shortcut": cmd_shortcut, "menubar": cmd_menubar,
     "weekly-report": cmd_weekly_report, "allow": cmd_answer("allow"), "deny": cmd_answer("deny"),
     "update": cmd_update, "stay": cmd_stay, "lock": cmd_lock, "screen": cmd_screen, "schedule": cmd_schedule,
-    "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
+    "remote": cmd_remote, "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
 }
 
 USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use Claude from your phone.
@@ -2493,6 +2518,7 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake lock              lock the screen now
   reeisawake schedule add mon-fri 08:00 16:00   stay awake on a schedule (also: list, remove N, clear)
   reeisawake trust-network home   only keep awake on networks you trust (also: networks, networks clear)
+  reeisawake remote            send your phone remote link to Telegram
   reeisawake state             full status as JSON (used by the Mac app and phone dashboard)
   reeisawake status            what is running right now
   reeisawake doctor            check that everything is set up

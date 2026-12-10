@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reeisawake Remote</title>
+<meta name="claude:search" content="Phone remote for Reeisawake: big buttons to keep a Mac awake, put it to sleep, lock it or answer Claude Code requests, plus a live status card with battery, Claude app and recent activity. Pastel light and dark design, works as a home-screen app. Like a smart-home remote control for a laptop.">
+<meta name="theme-color" content="#ffdce8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reeisawake">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700;6..12,800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm remote control, big friendly buttons, nothing to read twice
+   IDEA: a pastel TV remote for your Mac: one status "screen" on top, chunky buttons below
+   PICTURE: the status card itself, with a big 👀 / 💤 face and a battery bar
+   COLOUR/TYPE: butter, baby blue, pink, mint on cream (night: deep plum); Fredoka + Nunito Sans
+   LAYOUT: single column, max 520px, thumb-reachable buttons in a 2-column grid */
+:root{color-scheme:light dark;--bg:light-dark(#fffaf0,#1c1726);--ink:light-dark(#2b2138,#f6effa);--mute:light-dark(#5e5470,#c6bbd4);
+--card:light-dark(#fff,#2a2337);--line:light-dark(#eadff0,#3d3450);--butter:light-dark(#fff1b8,#3a3320);--blue:light-dark(#d9ecff,#1f2c40);
+--pink:light-dark(#ffdce8,#3a2231);--mint:light-dark(#d6f5e1,#1d3328);--rose:light-dark(#e0457b,#ff8fb5)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;
+padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+main{max-width:520px;margin:0 auto;display:grid;gap:14px}
+h1,h2{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;margin:0}
+button,input{font:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{display:flex;align-items:center;gap:10px}
+header h1{font-size:22px;flex:1}
+.icon-btn{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-size:18px}
+</style>
+<header>
+  <svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><ellipse cx="10" cy="15" rx="8" ry="11" fill="#fff" stroke="currentColor" stroke-width="2.2"/><ellipse cx="24" cy="15" rx="8" ry="11" fill="#fff" stroke="currentColor" stroke-width="2.2"/><circle cx="12.5" cy="17" r="4" fill="#2b2138"/><circle cx="26.5" cy="17" r="4" fill="#2b2138"/></svg>
+  <h1>Reeisawake Remote</h1>
+  <button class="icon-btn" id="setupBtn" aria-label="Settings">⚙️</button>
+</header>
+
+<style>
+.screen{background:linear-gradient(150deg,var(--pink),var(--blue));border-radius:28px;padding:22px;display:grid;gap:12px;box-shadow:0 14px 30px rgba(60,40,90,.12)}
+.face{display:flex;align-items:center;gap:14px}
+.face .emo{font-size:52px;line-height:1}
+.face b{font-family:Fredoka,sans-serif;font-size:24px;font-weight:600;display:block}
+.face span{color:var(--mute);font-size:14px}
+.bar{height:14px;border-radius:7px;background:rgba(255,255,255,.55);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:7px;background:#59d38b;transition:width .6s}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:14px}
+.facts div{display:flex;justify-content:space-between;gap:6px;background:rgba(255,255,255,.45);border-radius:10px;padding:6px 10px}
+.facts div b{white-space:nowrap}
+.small{font-size:13px;color:var(--mute)}
+.pending{display:none;background:var(--butter);border-radius:16px;padding:12px;gap:10px}
+.pending.on{display:grid}
+</style>
+<section class="screen" aria-live="polite">
+  <div class="face"><div class="emo" id="emo">…</div><div><b id="headline">Not connected yet</b><span id="sub">Tap ⚙️ to link your Mac.</span></div></div>
+  <div><div class="bar"><i id="battBar"></i></div><div class="small" id="battText">Battery –</div></div>
+  <div class="facts" id="facts"></div>
+  <div class="pending" id="pending"><b>🙋 Claude Code is waiting for your answer</b>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="b mint" data-cmd="/allow">✅ Allow</button><button class="b pink" data-cmd="/deny">❌ Deny</button></div></div>
+  <div class="small" id="updated">Example data is not shown: this card fills in from your Mac.</div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.b{min-height:64px;border-radius:20px;border:0;padding:10px 12px;font-weight:800;font-size:16px;color:#2b2138;cursor:pointer;
+box-shadow:0 6px 0 rgba(43,33,56,.12);transition:transform .08s}
+.b:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(43,33,56,.12)}
+.b small{display:block;font-weight:600;font-size:12px;opacity:.75}
+.butter{background:#fff1b8}.blue{background:#d9ecff}.pink{background:#ffd6e4}.mint{background:#d6f5e1}.plain{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.wide{grid-column:1/-1}
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--bg);
+padding:12px 18px;border-radius:999px;font-weight:700;transition:transform .25s;max-width:90vw;text-align:center}
+#toast.on{transform:translateX(-50%) translateY(0)}
+</style>
+<section class="grid" aria-label="Remote buttons">
+  <button class="b butter" data-cmd="/stay">☀️ Stay awake<small>until I stop it</small></button>
+  <button class="b butter" data-cmd="/stay 2">☀️ 2 hours<small>then sleeps</small></button>
+  <button class="b plain" data-cmd="/stopstay">Stop staying awake</button>
+  <button class="b blue" data-cmd="/sleep">😴 Sleep now</button>
+  <button class="b pink" data-cmd="/lock">🔒 Lock screen</button>
+  <button class="b mint" id="screenBtn" data-cmd="/screen on">👁 Screen on</button>
+  <button class="b plain" id="pauseBtn" data-cmd="/pause">⏸ Pause</button>
+  <button class="b plain" data-cmd="/report">📋 Report<small>sent as a message</small></button>
+  <button class="b plain wide" id="refresh">🔄 Refresh status</button>
+</section>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px}
+.card h2{font-size:18px;margin-bottom:8px}
+#recent{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}
+#recent li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding-bottom:5px}
+#recent time{color:var(--mute);white-space:nowrap}
+</style>
+<section class="card">
+  <h2>Recent activity</h2>
+  <ul id="recent"><li><span class="small">Nothing yet.</span></li></ul>
+</section>
+
+<style>
+dialog{border:0;border-radius:24px;padding:20px;max-width:440px;width:calc(100% - 24px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(20,10,30,.45)}
+label{display:grid;gap:4px;font-weight:700;margin-top:12px}
+input{min-height:46px;border-radius:12px;border:2px solid var(--line);padding:0 12px;font-size:16px;background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:10px;margin-top:16px}.row .b{flex:1;min-height:50px}
+</style>
+<dialog id="setup">
+  <h2>Link your Mac</h2>
+  <p class="small">This remote talks to your Mac through ntfy, the same way your phone alerts do. Your details stay only in this browser on this phone.</p>
+  <label>Topic name<input id="topic" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="reeisawake-…"></label>
+  <p class="small">On your Mac, run <code>reeisawake config</code> and copy the long <b>topic</b> value. Treat it like a password.</p>
+  <label>Server<input id="server" value="https://ntfy.sh" autocapitalize="off" spellcheck="false"></label>
+  <label>Access token (only if you set one)<input id="token" type="password" autocomplete="off"></label>
+  <div class="row"><button class="b plain" id="cancel">Cancel</button><button class="b mint" id="save">Save</button></div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const store = {get(k){try{return localStorage.getItem('rw-'+k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem('rw-'+k,v)}catch(e){}}};
+let cfg = {topic:store.get('topic'), server:store.get('server')||'https://ntfy.sh', token:store.get('token')};
+// A private link from "reeisawake remote" carries the topic after #, read once, then removed from the address bar.
+{const h=new URLSearchParams(location.hash.slice(1)); if(h.get('t')){cfg.topic=h.get('t'); if(h.get('s')) cfg.server=h.get('s');
+ store.set('topic',cfg.topic); store.set('server',cfg.server); try{history.replaceState(null,'',location.pathname)}catch(e){}}}
+let last = null;
+const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast = msg => {const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)};
+const base = () => cfg.server.replace(/\/+$/,'') + '/' + encodeURIComponent(cfg.topic);
+const hdrs = () => cfg.token ? {Authorization:'Bearer '+cfg.token} : {};
+
+async function send(cmd){
+  if(!cfg.topic){ $('setup').showModal(); return false; }
+  try{
+    const r = await fetch(base()+'-reply',{method:'POST',body:cmd,headers:hdrs()});
+    if(!r.ok) throw new Error(r.status);
+    return true;
+  }catch(e){ toast('Could not send. Check your topic and internet.'); return false; }
+}
+
+async function refresh(){
+  if(!cfg.topic) return;
+  $('headline').textContent='Asking your Mac…'; $('sub').textContent='';
+  const since = Math.floor(Date.now()/1000) - 1;
+  if(!await send('/state')) return;
+  for(let i=0;i<8;i++){
+    await new Promise(r=>setTimeout(r,1500));
+    try{
+      const r = await fetch(base()+'-state/json?poll=1&since='+since,{headers:hdrs()});
+      const lines = (await r.text()).trim().split('\n').filter(Boolean);
+      const msgs = lines.map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(m=>m&&m.event==='message');
+      if(msgs.length){ show(JSON.parse(msgs[msgs.length-1].message)); return; }
+    }catch(e){}
+  }
+  $('emo').textContent='😴'; $('headline').textContent="Your Mac isn't answering";
+  $('sub').textContent='It may be asleep or offline. Open its lid to wake it.';
+}
+
+function show(s){
+  last = s;
+  const emo = s.paused ? '⏸' : s.holding ? '👀' : '💤';
+  const why = {claude_app:'because the Claude app is open',stay:'because Stay awake is on',schedule:'because of your schedule',working:'because a Claude Code task is running'}[s.reason] || '';
+  $('emo').textContent = emo;
+  $('headline').textContent = s.paused ? 'Paused' : s.holding ? 'Staying awake' : 'Normal sleep';
+  $('sub').textContent = s.holding ? why : s.paused ? 'Opening the lid switches it back on.' : 'Your Mac can sleep as usual.';
+  const pct = s.battery ?? null;
+  $('battBar').style.width = (pct ?? 0) + '%';
+  $('battBar').style.background = pct !== null && pct <= 25 ? '#ff8fb5' : '#59d38b';
+  $('battText').textContent = pct === null ? 'No battery info' : `Battery ${pct}% · ${s.on_ac ? 'plugged in' : 'on battery'} · sleeps at ${s.battery_floor}%`;
+  const facts = [['Lid', s.lid_closed ? 'closed' : 'open'], ['Claude app', s.claude_app_open ? 'open' : 'closed'],
+    ['Stay awake', s.stay], ['Screen on', s.screen_on ? 'yes' : 'no'], ['Heat', s.heat ? 'hot!' : 'fine'],
+    ['Network', s.trusted_networks ? (s.network_trusted ? 'trusted' : 'unknown') : 'any']];
+  if (s.schedules && s.schedules.length) facts.push(['Schedule', s.schedule_active ? 'active' : 'not now']);
+  $('facts').innerHTML = facts.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+  $('pending').classList.toggle('on', !!s.pending_request);
+  const sb = $('screenBtn'); sb.dataset.cmd = s.screen_on ? '/screen off' : '/screen on'; sb.textContent = s.screen_on ? '👁 Screen off' : '👁 Screen on';
+  const pb = $('pauseBtn'); pb.dataset.cmd = s.paused ? '/resume' : '/pause'; pb.textContent = s.paused ? '▶️ Resume' : '⏸ Pause';
+  const names = {daemon_start:'Reeisawake started',awake_start:'Started keeping awake',awake_stop:'Let the Mac sleep',lid_closed:'Lid closed',lid_opened:'Lid opened',
+    stay_on:'Stay awake on',stay_off:'Stay awake off',screen_locked:'Screen locked',claude_app_reopened:'Claude app reopened',offline:'Went offline',
+    back_online:'Back online',battery_warning:'Low battery warning',paused:'Paused',resumed:'Resumed',sleep_now:'Sleep now',task_done:'Claude Code task done',
+    risky_command:'Risky command caught',phone_answer:'You answered a request',screen_on:'Screen kept on',screen_off:'Screen can turn off',update:'Updated'};
+  const rec = (s.recent||[]).slice().reverse();
+  $('recent').innerHTML = rec.length ? rec.map(e=>`<li><span>${esc(names[e.event]||e.event)}</span><time>${esc((e.ts||'').slice(11,16))}</time></li>`).join('') : '<li class="small">Nothing yet.</li>';
+  $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) + ' · Reeisawake ' + s.version;
+}
+
+document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('click', async()=>{
+  const cmd = b.dataset.cmd;
+  if(await send(cmd)){ toast('Sent ' + cmd); setTimeout(refresh, 2500); }
+}));
+$('refresh').addEventListener('click', refresh);
+$('setupBtn').addEventListener('click', ()=>{ $('topic').value=cfg.topic; $('server').value=cfg.server; $('token').value=cfg.token; $('setup').showModal(); });
+$('cancel').addEventListener('click', ()=>$('setup').close());
+$('save').addEventListener('click', ()=>{
+  cfg = {topic:$('topic').value.trim(), server:$('server').value.trim()||'https://ntfy.sh', token:$('token').value.trim()};
+  Object.entries(cfg).forEach(([k,v])=>store.set(k,v));
+  $('setup').close(); toast('Saved'); refresh();
+});
+if(!cfg.topic){ $('setup').showModal(); } else { refresh(); }
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && cfg.topic) refresh(); });
+}
+</script>
+</body>
+</html>
