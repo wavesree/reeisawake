@@ -88,8 +88,8 @@ jobs:
           brew tap wavesree/reeisawake "https://github.com/${{ github.repository }}"
           brew trust wavesree/reeisawake
           cp Formula/reeisawake.rb "$(brew --repo wavesree/reeisawake)/Formula/reeisawake.rb"
-          brew install --HEAD reeisawake
-          brew test --HEAD reeisawake || brew test reeisawake
+          brew install reeisawake
+          brew test reeisawake
       - name: reeisawake-setup
         run: printf 'y\ns\n' | reeisawake-setup | tee setup.log && ! grep -q "Could not start" setup.log
       - name: Check
