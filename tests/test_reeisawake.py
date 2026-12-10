@@ -33,6 +33,8 @@ class Base(unittest.TestCase):
         self.r.ensure_dirs()
         # never touch real Mac commands in tests
         self.r.battery = lambda: {"pct": 80, "on_ac": False}
+        self.sounds = []
+        self.r.play_sound = lambda cfg, kind: self.sounds.append(kind)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -613,3 +615,118 @@ class TestDaemonTick(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPhase1(Base):
+    def test_battery_rate_needs_time_and_a_drop(self):
+        f = self.r.battery_rate_from
+        self.assertIsNone(f([(0, 80)]))
+        self.assertIsNone(f([(0, 80), (600, 79)]))          # only 10 minutes
+        self.assertIsNone(f([(0, 80), (3600, 80)]))         # no drop
+        self.assertAlmostEqual(f([(0, 80), (3600, 70)]), 10.0)
+
+    def test_battery_eta(self):
+        r = self.r
+        r.now = lambda: 5000
+        cfg = r.load_config()
+        self.assertIsNone(r.battery_eta_minutes(cfg, {"pct": 60, "on_ac": False}))   # no rate yet
+        r.write_json(r.BATT_RATE, {"rate": 10.0, "updated": 4900})
+        self.assertEqual(r.battery_eta_minutes(cfg, {"pct": 60, "on_ac": False}), 300)  # (60-10)/10 h
+        self.assertIsNone(r.battery_eta_minutes(cfg, {"pct": 60, "on_ac": True}))
+        r.now = lambda: 9000                                   # rate is stale
+        self.assertIsNone(r.battery_eta_minutes(cfg, {"pct": 60, "on_ac": False}))
+        self.assertEqual(r.eta_text(300), "5 h 0 min")
+        self.assertEqual(r.eta_text(45), "45 min")
+
+    def test_ready_check(self):
+        r = self.r
+        r.is_online, r.claude_app_open, r.holding = (lambda: True), (lambda: True), (lambda: True)
+        self.assertTrue(r.ready_check(r.load_config())["ready"])
+        self.assertIn("Ready", r.ready_text(r.load_config()))
+        r.claude_app_open = lambda: False
+        out = r.ready_check(r.load_config())
+        self.assertFalse(out["ready"])
+        self.assertIn("the Claude app is closed", out["problems"])
+        self.assertIn("/ready", r.HELP)
+
+    def test_mood(self):
+        r = self.r
+        cfg = r.load_config()
+        r.holding = lambda: False
+        self.assertEqual(r.mood(cfg, {"pct": 80, "on_ac": False}), "asleep")
+        r.holding = lambda: True
+        self.assertEqual(r.mood(cfg, {"pct": 80, "on_ac": False}), "awake")
+        self.assertEqual(r.mood(cfg, {"pct": 20, "on_ac": False}), "sleepy")
+        r.audit("risky_command_blocked", command="rm -rf /")
+        self.assertEqual(r.mood(cfg, {"pct": 80, "on_ac": False}), "alert")
+        open(r.PAUSE_FLAG, "w").close()
+        self.assertEqual(r.mood(cfg, {"pct": 80, "on_ac": False}), "paused")
+
+    def test_recap_text(self):
+        r = self.r
+        r.audit("awake_start", reason="claude_app")
+        r.audit("awake_stop", minutes=125, battery_used=18)
+        r.audit("task_done"); r.audit("task_done"); r.audit("lid_opened")
+        text = r.recap_text(0)
+        self.assertIn("2 h 5 min", text)
+        self.assertIn("18%", text)
+        self.assertIn("Claude Code tasks finished: 2", text)
+        self.assertIn("Lid opened 1 time", text)
+        self.assertNotIn("Risky", text)
+
+    def test_pair_turns_on_ntfy_and_prints_link(self):
+        r = self.r
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            r.cmd_pair(["--json"])
+        link = json.loads(buf.getvalue())["link"]
+        cfg = r.load_config()
+        self.assertTrue(cfg["ntfy"]["enabled"])
+        self.assertTrue(cfg["ntfy"]["topic"])
+        self.assertEqual(link, r.REMOTE_URL + "#t=" + cfg["ntfy"]["topic"])
+
+    def test_welcome_done(self):
+        self.assertFalse(self.r.load_config()["welcome_done"])
+        self.r.cmd_welcome_done([])
+        self.assertTrue(self.r.load_config()["welcome_done"])
+
+    def test_state_has_new_keys(self):
+        r = self.r
+        r.permission_ok = lambda: True
+        r.screen_lock_setting = lambda: "immediate"
+        st = r.state_dict(r.load_config())
+        for key in ("battery_eta_minutes", "permission", "welcome_done", "claude_code_hooks",
+                    "screen_lock", "sounds", "morning_recap", "mood"):
+            self.assertIn(key, st)
+
+
+class TestMorningRecap(TestDaemonTick):
+    def test_recap_once_a_day_after_time_only_if_used(self):
+        r = self.r
+        day = datetime(2026, 12, 1, 7, 0).timestamp()
+        self.clock[0] = day
+        self.d.morning_recap(r.load_config(), day)
+        self.assertEqual(self.titles(), [])                 # before 08:00
+        later = day + 2 * 3600
+        self.d.morning_recap(r.load_config(), later)
+        self.assertEqual(self.titles(), [])                 # nothing happened: quiet
+        self.d.last_recap_day = None
+        r.write_json(os.path.join(r.STATE, "recap.json"), {})
+        r.audit("awake_start", reason="claude_app")
+        self.d.morning_recap(r.load_config(), later)
+        self.assertIn("☀️ Morning recap", self.titles())
+        self.mac["notes"].clear()
+        self.d.morning_recap(r.load_config(), later + 600)
+        self.assertEqual(self.titles(), [])                 # once a day
+
+    def test_sound_when_hold_starts(self):
+        self.r.holding = lambda: False
+        self.tick()
+        self.assertIn("awake", self.sounds)
+
+    def test_battery_eta_tracked(self):
+        for pct in (80, 78, 76, 74):
+            self.mac["batt"]["pct"] = pct
+            self.tick(10)
+        rate = self.r.read_json(self.r.BATT_RATE, {})["rate"]
+        self.assertAlmostEqual(rate, 6 / 0.5, delta=0.5)

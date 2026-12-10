@@ -99,6 +99,7 @@ elif [[ -d /Applications/xbar.app ]]; then
   PLUGIN_DIR="$HOME/Library/Application Support/xbar/plugins"
 fi
 APP_PATH=""
+GUIDE=""   # set when the Mac app will show its welcome guide (it asks the questions instead of Terminal)
 if command -v swiftc >/dev/null 2>&1; then
   echo "  Building the Reeisawake menu bar app (about a minute)…"
   APP_PATH="$("$SRC/app/build.sh" "$HOME/Applications" 2>"$BASE/logs/app-build.log" | tail -1)" || APP_PATH=""
@@ -111,7 +112,8 @@ if [[ -n "$APP_PATH" && -d "$APP_PATH" ]]; then
   fi
   if [[ -z "${CI:-}" ]]; then
     write_plist dev.reeisawake.app "<key>RunAtLoad</key><true/><key>LimitLoadToSessionType</key><string>Aqua</string><key>ProcessType</key><string>Interactive</string>" "$APP_PATH/Contents/MacOS/Reeisawake"
-    ok "Menu bar app started (👀 = keeping awake, 💤 = normal). It opens by itself when you log in."
+    ok "Menu bar app started (👀 = keeping awake, closed eyes = normal). It opens by itself when you log in."
+    [[ -z "$UPDATE" ]] && GUIDE=1
   fi
 elif [[ -n "$PLUGIN_DIR" ]]; then
   warn "Couldn't build the Mac app (details: $BASE/logs/app-build.log). Using the SwiftBar icon instead."
@@ -130,6 +132,8 @@ echo "so you can keep working with Claude from your phone. The 10% battery floor
 echo "guard still protect your Mac."
 if [[ -n "$UPDATE" ]]; then
   ok "Keeping your current choice: $("$PY" "$BIN" claude-app)"
+elif [[ -n "$GUIDE" ]]; then
+  "$PY" "$BIN" claude-app on >/dev/null; ok "Claude app mode on (you can change it in the welcome window)"
 elif yesno "Keep the Mac awake while the Claude app is open?"; then
   "$PY" "$BIN" claude-app on >/dev/null; ok "Claude app mode on"
 else
@@ -140,7 +144,9 @@ fi
 say "🤖 Connecting AI coding agents (optional)"
 "$PY" "$BIN" remove-hooks codex >/dev/null 2>&1 || true   # Codex support was removed
 AGENTS=()
-if [[ -n "$UPDATE" ]]; then
+if [[ -n "$GUIDE" ]]; then
+  echo "  The welcome window on your screen lets you connect Claude Code with one switch."
+elif [[ -n "$UPDATE" ]]; then
   # refresh only the agents that are already connected
   grep -qs reeisawake "$HOME/.claude/settings.json" && AGENTS+=(claude)
   grep -qs reeisawake "$HOME/.grok/hooks/reeisawake.json" && AGENTS+=(grok)
@@ -150,7 +156,7 @@ else
 fi
 if [[ ${#AGENTS[@]} -gt 0 ]]; then
   "$PY" "$BIN" setup-hooks "${AGENTS[@]}"
-else
+elif [[ -z "$GUIDE" ]]; then
   echo "  No coding agents connected (that's fine). Later:  reeisawake setup-hooks claude"
 fi
 
@@ -168,6 +174,8 @@ if "$PY" "$BIN" config | grep -q '"enabled": true'; then
   ok "Phone alerts already set up (change them with: reeisawake setup ntfy | telegram)"
 elif [[ -n "$UPDATE" ]]; then
   echo "  Phone alerts not set up yet. Later:  reeisawake setup telegram"
+elif [[ -n "$GUIDE" ]]; then
+  echo "  Scan the QR code in the welcome window to pair your phone. Telegram is optional:  reeisawake setup telegram"
 else
 read -r -p "Set up now? (n) ntfy  (t) Telegram  (b) both  (s) skip [b]: " ch || ch=""
 case "${ch:-b}" in
