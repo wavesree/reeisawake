@@ -875,3 +875,117 @@ class TestGuard(Base):
         self.assertEqual(r.integrity_check(), [])
         r.run = lambda cmd, timeout=10: (0, "(ALL) NOPASSWD: ALL")
         self.assertTrue(any("ANY command" in p for p in r.integrity_check()))
+
+
+class TestGRC(Base):
+    def test_controls_complete(self):
+        rows = self.r.controls()
+        self.assertGreaterEqual(len(rows), 24)
+        ids = [r["id"] for r in rows]
+        self.assertEqual(len(ids), len(set(ids)))
+        for r in rows:
+            self.assertTrue(r["iso27001"].startswith("A."), r["id"])
+            self.assertTrue(r["nist_csf"], r["id"])
+            self.assertTrue(r["uae_ia"], r["id"])
+            for code in [x.strip() for x in r["uae_ia"].split(",")]:
+                self.assertRegex(code, r"^[MT]\d\.\d\.\d$")
+
+    def test_compliance_csv_json(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            self.r.cmd_compliance(["--json"])
+        self.assertEqual(len(json.loads(buf.getvalue())), len(self.r.CONTROLS))
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            self.r.cmd_compliance(["--csv"])
+        self.assertTrue(buf.getvalue().startswith("id,name,description"))
+
+    def test_score(self):
+        r = self.r
+        answers = {"fdesetup": "FileVault is On.", "socketfilterfw": "Firewall is enabled. (State = 1)",
+                   "csrutil": "System Integrity Protection status: enabled.", "spctl": "assessments enabled",
+                   "defaults": "0"}
+        r.run = lambda cmd, timeout=10: (0, next((v for k, v in answers.items() if k in cmd[0]), ""))
+        r.screen_lock_setting = lambda: "immediate"
+        score, checks = r.security_score(r.load_config())
+        self.assertTrue(0 <= score <= 100)
+        ok = {c[0]: c[3] for c in checks}
+        self.assertTrue(ok["filevault"])
+        self.assertFalse(ok["updates"])    # "0" = automatic checks off
+        self.assertFalse(ok["mfa"])
+        self.assertEqual(r.score_grade(95), "A")
+        self.assertEqual(r.score_grade(10), "E")
+
+    def test_siem_formats(self):
+        r = self.r
+        r.audit("risky_command", agent="claude", rules="pipe-to-shell", command="curl x | sh")
+        r.audit("network_alert", kind="duplicate", mitre="T1557.002")
+        e1, e2 = r.read_audit()[-2:]
+        cef = r.to_cef(e1, "mac")
+        self.assertTrue(cef.startswith("CEF:0|Reema A A Awad|Reeisawake|"))
+        self.assertIn("cs1=T1105", cef)
+        self.assertIn("|6|", cef)
+        leef = r.to_leef(e2, "mac")
+        self.assertTrue(leef.startswith("LEEF:2.0|"))
+        self.assertIn("mitre=T1557.002", leef)
+        doc = json.loads(r.to_ecs_json(e2, "mac"))
+        self.assertEqual(doc["threat"]["technique"]["id"], ["T1557.002"])
+        self.assertEqual(doc["event"]["kind"], "alert")
+        self.assertIn("a\\|b", r.to_cef({"event": "a|b", "ts": "x"}, "h"))
+
+    def test_cef_escaping(self):
+        line = self.r.to_cef({"event": "risky_command", "ts": "2026-01-01T00:00:00", "command": "a=b\nc"}, "h")
+        self.assertIn("a\\=b c", line)
+        self.assertNotIn("\n", line)
+
+    def test_attack_layer(self):
+        r = self.r
+        r.audit("network_alert", kind="flip", mitre="T1557.002")
+        layer = r.attack_layer()
+        self.assertEqual(layer["domain"], "enterprise-attack")
+        techs = {t["techniqueID"]: t for t in layer["techniques"]}
+        self.assertIn("T1105", techs)
+        self.assertEqual(techs["T1557.002"]["score"], 2)
+        self.assertEqual(techs["T1105"]["score"], 1)
+
+    def test_sovereign_mode_blocks_third_party(self):
+        r = self.r
+        cfg = r.load_config()
+        cfg["telegram"].update(enabled=True, bot_token="1:x", chat_id="5")
+        cfg["ntfy"].update(enabled=True, topic="t")
+        sent = []
+        r.send_ntfy = lambda *a, **k: sent.append("ntfy")
+        r.send_telegram = lambda *a, **k: sent.append("tg")
+        r.notify(cfg, "a", "b")
+        self.assertEqual(sorted(sent), ["ntfy", "tg"])
+        self.assertTrue(r.sovereignty_findings(cfg))
+        cfg["sovereign_mode"] = True
+        sent.clear()
+        r.notify(cfg, "a", "b")
+        self.assertEqual(sent, [])                      # ntfy.sh + Telegram are third party
+        cfg["ntfy"]["server"] = "https://ntfy.example.ae"
+        r.notify(cfg, "a", "b")
+        self.assertEqual(sent, ["ntfy"])
+        flows = {f["id"]: f for f in r.data_flows(cfg)}
+        self.assertTrue(flows["ntfy"]["controlled"])
+        self.assertTrue(flows["telegram"]["blocked_in_sovereign_mode"])
+
+    def test_ntfy_server_setting_validated(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.r.cmd_config(["ntfy_server", "http://insecure.example"]), 1)
+            self.assertEqual(self.r.cmd_config(["ntfy_server", "https://ntfy.example.ae/"]), 0)
+        self.assertEqual(self.r.load_config()["ntfy"]["server"], "https://ntfy.example.ae")
+
+    def test_achievements_and_story(self):
+        r = self.r
+        cfg = r.load_config()
+        self.assertIn("quiet week", r.story_text())
+        r.audit("lid_closed", battery=90)
+        r.audit("awake_stop", minutes=500, battery_used=15)
+        r.audit("risky_command_blocked", rules="sudo")
+        have = r.earned_achievements(cfg)
+        for a in ("first-night", "night-owl", "light-sleeper", "guardian"):
+            self.assertIn(a, have)
+        self.assertNotIn("marathon", have)
+        story = r.story_text()
+        self.assertIn("8.3 hours", story)

@@ -79,6 +79,19 @@ Made by **Reema A A Awad**, Cybersecurity Engineering, Al Ain University · [git
 15. **Honeytokens.** `reeisawake honeytoken on` creates a folder of fake secrets (`~/Secrets-backup`) that no real task needs. If an AI agent tries to open them, the command is blocked and you get an alert (T1552.001).
 16. **MFA for risky commands.** With `reeisawake mfa setup` (or one button in Settings), approving a risky command from the phone needs the 6-digit code from an authenticator app: `/allow 123456`. Someone who gets into your Telegram or ntfy topic still can't approve one. Codes work once only (RFC 6238 TOTP).
 
+**GRC and SOC tools**
+
+17. **Mac security score.** `reeisawake score` (or `/score` from the phone) checks FileVault, the firewall, System Integrity Protection, Gatekeeper, the screen lock, the guest account, automatic updates, and Reeisawake's own audit log, integrity, MFA and honeytokens. You get a score out of 100, a grade, and exact steps to fix each problem. Each check is mapped to ISO 27001 and NIST CSF.
+18. **Compliance mapping.** `reeisawake compliance` shows all 24 Reeisawake controls mapped to **ISO/IEC 27001:2022 Annex A**, **NIST CSF 2.0**, the **UAE IA Regulation v1.1** (TDRA), the **Dubai ISR v3.1** domains (DESC) and the **UAE PDPL** (Federal Decree-Law 45/2021). It can export as CSV or JSON. The full GRC pack is in [`docs/grc`](docs/grc).
+19. **SIEM export.** `reeisawake export cef | leef | json` turns the audit log into the formats SOC tools read: CEF for Microsoft Sentinel and ArcSight, LEEF for IBM QRadar, and JSON (Elastic Common Schema fields) for Splunk. Each event keeps its severity, its MITRE technique and its audit hash.
+20. **ATT&CK Navigator layer.** `reeisawake attack-layer --out layer.json` makes a file for the MITRE ATT&CK Navigator. It colours every technique Reeisawake watches, and how often each one was actually seen on your Mac.
+21. **Data sovereignty.** `reeisawake datamap` lists every place data goes, who runs it and what is sent. `reeisawake sovereign on AE` blocks third-party cloud channels (Telegram, public ntfy.sh), so alerts only go to a server you control. See [self-hosting ntfy in the UAE](docs/grc/self-host-ntfy.md).
+
+**Fun**
+
+22. **Achievements.** Ten badges, like 🦉 Night owl (8 hours awake), 🛡 Guardian (blocked a risky command) and 🏰 Fort Knox (MFA, honeytokens and the integrity check all on). Your phone tells you when you unlock one.
+23. **Weekly story.** On Sundays, with the PDF report, a short story of your week: hours awake, the longest stretch, tasks finished, risky things caught.
+
 > **Why there's no "intruder photo".** Taking a photo of whoever opens the laptop sounds fun, but under UAE law (Article 44 of Federal Decree-Law No. 34 of 2021) photographing or keeping photos of a person without their consent is a crime, even in a private place. It would also collect personal data the PDPL asks us to minimise. So Reeisawake alerts and locks instead, and records only times and events, never pictures. This decision is in the risk register.
 
 📄 Read the **[security write-up](https://wavesree.github.io/reeisawake/writeup/)**, the full **[threat model](THREAT_MODEL.md)** (STRIDE) and the **[security policy](SECURITY.md)**.
@@ -143,6 +156,8 @@ Phone commands (in Telegram, or sent to `<your-topic>-reply` in ntfy):
 | `/ready` | Can Claude on your phone reach the Mac right now? |
 | `/panic` | Emergency: deny everything, lock the screen, sleep. Only the Mac can turn it off |
 | `/allow 123456` | Approve a risky command when MFA is on |
+| `/score` | Mac security score |
+| `/story` | Your week as a short story |
 | `/stay` · `/stay 4` | Keep the Mac awake until you stop it, or for 4 hours |
 | `/stopstay` | Stop staying awake |
 | `/sleep` | Put the Mac to sleep now |
