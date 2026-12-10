@@ -86,6 +86,7 @@ jobs:
       - name: brew install (from main)
         run: |
           brew tap wavesree/reeisawake "https://github.com/${{ github.repository }}"
+          brew trust wavesree/reeisawake
           cp Formula/reeisawake.rb "$(brew --repo wavesree/reeisawake)/Formula/reeisawake.rb"
           brew install --HEAD reeisawake
           brew test --HEAD reeisawake || brew test reeisawake

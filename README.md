@@ -77,6 +77,7 @@ Requirements: macOS 13+, Xcode Command Line Tools (`xcode-select --install`, whi
 
 ```bash
 brew tap wavesree/reeisawake https://github.com/wavesree/reeisawake
+brew trust wavesree/reeisawake
 brew install reeisawake
 reeisawake-setup
 ```
