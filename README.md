@@ -81,7 +81,7 @@ The installer will:
 6. connect Claude Code or Grok if you have them
 7. set up ntfy and/or Telegram
 
-**Updating?** Run `cd ~/reeisawake && git pull && ./install.sh`. It keeps your settings and skips steps that are already done.
+**Updating?** Click the menu bar icon → **⬆️ Update Reeisawake**. It downloads the newest version and installs it with no questions, keeping all your settings (or run `reeisawake update`).
 
 ## Phone, Apple Watch and menu bar
 
