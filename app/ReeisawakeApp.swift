@@ -120,12 +120,16 @@ struct BigButton: View {
     let title: String
     let color: Color
     let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(scheme == .dark ? color : Color(red: 0.17, green: 0.13, blue: 0.22))
                 .frame(maxWidth: .infinity, minHeight: 34)
-                .background(color.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
+                .background(color.opacity(scheme == .dark ? 0.14 : 0.75), in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10)
+                    .stroke(color.opacity(scheme == .dark ? 0.45 : 0), lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
@@ -270,10 +274,20 @@ struct SettingsView: View {
                         Button("Remove") { m.act(["schedule", "remove", String(i + 1)]) }
                     }
                 }
-                HStack {
-                    TextField("Days", text: $days).frame(width: 110)
-                    TextField("From", text: $from).frame(width: 64)
-                    TextField("To", text: $to).frame(width: 64)
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Days").font(.caption)
+                        TextField("mon-fri", text: $days).labelsHidden().frame(width: 110)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("From").font(.caption)
+                        TextField("08:00", text: $from).labelsHidden().frame(width: 70)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("To").font(.caption)
+                        TextField("16:00", text: $to).labelsHidden().frame(width: 70)
+                    }
+                    Spacer()
                     Button("Add") { m.act(["schedule", "add", days, from, to]) }
                 }
                 Text("Days: mon-fri, sun-thu, sat,sun, daily. Times: 24-hour, like 08:00.")
@@ -284,7 +298,7 @@ struct SettingsView: View {
                 Text(n == 0 ? "Any network (not limited)."
                      : "Only keeps awake on \(n) trusted network\(n == 1 ? "" : "s") (\(m.bool("network_trusted") ? "you're on one now" : "this network is NOT trusted")).")
                 HStack {
-                    TextField("Name, like home", text: $networkName)
+                    TextField("Name, like home", text: $networkName).labelsHidden()
                     Button("Trust this network") { m.act(["trust-network", networkName.isEmpty ? "network" : networkName]) }
                 }
                 if n > 0 { Button("Clear all") { m.act(["networks", "clear"]) } }

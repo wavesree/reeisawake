@@ -18,6 +18,7 @@ snap(Panel(m: model).background(Color(nsColor: .windowBackgroundColor)), NSSize(
 snap(Panel(m: model).background(Color(nsColor: .windowBackgroundColor)), NSSize(width: 330, height: 470),
      out + "/panel-dark.png", dark: true)
 snap(SettingsView(m: model), NSSize(width: 470, height: 620), out + "/settings.png", dark: false)
+snap(ScrollView { SettingsView(m: model).frame(height: 1000) }.scrollDisabled(true), NSSize(width: 470, height: 1000), out + "/settings-full.png", dark: false)
 print("rendered")
 }
 
