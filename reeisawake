@@ -838,6 +838,9 @@ def decide(sessions, cfg, batt, hot, paused, t, stay=False, claude_app=False):
 def claude_app_open():
     """True while the Claude desktop app is running (so it can be used from your phone)."""
     code, _ = run(["/usr/bin/pgrep", "-x", "Claude"])
+    if code == 0:
+        return True
+    code, _ = run(["/usr/bin/pgrep", "-f", "/Claude.app/Contents/MacOS/"])
     return code == 0
 
 
