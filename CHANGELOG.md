@@ -2,6 +2,11 @@
 
 All notable changes to Reeisawake. Versions follow [semantic versioning](https://semver.org).
 
+
+## 1.0.1
+
+- Fixed: the phone remote could fail with "too many messages" (HTTP 429). The Mac now listens to ntfy over one long-lived streaming connection instead of asking every 3 seconds, which went over ntfy.sh's per-connection limit and blocked the phone on the same Wi-Fi too. It also waits longer before retrying if ntfy says "too many requests".
+- The phone remote now says why a command could not be sent.
 ## 1.0.0
 - **Windows version:** the same service and guards on Windows 10 and 11, with a tray icon (living eyes) and a PowerShell installer. It needs no admin rights: "close lid → do nothing" is set for your user only and put back on release, plus `SetThreadExecutionState` stops idle sleep.
 - **AI:** an MCP server, so the Claude app can check status, readiness and the security score, keep the Mac awake for up to 12 hours and check commands. It deliberately can't approve or deny requests.

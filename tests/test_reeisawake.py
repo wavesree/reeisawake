@@ -1065,3 +1065,49 @@ class TestAI(Base):
                              env=env, timeout=30).stdout.strip().splitlines()
         self.assertEqual(len(out), 2)
         self.assertEqual(json.loads(out[1])["id"], 2)
+
+
+class TestNtfyStream(Base):
+    """The phone listener must use one streaming connection, not fast polling (ntfy.sh rate limit)."""
+
+    def test_streams_and_handles_messages(self):
+        import threading, contextlib
+        cfg = self.r.load_config()
+        cfg["ntfy"].update(enabled=True, topic="reeisawake-test", server="https://ntfy.example")
+        self.r.save_config(cfg)
+        stop = threading.Event()
+        seen, urls = [], []
+        lines = [b'{"event":"open"}\n', b'{"event":"keepalive"}\n', b'{"event":"message","id":"abc","message":"/status"}\n']
+
+        @contextlib.contextmanager
+        def fake_urlopen(req, timeout=None):
+            urls.append(req.full_url)
+            self.assertGreaterEqual(timeout, 60)
+            yield iter(lines)
+            stop.set()
+
+        with mock.patch.object(self.r.urllib.request, "urlopen", fake_urlopen), \
+             mock.patch.object(self.r, "_ntfy_message", lambda c, n, t: seen.append(t)):
+            self.r.ntfy_listener(stop)
+        self.assertEqual(seen, ["/status"])
+        self.assertNotIn("poll=1", urls[0])
+        self.assertIn("/reeisawake-test-reply/json", urls[0])
+
+    def test_backs_off_on_429(self):
+        import threading
+        cfg = self.r.load_config()
+        cfg["ntfy"].update(enabled=True, topic="reeisawake-test", server="https://ntfy.example")
+        self.r.save_config(cfg)
+        stop = threading.Event()
+        waits = []
+
+        def fake_urlopen(req, timeout=None):
+            raise self.r.urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, None)
+
+        class Stop:
+            def is_set(self): return len(waits) > 0
+            def wait(self, s): waits.append(s)
+
+        with mock.patch.object(self.r.urllib.request, "urlopen", fake_urlopen):
+            self.r.ntfy_listener(Stop())
+        self.assertGreaterEqual(waits[0], 60)
