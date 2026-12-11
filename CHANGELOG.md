@@ -4,6 +4,16 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
+
+## 1.0.3
+
+- User testing: a ⭐ Feedback button in the menu bar app, the SwiftBar menu and the Windows tray, and a new `reeisawake feedback` command. They open a short GitHub form with the version filled in.
+- About a week after first use, Reeisawake asks once, politely, for feedback. It never asks again.
+- Website: a "Help test Reeisawake" section and an "In user testing" badge at the top.
+- New step-by-step guide page with fixes for common problems, plus a "Need help?" section and LinkedIn contact on the website.
+- ❓ Help menu in the app: guide, Report a problem (copies a health report with no secrets and opens the form) and feedback. New commands: `reeisawake guide`, `reeisawake support`.
+- Fixed: Settings buttons (Connect to the Claude app, Disconnect, Check now and others) showed their answer at the bottom of the window, out of sight. Answers now pop up where you can see them.
+- Settings shows whether the Claude app is connected.
 ## 1.0.2
 
 - Phone remote, dark mode: the "Ready for Claude" row and the status boxes are readable now, and long values no longer spill into the next box.

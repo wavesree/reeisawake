@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reeisawake guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly, cosy, a little playful but trustworthy (security tool by a student engineer)
+   IDEA: a cosy café sticker sheet: a sleepy closed MacBook with a coffee cup, still busy inside
+   PICTURE: closed laptop + steaming cup + phone showing an Allow/Deny approval
+   COLOUR/TYPE: butter #fff1b8, baby blue #cfe8ff, baby pink #ffd6e4, mint #d3f5df; ink plum #2b2138; Fredoka + Nunito Sans
+   LAYOUT: full-bleed pastel bands, each section its own colour, cards with soft shadows */
+:root{color-scheme:light dark;
+--bg:light-dark(#fffaf0,#1c1726);--ink:light-dark(#2b2138,#f6effa);--mute:light-dark(#5e5470,#c6bbd4);
+--butter:light-dark(#fff1b8,#3a3320);--blue:light-dark(#d9ecff,#1f2c40);--pink:light-dark(#ffdce8,#3a2231);--mint:light-dark(#d6f5e1,#1d3328);
+--card:light-dark(#ffffff,#2a2337);--line:light-dark(#eadff0,#3d3450);--accent:light-dark(#e0457b,#ff8fb5);--deep:light-dark(#2b2138,#0f0c16)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(30px,4.2vw,44px)}h3{font-size:21px}p{margin:0 0 1em;max-width:62ch}
+.band{padding:clamp(40px,6vw,88px) max(5vw,16px)}.wrap{max-width:1200px;margin:0 auto}
+a{color:inherit}.lede{font-size:18px;color:var(--mute)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;font-weight:800;text-decoration:none;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer;font-size:16px}
+.btn.main{background:var(--ink);color:var(--bg)}.btn:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+code,pre,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}code{overflow-wrap:anywhere}pre{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);flex-wrap:wrap}
+.logo{font-family:Fredoka,"Nunito Sans",system-ui,sans-serif;font-weight:600;font-size:22px;text-decoration:none;display:flex;gap:8px;align-items:center}
+.links{display:flex;gap:18px;margin-left:auto;flex-wrap:wrap;align-items:center}.links a{text-decoration:none;font-weight:600;color:var(--mute)}.links a:hover{color:var(--ink)}
+#theme{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--card);cursor:pointer;font-size:18px;color:var(--ink)}
+.hero{background:var(--butter)}.hero h1{font-size:clamp(36px,5.5vw,60px)}
+.os{display:inline-flex;background:var(--card);border-radius:999px;padding:5px;gap:4px;border:1px solid var(--line);margin-top:8px}
+.os button{min-height:44px;padding:0 20px;border-radius:999px;border:0;background:none;font:inherit;font-weight:800;color:var(--mute);cursor:pointer}
+.os button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.steps{background:var(--bg)}
+ol.st{list-style:none;padding:0;margin:0;counter-reset:s;display:grid;gap:16px}
+ol.st>li{counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px 22px 18px 76px;position:relative}
+ol.st>li::before{content:counter(s);position:absolute;left:20px;top:18px;width:40px;height:40px;border-radius:50%;background:var(--pink);display:grid;place-items:center;font-family:Fredoka,"Nunito Sans",sans-serif;font-size:21px;font-weight:600}
+ol.st h3{margin:6px 0 8px}ol.st p,ol.st ul{color:var(--mute);margin:0 0 8px;max-width:70ch}ol.st ul{padding-left:20px}
+.term{position:relative;background:var(--deep);color:#f6effa;border-radius:16px;padding:16px 18px;margin:10px 0}
+.term pre{margin:0;white-space:pre-wrap}.term .c{color:#a99bbb}
+.term .copy{position:absolute;top:10px;right:10px;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid #6d5f80;background:#3a2f4a;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.tip{background:var(--mint);border-radius:14px;padding:10px 14px;color:var(--ink)!important;margin-top:8px!important}
+.warn{background:var(--pink);border-radius:14px;padding:10px 14px;color:var(--ink)!important}
+kbd{background:var(--blue);border-radius:6px;padding:1px 6px;border:1px solid var(--line)}
+.fix{background:var(--blue)}
+details{background:var(--card);border-radius:18px;padding:4px 20px;margin-top:12px}
+summary{cursor:pointer;font-weight:800;min-height:56px;display:flex;align-items:center;gap:10px;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"+";margin-left:auto;font-size:22px;color:var(--accent)}details[open] summary::after{content:"–"}
+details ol,details ul,details p{color:var(--mute);max-width:72ch}details li{margin-bottom:6px}
+.tag{font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;background:var(--butter);color:var(--ink);white-space:nowrap}
+.help{background:var(--mint)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:20px}
+.cards a{display:block;background:var(--card);border-radius:20px;padding:20px;text-decoration:none;border:2px solid transparent}.cards a:hover{border-color:var(--accent)}
+.cards b{display:block;font-family:Fredoka,"Nunito Sans",sans-serif;font-size:20px;font-weight:600;margin:6px 0 4px}.cards span{color:var(--mute);font-size:15px}
+.cards i{font-style:normal;font-size:28px}
+footer{background:var(--deep);color:#d4c8e2;padding:28px max(5vw,16px);font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="../"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><ellipse cx="10" cy="15" rx="8" ry="11" fill="#fff" stroke="currentColor" stroke-width="2.2"/><ellipse cx="24" cy="15" rx="8" ry="11" fill="#fff" stroke="currentColor" stroke-width="2.2"/><circle cx="12.5" cy="17" r="4" fill="#2b2138"/><circle cx="26.5" cy="17" r="4" fill="#2b2138"/><circle cx="14" cy="15.5" r="1.3" fill="#fff"/><circle cx="28" cy="15.5" r="1.3" fill="#fff"/></svg>Reeisawake</a>
+  <div class="links"><a href="#steps">Set up</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><a href="../">Home</a><button id="theme" aria-label="Switch light or dark mode">🌙</button></div>
+</div></nav>
+
+<header class="band hero"><div class="wrap">
+  <h1>Set up Reeisawake, step by step</h1>
+  <p class="lede">About 10 minutes, start to finish. Each step says what you'll see, so you always know it worked. Stuck? Jump to <a href="#fix">Fix a problem</a>.</p>
+  <div class="os" role="group" aria-label="Your computer"><button data-os="mac" aria-pressed="true">🍎 Mac</button><button data-os="win" aria-pressed="false">🪟 Windows</button></div>
+</div></header>
+
+<section class="band steps" id="steps"><div class="wrap">
+<ol class="st" data-for="mac">
+  <li><h3>Get your Mac ready</h3>
+    <p>You need macOS 13 or newer and the Claude desktop app. You also need Apple's free developer tools (they give your Mac Python and can build the menu bar app). Open <b>Terminal</b> (press <kbd>⌘</kbd> + <kbd>Space</kbd>, type Terminal, press Enter) and paste:</p>
+    <div class="term"><button class="copy">Copy</button><pre>xcode-select --install</pre></div>
+    <p class="tip">If it says they're already installed, that's fine. Go to step 2.</p></li>
+  <li><h3>Install Reeisawake</h3>
+    <p>Paste this into Terminal. It downloads Reeisawake and starts the setup.</p>
+    <div class="term"><button class="copy">Copy</button><pre>git clone https://github.com/wavesree/reeisawake.git ~/reeisawake
+cd ~/reeisawake && ./install.sh</pre></div>
+    <p>Prefer Homebrew (a popular tool for installing Mac apps)? Use this instead:</p>
+    <div class="term"><button class="copy">Copy</button><pre>brew tap wavesree/reeisawake https://github.com/wavesree/reeisawake
+brew trust wavesree/reeisawake
+brew install reeisawake
+reeisawake-setup</pre></div></li>
+  <li><h3>Answer the setup questions</h3>
+    <ul>
+      <li><b>Your Mac password, once.</b> Only an administrator can stop lid-close sleep. Reeisawake uses it to allow exactly that and nothing else. Nothing is typed on screen while you type it; that's normal.</li>
+      <li><b>"Keep the Mac awake while the Claude app is open?"</b> Say yes. This is the main feature.</li>
+      <li><b>Phone alerts.</b> On iPhone, pick <b>Telegram</b> (its Allow and Deny buttons work best). On Android, ntfy or Telegram both work.</li>
+    </ul>
+    <p class="tip">You'll know it worked when the 👀 eyes appear at the top right of your screen.</p></li>
+  <li><h3>Pair your phone</h3>
+    <p>Click the 👀 eyes → <b>📱 Pair phone</b>. Point your phone's camera at the QR code and open the link. That's your phone remote.</p>
+    <p>On iPhone, tap <b>Share → Add to Home Screen</b> so it opens like an app. You only do this once; you never need to scan again.</p>
+    <p class="warn">Keep the remote link private. Anyone with it can control the remote.</p></li>
+  <li><h3>Connect it to the Claude app <span class="tag">optional</span></h3>
+    <p>This lets you ask Claude things like "is my Mac ready?" or "keep my Mac awake for 2 hours".</p>
+    <ul>
+      <li>Open Reeisawake Settings and press <b>Connect to the Claude app</b>.</li>
+      <li>Quit Claude completely with <kbd>⌘</kbd> + <kbd>Q</kbd> (closing the window isn't enough), then open it again.</li>
+      <li>In Claude, go to <b>Settings → Developer</b>. You should see <b>reeisawake</b> marked as running.</li>
+      <li>Ask Claude "is my Mac ready?" and click <b>Allow</b> when it asks to use the tool.</li>
+    </ul></li>
+  <li><h3>Test it before you rely on it</h3>
+    <p>Click the 👀 eyes. You should see <b>✅ Ready for Claude on your phone</b>. Then send a test alert:</p>
+    <div class="term"><button class="copy">Copy</button><pre>reeisawake test</pre></div>
+    <p class="tip">Your phone should get "👋 Reeisawake test" within a few seconds.</p></li>
+  <li><h3>Everyday use</h3>
+    <ul>
+      <li>Leave the Claude app open (or turn on <b>☀️ Stay awake</b>) <b>before</b> you close the lid. A Mac that's already asleep can't be woken from a phone.</li>
+      <li>Close the lid and use Claude from your phone as normal.</li>
+      <li>For long sessions, plug in. Reeisawake lets the Mac sleep at 10% battery or if it gets too hot.</li>
+      <li>Leave it on a desk or sofa, never in a closed bag.</li>
+      <li>To update, click 👀 → <b>⬆️ Update</b>.</li>
+    </ul></li>
+</ol>
+
+<ol class="st" data-for="win" hidden>
+  <li><h3>Get Python</h3>
+    <p>Install <b>Python 3</b> from the Microsoft Store (search "Python 3.12" or newer) and <b>Git</b> from git-scm.com. You don't need admin rights.</p></li>
+  <li><h3>Install Reeisawake</h3>
+    <p>Open <b>PowerShell</b> (press <kbd>Win</kbd>, type PowerShell, press Enter) and paste:</p>
+    <div class="term"><button class="copy">Copy</button><pre>git clone https://github.com/wavesree/reeisawake.git
+cd reeisawake
+powershell -ExecutionPolicy Bypass -File windows\install.ps1</pre></div>
+    <p class="tip">You'll know it worked when the 👀 eyes appear in the system tray, bottom right. Click the small arrow ^ if you can't see them.</p></li>
+  <li><h3>Pair your phone</h3>
+    <p>In PowerShell, run this and follow the steps it prints:</p>
+    <div class="term"><button class="copy">Copy</button><pre>reeisawake pair</pre></div>
+    <p class="warn">Keep the remote link private. Anyone with it can control the remote.</p></li>
+  <li><h3>Connect it to the Claude app <span class="tag">optional</span></h3>
+    <div class="term"><button class="copy">Copy</button><pre>reeisawake setup-mcp</pre></div>
+    <p>Then quit Claude fully (right-click its tray icon → Quit), open it again and ask "is my laptop ready?".</p></li>
+  <li><h3>Everyday use</h3>
+    <ul>
+      <li>Right-click the 👀 eyes → <b>Stay awake</b> before you close the lid.</li>
+      <li>While it holds the laptop awake, Reeisawake sets "when I close the lid: Do nothing". It puts your own setting back the moment it stops.</li>
+      <li>Plug in for long sessions, and never put a running laptop in a closed bag.</li>
+    </ul></li>
+</ol>
+</div></section>
+
+<section class="band fix" id="fix"><div class="wrap">
+  <h2>Fix a problem</h2>
+  <p class="lede">The most common problems and how to fix them. Tap one to open it.</p>
+
+  <details><summary>😴 My Mac fell asleep when I closed the lid</summary><ol>
+    <li>Was the Claude app open, or Stay awake on, <b>before</b> you closed the lid? Reeisawake only holds the Mac awake when there's a reason.</li>
+    <li>Was the battery under 10%, or was the Mac hot? Reeisawake lets it sleep then, on purpose, to protect it. Plug in.</li>
+    <li>Click 👀. If it says <b>⚠️ Service NOT running</b>, click <b>⬆️ Update</b>, which restarts everything.</li>
+    <li>Still not working? Run <code>reeisawake doctor</code>. Every line with ✖ shows its own fix underneath.</li>
+  </ol></details>
+
+  <details><summary>📵 My phone doesn't get alerts</summary><ol>
+    <li>Run <code>reeisawake test</code>. If it says "Nothing sent", run <code>reeisawake setup telegram</code> (or <code>setup ntfy</code>) again.</li>
+    <li><b>Telegram:</b> open your bot and press <b>Start</b> once. Bots can't message you until you do.</li>
+    <li><b>ntfy:</b> in the ntfy app, check you're subscribed to the same topic you set up.</li>
+    <li>On the phone, check Settings → Notifications allows Telegram or ntfy, and Focus mode isn't hiding them.</li>
+  </ol></details>
+
+  <details><summary>📱 The phone remote says "Could not send" or "too many messages"</summary><ol>
+    <li>Click 👀 → <b>⬆️ Update</b>. Version 1.0.1 and newer fixed this.</li>
+    <li>Wait one minute and try again. The free ntfy server limits how many messages one Wi-Fi network can send, and your phone and Mac share it.</li>
+    <li>The message under the button says why it failed. "Can't reach host" means your phone has no internet.</li>
+  </ol></details>
+
+  <details><summary>🍎 No Allow and Deny buttons on my iPhone</summary><p>The ntfy iPhone app may not show buttons. Use Telegram instead (<code>reeisawake setup telegram</code>), or set up the Apple Shortcut with <code>reeisawake shortcut</code>. The Shortcut also works on Apple Watch.</p></details>
+
+  <details><summary>🤖 Claude doesn't see Reeisawake</summary><ol>
+    <li>Quit Claude with <kbd>⌘</kbd> + <kbd>Q</kbd>, not just the red close button, then open it again.</li>
+    <li>In Claude, open <b>Settings → Developer</b>. If reeisawake shows an error, run <code>reeisawake setup-mcp</code> and restart Claude again.</li>
+    <li>Ask "is my Mac ready?" in a <b>new</b> chat and click <b>Allow</b> when Claude asks to use the tool.</li>
+  </ol></details>
+
+  <details><summary>👀 I can't see the eyes in the menu bar</summary><ol>
+    <li>On MacBooks with a notch, icons can hide behind it when there are too many. Hold <kbd>⌘</kbd> and drag other icons off the menu bar to make room.</li>
+    <li>Open the app again: <code>open ~/Applications/Reeisawake.app</code></li>
+    <li>If that fails, the app may not have built. Run <code>xcode-select --install</code>, then <code>cd ~/reeisawake && git pull && ./install.sh</code>.</li>
+  </ol></details>
+
+  <details><summary>⬆️ There's no Update button</summary><p>You have an old version. Update once by hand, and the button appears from then on:</p>
+    <div class="term"><button class="copy">Copy</button><pre>cd ~/reeisawake && git pull --ff-only && REEISAWAKE_UPDATE=1 ./install.sh</pre></div></details>
+
+  <details><summary>🍺 Homebrew install fails</summary><p>Run <code>brew update</code> and try again. If it still fails, use the git install in step 2 instead. It installs exactly the same thing.</p></details>
+
+  <details><summary>🪟 Windows: the laptop still sleeps with the lid closed</summary><ol>
+    <li>Check the 👀 eyes are in the system tray. If not, run the install command again.</li>
+    <li>Right-click them → <b>Stay awake</b> before closing the lid.</li>
+    <li>Some laptops ignore the lid setting on battery. Try once while plugged in.</li>
+  </ol></details>
+
+  <details><summary>🗑️ I want to remove it</summary><p>Mac: <code>cd ~/reeisawake && ./uninstall.sh</code>. Windows: <code>windows\uninstall.ps1</code>. Normal sleep comes back and everything Reeisawake added is removed.</p></details>
+</div></section>
+
+<section class="band help" id="help"><div class="wrap">
+  <h2>Still stuck? I'll help</h2>
+  <p class="lede">Reeisawake is made by one person and is still in user testing, so every problem you report makes it better for everyone. I usually reply within a couple of days.</p>
+  <div class="cards">
+    <a href="https://github.com/wavesree/reeisawake/issues/new?template=problem.yml"><i>🐞</i><b>Report a problem</b><span>On your Mac: 👀 → ❓ Help → Report a problem. It copies a health report (no passwords or links) and opens the form.</span></a>
+    <!--EMAIL-->
+    <a href="https://www.linkedin.com/in/reema-a-a-awad"><i>💼</i><b>LinkedIn</b><span>Message Reema A A Awad, the maker of Reeisawake.</span></a>
+    <a href="https://github.com/wavesree/reeisawake/issues/new?template=feedback.yml"><i>⭐</i><b>Rate your experience</b><span>Worked well? Didn't? Two minutes of feedback shapes the next version.</span></a>
+  </div>
+  <p class="warn" style="margin-top:20px">Never send anyone your passwords, your ntfy topic, your Telegram token or your phone remote link, not even me. I will never ask for them.</p>
+</div></section>
+
+<footer><div class="wrap">👀 Reeisawake · MIT licence · © Reema A A Awad · <a href="../">Home</a></div></footer>
+
+<script>
+{
+const root=document.documentElement,tb=document.getElementById('theme');
+const setT=t=>{root.dataset.theme=t;tb.textContent=t==='dark'?'☀️':'🌙';try{localStorage.setItem('rw-theme',t)}catch(e){}};
+let saved=null;try{saved=localStorage.getItem('rw-theme')}catch(e){}
+setT(saved||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+tb.addEventListener('click',()=>setT(root.dataset.theme==='dark'?'light':'dark'));
+const btns=[...document.querySelectorAll('.os button')];
+const show=os=>{btns.forEach(b=>b.setAttribute('aria-pressed',b.dataset.os===os));document.querySelectorAll('ol.st').forEach(o=>o.hidden=o.dataset.for!==os)};
+btns.forEach(b=>b.addEventListener('click',()=>show(b.dataset.os)));
+if(/Win/.test(navigator.platform||navigator.userAgent))show('win');
+document.querySelectorAll('.term .copy').forEach(b=>b.addEventListener('click',async()=>{
+  const t=b.parentElement.querySelector('pre').innerText;
+  try{await navigator.clipboard.writeText(t);b.textContent='Copied ✓'}catch(e){b.textContent='Select and copy'}
+  setTimeout(()=>b.textContent='Copy',1800)}));
+}
+</script>
+</body>
+</html>
