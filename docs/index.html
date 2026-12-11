@@ -44,7 +44,7 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
 <nav><div class="wrap">
   <a class="logo" href="#top"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><ellipse cx="10" cy="15" rx="8" ry="11" fill="#fff" stroke="currentColor" stroke-width="2.2"/><ellipse cx="24" cy="15" rx="8" ry="11" fill="#fff" stroke="currentColor" stroke-width="2.2"/><circle cx="12.5" cy="17" r="4" fill="#2b2138"/><circle cx="26.5" cy="17" r="4" fill="#2b2138"/><circle cx="14" cy="15.5" r="1.3" fill="#fff"/><circle cx="28" cy="15.5" r="1.3" fill="#fff"/></svg>Reeisawake</a>
   <div class="links">
-    <a class="opt" href="#how">How it works</a><a class="opt" href="#everywhere">Features</a><a class="opt" href="writeup/">Write-up</a><a class="opt" href="#security">Security</a><a class="opt" href="#install">Install</a><a class="opt" href="#faq">FAQ</a>
+    <a class="opt" href="#how">How it works</a><a class="opt" href="#everywhere">Features</a><a class="opt" href="writeup/">Write-up</a><a class="opt" href="#security">Security</a><a class="opt" href="#install">Install</a><a class="opt" href="#faq">FAQ</a><a class="opt" href="#recommend">Recommend</a>
     <button id="theme" aria-label="Switch light or dark mode">🌙</button>
   </div>
 </div></nav>
@@ -398,6 +398,53 @@ details p{color:var(--mute)}
   <details><summary>How do I update it?</summary><p>Click the menu bar icon and choose ⬆️ Update. It downloads the newest version and installs it with no questions, keeping your settings.</p></details>
   <details><summary>How do I remove it?</summary><p>Run <code>./uninstall.sh</code>. It restores normal sleep and removes the hooks, the service and the permission rule.</p></details>
 </div></section>
+
+<style>
+.recs{background:var(--butter)}
+.recs .top{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;justify-content:space-between}
+.recs .top p{max-width:620px;margin:8px 0 0}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:26px}
+.rec{background:var(--card);border-radius:24px;padding:22px;box-shadow:0 10px 24px rgba(60,40,90,.08);display:flex;flex-direction:column;gap:12px;margin:0}
+.rec blockquote{margin:0;font-size:17px;line-height:1.55}
+.rec blockquote::before{content:"\201C";font-family:Fredoka,"Nunito Sans",system-ui,sans-serif;font-size:46px;line-height:0;vertical-align:-18px;color:var(--accent);margin-right:4px}
+.rec figcaption{margin-top:auto;font-weight:800}.rec figcaption small{display:block;font-weight:600;color:var(--mute)}
+.rec .tag{align-self:flex-start;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--mint)}
+.rempty{background:var(--card);border:2px dashed var(--line);border-radius:24px;padding:28px;text-align:center;color:var(--mute);grid-column:1/-1}
+.rnote{font-size:14px;color:var(--mute);margin-top:14px}
+</style>
+<section class="band recs" id="recommend"><div class="wrap">
+  <div class="top">
+    <div>
+      <h2>Recommendations</h2>
+      <p>Tried Reeisawake, or just like the idea? Leave a short recommendation. I read every one, and the ones I pick show up here.</p>
+    </div>
+    <div class="ctas" style="margin:0">
+      <a class="btn main" href="https://github.com/wavesree/reeisawake/issues/new?template=recommendation.yml">✍️ Write a recommendation</a>
+      <a class="btn" href="https://github.com/wavesree/reeisawake/issues?q=label%3Arecommendation">Read them all</a>
+    </div>
+  </div>
+  <div class="rgrid" id="recGrid" aria-live="polite"><div class="rempty">Loading recommendations…</div></div>
+  <p class="rnote">Writing one needs a free GitHub account. Please don't share private details like your phone number or email.</p>
+</div></section>
+<script>
+{
+const grid=document.getElementById('recGrid');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const field=(body,label)=>{const m=(body||'').split(/^###\s+/m).find(p=>p.startsWith(label));if(!m)return'';const v=m.slice(label.length).trim();return v==='_No response_'?'':v};
+const empty='<div class="rempty">No recommendations yet. Yours could be the first! 👀</div>';
+fetch('https://api.github.com/repos/wavesree/reeisawake/issues?labels=featured&state=all&per_page=30',{headers:{Accept:'application/vnd.github+json'}})
+ .then(r=>r.ok?r.json():[])
+ .then(list=>{
+   const cards=list.filter(i=>!i.pull_request).map(i=>{
+     const text=field(i.body,'Your recommendation')||'';if(!text)return'';
+     const name=field(i.body,'Your name')||i.user.login,role=field(i.body,'Who you are (optional)'),used=field(i.body,'Have you used it?');
+     return `<figure class="rec">${used?`<span class="tag">${esc(used)}</span>`:''}<blockquote>${esc(text).slice(0,600)}</blockquote><figcaption>${esc(name)}${role?`<small>${esc(role)}</small>`:''}</figcaption></figure>`;
+   }).filter(Boolean);
+   grid.innerHTML=cards.length?cards.join(''):empty;
+ })
+ .catch(()=>{grid.innerHTML=empty});
+}
+</script>
 
 <style>
 .about{background:var(--mint)}

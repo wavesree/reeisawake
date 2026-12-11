@@ -1,0 +1,46 @@
+name: Recommendation
+description: Tried Reeisawake, or like the idea? Leave a short recommendation for the website.
+title: "Recommendation from "
+labels: ["recommendation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time! Reema reads every recommendation, and the ones she picks are shown on the website.
+        Please don't include private details such as phone numbers, emails or passwords.
+  - type: input
+    id: name
+    attributes:
+      label: Your name
+      description: How you want your name shown on the website. A first name is fine.
+    validations:
+      required: true
+  - type: input
+    id: role
+    attributes:
+      label: Who you are (optional)
+      description: For example "Student, Al Ain University" or "Security analyst".
+  - type: dropdown
+    id: used
+    attributes:
+      label: Have you used it?
+      options:
+        - I use it
+        - I tried it
+        - I like the idea
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: Your recommendation
+      description: A few sentences is perfect. What did you like? What would you tell a friend?
+    validations:
+      required: true
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Showing it on the website
+      options:
+        - label: I'm happy for my name and recommendation to be shown on the Reeisawake website.
+          required: true
