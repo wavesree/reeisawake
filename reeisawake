@@ -2285,15 +2285,23 @@ CONTROLS = [
      "Not built: photographing people without consent is a crime in the UAE (FDL 34/2021 Art. 44).", "Decision",
      "A.5.31, A.5.34", "GV.OC-03", "M5.1.1, M5.1.4", "11 Compliance and Audit", "Art. 5", ""),
 ]
-CONTROL_FIELDS = ["id", "name", "description", "status", "iso27001", "nist_csf", "uae_ia", "desc_isr", "pdpl", "attack"]
+# ISO/IEC 42001:2023 (AI management system) Annex A controls each Reeisawake control supports.
+# Reeisawake does not build AI models; it governs how AI agents are used on a device.
+ISO42001 = {
+    "RC-02": "A.9.2, A.6.2.6", "RC-03": "A.9.2, A.9.4", "RC-04": "A.9.2", "RC-05": "A.5.4",
+    "RC-06": "A.6.2.8", "RC-07": "A.6.2.6, A.8.5", "RC-13": "A.9.2, A.8.4", "RC-15": "A.6.2.6, A.9.2",
+    "RC-16": "A.6.2.6", "RC-17": "A.6.2.4", "RC-18": "A.6.2.5", "RC-19": "A.5.4",
+    "RC-20": "A.10.3", "RC-21": "A.6.2.8", "RC-22": "A.6.2.8", "RC-24": "A.5.4, A.5.5",
+}
+CONTROL_FIELDS = ["id", "name", "description", "status", "iso27001", "nist_csf", "uae_ia", "desc_isr", "pdpl", "attack", "iso42001"]
 
 
 def controls():
-    return [dict(zip(CONTROL_FIELDS, c)) for c in CONTROLS]
+    return [dict(zip(CONTROL_FIELDS, c + (ISO42001.get(c[0], ""),))) for c in CONTROLS]
 
 
 def cmd_compliance(args):
-    """Shows how Reeisawake's controls map to ISO 27001, NIST CSF, UAE IA, Dubai ISR and the UAE PDPL."""
+    """Shows how Reeisawake's controls map to ISO 27001, ISO 42001, NIST CSF, UAE IA, Dubai ISR and the UAE PDPL."""
     if "--open" in args:
         return open_as_text(cmd_compliance, args, "compliance-mapping.txt")
     rows = controls()
@@ -2308,10 +2316,10 @@ def cmd_compliance(args):
             w.writerow([r[k] for k in CONTROL_FIELDS])
         return 0
     want = None
-    for fw in ("iso", "nist", "uae", "desc", "pdpl"):
+    for fw in ("iso", "nist", "uae", "desc", "pdpl", "ai"):
         if fw in args:
             want = fw
-    key = {"iso": "iso27001", "nist": "nist_csf", "uae": "uae_ia", "desc": "desc_isr", "pdpl": "pdpl"}.get(want)
+    key = {"iso": "iso27001", "nist": "nist_csf", "uae": "uae_ia", "desc": "desc_isr", "pdpl": "pdpl", "ai": "iso42001"}.get(want)
     print("Reeisawake control catalogue (%d controls)%s\n" % (len(rows), " → " + want.upper() if want else ""))
     for r in rows:
         if key and not r[key]:
@@ -4219,7 +4227,7 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake honeytoken on|off fake secrets that catch AI agents (or malware) going where they shouldn't
   reeisawake integrity [record]  check Reeisawake's own files and hooks weren't changed
   reeisawake score             Mac security score (FileVault, firewall, SIP, lock screen, …)
-  reeisawake compliance [iso|nist|uae|desc|pdpl] [--csv|--json]   control mapping
+  reeisawake compliance [iso|ai|nist|uae|desc|pdpl] [--csv|--json]   control mapping
   reeisawake export cef|leef|json [--days N] [--out FILE]  audit log for Splunk / Sentinel / QRadar
   reeisawake attack-layer [--out FILE]  MITRE ATT&CK Navigator layer of what it watches and saw
   reeisawake datamap           where your data goes; reeisawake sovereign on AE|off
