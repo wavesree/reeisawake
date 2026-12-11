@@ -6,3 +6,6 @@ contact_links:
   - name: 💼 Contact Reema on LinkedIn
     url: https://www.linkedin.com/in/reema-a-a-awad
     about: For anything that isn't a bug report.
+  - name: ✉️ Email
+    url: mailto:reeisawake@gmail.com
+    about: Questions, or if you'd rather not use GitHub.
