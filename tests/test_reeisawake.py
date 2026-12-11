@@ -1125,3 +1125,41 @@ class TestIntegrityDuringInstall(Base):
             os.remove(os.path.join(self.r.BASE, ".installing"))
             g.integrity(self.r.load_config(), 0)
             self.assertEqual(calls, [1])
+
+
+class TestFeedback(Base):
+    def test_link_has_version_and_os(self):
+        link = self.r.feedback_link()
+        self.assertIn("template=feedback.yml", link)
+        self.assertIn("version=" + self.r.VERSION, link)
+
+    def test_nudge_only_once_after_a_week(self):
+        with mock.patch.object(self.r, "mac_notification") as note:
+            day = 86400
+            base = 1_800_000_000 - (1_800_000_000 % day) + 12 * 3600 - time.localtime(1_800_000_000).tm_gmtoff
+            self.assertFalse(self.r.feedback_nudge(base))            # first run: remember the date
+            self.assertFalse(self.r.feedback_nudge(base + 3 * day))  # too soon
+            self.assertTrue(self.r.feedback_nudge(base + 8 * day))   # asks once
+            self.assertFalse(self.r.feedback_nudge(base + 9 * day))  # never again
+            self.assertEqual(note.call_count, 1)
+
+
+class TestHelpAndMcp(Base):
+    def test_mcp_connect_shows_connected(self):
+        R = self.r
+        with mock.patch("sys.stdout", new=io.StringIO()):
+            self.assertFalse(R.mcp_connected())
+            self.assertEqual(R.cmd_setup_mcp([]), 0)
+            self.assertTrue(R.mcp_connected())
+            R.cmd_setup_mcp(["remove"])
+            self.assertFalse(R.mcp_connected())
+
+    def test_support_report_starts_with_version(self):
+        R = self.r
+        R.cmd_doctor = lambda a: print("check ok")
+        rep = R.support_report()
+        self.assertTrue(rep.startswith("Reeisawake " + R.VERSION))
+
+    def test_guide_and_support_commands_exist(self):
+        self.assertIn("guide", self.r.COMMANDS)
+        self.assertIn("support", self.r.COMMANDS)

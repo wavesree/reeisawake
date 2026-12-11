@@ -1,0 +1,60 @@
+name: Test feedback
+description: You tried Reeisawake during user testing. Tell us how it went (about 2 minutes).
+title: "Feedback: "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing Reeisawake! It is still in user testing, so every answer helps make it better.
+        Please don't include private details such as passwords, tokens, your ntfy topic or your remote link.
+  - type: dropdown
+    id: rating
+    attributes:
+      label: Overall, how was it?
+      options:
+        - "★★★★★ Great"
+        - "★★★★☆ Good"
+        - "★★★☆☆ Okay"
+        - "★★☆☆☆ Not great"
+        - "★☆☆☆☆ Bad"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Your computer
+      options:
+        - macOS
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Reeisawake version
+      description: Filled in for you when you open this form from the app. Otherwise run `reeisawake --version`.
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: What did you try?
+      options:
+        - label: Installing it
+        - label: Closing the lid and using Claude from my phone
+        - label: The phone remote
+        - label: Phone alerts and approvals
+        - label: Guard mode, MFA or the panic button
+        - label: The Windows version
+  - type: textarea
+    id: good
+    attributes:
+      label: What worked well?
+  - type: textarea
+    id: bad
+    attributes:
+      label: What was confusing or didn't work?
+      description: If something broke, say what you did and what you expected.
+  - type: textarea
+    id: ideas
+    attributes:
+      label: What would make it better?

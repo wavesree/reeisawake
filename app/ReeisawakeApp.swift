@@ -22,8 +22,9 @@ enum CLI {
                 p.executableURL = URL(fileURLWithPath: python)
                 p.arguments = [program] + args
                 let out = Pipe()
+                let err = Pipe()
                 p.standardOutput = out
-                p.standardError = Pipe()
+                p.standardError = err
                 do {
                     try p.run()
                 } catch {
@@ -31,8 +32,14 @@ enum CLI {
                     return
                 }
                 let data = out.fileHandleForReading.readDataToEndOfFile()
+                let errData = err.fileHandleForReading.readDataToEndOfFile()
                 p.waitUntilExit()
-                cont.resume(returning: String(data: data, encoding: .utf8) ?? "")
+                var text = String(data: data, encoding: .utf8) ?? ""
+                if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, p.terminationStatus != 0 {
+                    let e = (String(data: errData, encoding: .utf8) ?? "").split(separator: "\n").last.map(String.init) ?? ""
+                    text = "⚠️ That didn't work" + (e.isEmpty ? "." : ": " + e)
+                }
+                cont.resume(returning: text)
             }
         }
     }
@@ -124,10 +131,11 @@ final class Model: ObservableObject {
     func act(_ args: [String]) {
         Task {
             let out = await CLI.run(args)
-            let first = out.split(separator: "\n").first.map(String.init) ?? ""
+            let lines = out.split(separator: "\n").map(String.init).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+            let first = lines.isEmpty ? "✔ Done" : lines.prefix(2).joined(separator: "\n")
             self.lastMessage = first
             self.refresh()
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
             if self.lastMessage == first { self.lastMessage = "" }
         }
     }
@@ -518,6 +526,14 @@ struct Panel: View {
             Divider()
             HStack {
                 Button("⬆️ Update") { m.act(["update"]) }
+                Menu("❓ Help") {
+                    Button("📖 Step-by-step guide") { m.act(["guide"]) }
+                    Button("🐞 Report a problem") { m.act(["support"]) }
+                    Button("⭐ Rate it (we're in user testing)") { m.act(["feedback"]) }
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Guide, problem report and feedback")
                 Button("📱 Pair phone") {
                     openWindow(id: "pair")
                     NSApp.activate(ignoringOtherApps: true)
@@ -635,10 +651,16 @@ struct SettingsView: View {
             Section("AI apps") {
                 Text("Let the Claude app check Reeisawake and keep the Mac awake for you (MCP). It can never approve risky commands.")
                     .font(.caption)
+                Text(m.bool("mcp_connected")
+                     ? "✅ Connected. If Claude doesn't see it yet, quit Claude with ⌘Q and open it again."
+                     : "Not connected yet.")
+                    .font(.callout)
                 HStack {
-                    Button("Connect to the Claude app") { m.act(["setup-mcp"]) }
+                    Button(m.bool("mcp_connected") ? "Connect again" : "Connect to the Claude app") { m.act(["setup-mcp"]) }
                     Button("Disconnect") { m.act(["setup-mcp", "remove"]) }
+                        .disabled(!m.bool("mcp_connected"))
                 }
+
             }
             Section("Extras") {
                 Button("🏆 My achievements") { m.act(["achievements", "--open"]) }
@@ -695,12 +717,22 @@ struct SettingsView: View {
                 PairView(m: m, compact: true)
                 Button("Send a test alert") { m.act(["test"]) }
             }
-            if !m.lastMessage.isEmpty {
-                Text(m.lastMessage).font(.caption).foregroundStyle(.secondary)
-            }
             Text("Reeisawake \(m.str("version")) · by Reema A A Awad").font(.caption).foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
+        .overlay(alignment: .bottom) {
+            // Every button's answer shows here, so it's visible wherever you've scrolled to.
+            if !m.lastMessage.isEmpty {
+                Text(m.lastMessage)
+                    .font(.callout)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .shadow(radius: 6)
+                    .padding(14)
+                    .transition(.opacity)
+            }
+        }
         .frame(width: 470, height: 680)
         .onAppear { m.refresh() }
     }
