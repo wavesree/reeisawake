@@ -1,0 +1,42 @@
+name: Something isn't working
+description: Tell us what went wrong and we'll help you fix it.
+title: "Problem: "
+labels: ["help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Sorry it's not working! First, the [step-by-step guide](https://wavesree.github.io/reeisawake/guide/#fix) has fixes for the most common problems.
+        Please **don't** include passwords, tokens, your ntfy topic or your phone remote link. Anyone can read this page.
+  - type: dropdown
+    id: os
+    attributes:
+      label: Your computer
+      options:
+        - macOS
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Reeisawake version
+      description: Shown at the top of the 👀 menu, or run `reeisawake --version`.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Health report
+      description: 👀 menu → ❓ Help → 🐞 Report a problem copies this for you. Or run `reeisawake support` and paste what it prints. It has no secrets in it.
+      render: text
+  - type: textarea
+    id: screens
+    attributes:
+      label: Screenshots (optional)
+      description: Drag pictures here. Please hide anything private first.

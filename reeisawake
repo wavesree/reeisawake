@@ -40,7 +40,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -66,6 +66,7 @@ IS_WINDOWS = sys.platform == "win32"
 IS_MAC = sys.platform == "darwin"
 PMSET = "/usr/bin/pmset"
 REMOTE_URL = "https://wavesree.github.io/reeisawake/remote/"
+FEEDBACK_URL = "https://github.com/wavesree/reeisawake/issues/new?template=feedback.yml"
 SUDO = "/usr/bin/sudo"
 IOREG = "/usr/sbin/ioreg"
 PYTHON = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
@@ -2990,8 +2991,12 @@ def cmd_setup_mcp(args):
         prog = BIN if os.path.exists(BIN) else program_path()
         servers["reeisawake"] = {"command": PYTHON if not IS_WINDOWS else sys.executable, "args": [prog, "mcp"]}
         msg = "Added. Quit and reopen the Claude app; then ask Claude \"is my Mac ready?\" or \"keep my Mac awake for 2 hours\"."
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    write_json(path, data, mode=0o600)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        write_json(path, data, mode=0o600)
+    except OSError as e:
+        print("Couldn't change the Claude app settings (%s). Is the Claude desktop app installed?" % e.strerror)
+        return 1
     audit("mcp_setup", action="remove" if args and args[0] == "remove" else "add")
     print(msg)
     return 0
@@ -3031,6 +3036,12 @@ class Daemon:
         with open(HEARTBEAT, "w") as f:
             f.write(iso())
         t = now()
+        if t - getattr(self, "_fb_checked", 0) > 3600:
+            self._fb_checked = t
+            try:
+                feedback_nudge(t)
+            except Exception as e:
+                log("feedback nudge error: %s" % e)
         sessions = load_sessions()
         batt = battery()
         hot = cfg["heat_guard"] and (thermal_hot() or t < self.heat_until)
@@ -3896,6 +3907,9 @@ def cmd_menubar(_args):
     act("💻 Away mode off" if away else "📱 Away mode on (approvals to phone)", "back" if away else "away")
     act("📄 Weekly security report (PDF)", "weekly-report", "--open")
     act("⬆️ Update Reeisawake", "update")
+    act("⭐ Feedback (we're in user testing)", "feedback")
+    act("🆘 Get help (step-by-step guide)", "guide")
+    act("🐞 Report a problem", "support")
     act("🔒 Check audit log", "audit", "verify", terminal=True)
     act("🛟 Restore normal sleep now", "release")
     print('⚙️ Open settings | bash="/usr/bin/open" param1="-t" param2="%s" terminal=false' % CONFIG_PATH)
@@ -4116,6 +4130,106 @@ def cmd_networks(args):
     return 0
 
 
+def feedback_link():
+    osname = "Windows" if IS_WINDOWS else "macOS"
+    return FEEDBACK_URL + "&version=" + urllib.parse.quote(VERSION) + "&os=" + osname
+
+
+def cmd_feedback(_args):
+    """Opens the short feedback form (Reeisawake is still in user testing)."""
+    link = feedback_link()
+    print("Thank you for testing Reeisawake! The feedback form takes about 2 minutes:\n\n  %s\n" % link)
+    try:
+        if IS_WINDOWS:
+            os.startfile(link)
+        else:
+            subprocess.Popen(["/usr/bin/open", link])
+    except Exception:
+        pass
+    audit("feedback_opened")
+    return 0
+
+
+FEEDBACK_STATE = os.path.join(STATE, "feedback.json")
+GUIDE_URL = "https://wavesree.github.io/reeisawake/guide/"
+PROBLEM_URL = "https://github.com/wavesree/reeisawake/issues/new?template=problem.yml"
+
+
+def _open_link(link):
+    try:
+        if IS_WINDOWS:
+            os.startfile(link)
+        else:
+            subprocess.Popen(["/usr/bin/open", link])
+    except Exception:
+        pass
+
+
+def cmd_guide(_args):
+    """Opens the step-by-step guide and the fixes for common problems."""
+    print("Step-by-step guide and fixes for common problems:\n\n  %s\n" % GUIDE_URL)
+    _open_link(GUIDE_URL)
+    return 0
+
+
+def support_report():
+    """A short health report for a problem report. It has no secrets: no topic, token or link."""
+    import io
+    import contextlib
+    import platform
+    buf = io.StringIO()
+    if not IS_WINDOWS:
+        try:
+            with contextlib.redirect_stdout(buf):
+                cmd_doctor([])
+        except Exception as e:
+            buf.write("doctor failed: %s\n" % type(e).__name__)
+    osname = ("Windows " + platform.release()) if IS_WINDOWS else ("macOS " + (platform.mac_ver()[0] or "?"))
+    head = "Reeisawake %s · %s · Python %s\n" % (VERSION, osname, platform.python_version())
+    return redact(head + buf.getvalue())
+
+
+def cmd_support(_args):
+    """Copies a health report (no secrets) and opens the problem form."""
+    report = support_report()
+    print(report)
+    copied = False
+    try:
+        tool = ["clip"] if IS_WINDOWS else ["/usr/bin/pbcopy"]
+        subprocess.run(tool, input=report.encode("utf-8"), timeout=5, check=True)
+        copied = True
+    except Exception:
+        pass
+    print(("The report above is copied. Paste it into the form that just opened."
+           if copied else "Copy the report above into the form that just opened."))
+    _open_link(PROBLEM_URL + "&version=" + VERSION)
+    audit("support_opened")
+    return 0
+
+
+def feedback_nudge(t=None):
+    """Once, about a week after first use, a gentle note asking for feedback. Never more than once."""
+    t = now() if t is None else t
+    st = read_json(FEEDBACK_STATE, {}) or {}
+    if st.get("asked"):
+        return False
+    if not st.get("first_seen"):
+        write_json(FEEDBACK_STATE, {"first_seen": t})
+        return False
+    hour = time.localtime(t).tm_hour
+    if t - st["first_seen"] < 7 * 86400 or not (10 <= hour < 20):
+        return False
+    msg = ("Reeisawake is still in user testing. If you have 2 minutes, please rate it: "
+           "menu bar 👀 → ⭐ Feedback, or run: reeisawake feedback")
+    if IS_WINDOWS:
+        log("feedback nudge: " + msg)
+    else:
+        mac_notification("Enjoying Reeisawake? 👀", msg)
+    write_json(FEEDBACK_STATE, {"first_seen": st["first_seen"], "asked": t})
+    audit("feedback_asked")
+    return True
+
+
 def cmd_remote(_args):
     """Sends your private phone-remote link to Telegram (and prints it)."""
     cfg = ensure_pairing()
@@ -4181,8 +4295,15 @@ def full_state(cfg):
     """state_dict plus the (slower) ready check, for the Mac app and the phone remote."""
     st = state_dict(cfg)
     r = ready_check(cfg)
-    st.update(ready=r["ready"], online=r["online"], ready_problems=r["problems"])
+    st.update(ready=r["ready"], online=r["online"], ready_problems=r["problems"],
+              mcp_connected=mcp_connected())
     return st
+
+
+def mcp_connected():
+    """True when the Claude desktop app's settings list Reeisawake as a tool (MCP) server."""
+    data = read_json(claude_desktop_config_path(), {}) or {}
+    return "reeisawake" in (data.get("mcpServers") or {})
 
 
 def cmd_state(_args):
@@ -4236,7 +4357,7 @@ COMMANDS = {
     "compliance": cmd_compliance, "score": cmd_score, "export": cmd_export, "attack-layer": cmd_attack_layer,
     "datamap": cmd_datamap, "sovereign": cmd_sovereign, "achievements": cmd_achievements,
     "story": lambda a: print(story_text()) or 0,
-    "ask": cmd_ask, "mcp": cmd_mcp, "setup-mcp": cmd_setup_mcp, "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
+    "ask": cmd_ask, "feedback": cmd_feedback, "guide": cmd_guide, "support": cmd_support, "mcp": cmd_mcp, "setup-mcp": cmd_setup_mcp, "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
 }
 
 USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use Claude from your phone.
@@ -4246,6 +4367,9 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake claude-app on|off keep awake whenever the Claude app is open (default: on)
   reeisawake sleep             put the Mac to sleep now
   reeisawake update            download and install the newest version
+  reeisawake feedback          rate Reeisawake and suggest improvements (it's in user testing)
+  reeisawake guide             open the step-by-step guide and fixes for common problems
+  reeisawake support           copy a health report (no secrets) and open the problem form
   reeisawake screen on|off     keep the screen on while the lid is open
   reeisawake lock              lock the screen now
   reeisawake schedule add mon-fri 08:00 16:00   stay awake on a schedule (also: list, remove N, clear)
