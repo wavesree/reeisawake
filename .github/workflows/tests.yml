@@ -80,6 +80,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build Reeisawake.app
         run: app/build.sh "$RUNNER_TEMP/out"
+      - name: Build again with the newest Xcode on the runner (newer Swift is stricter)
+        run: |
+          NEWEST="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          echo "Using $NEWEST"
+          DEVELOPER_DIR="$NEWEST/Contents/Developer" xcrun swiftc --version
+          DEVELOPER_DIR="$NEWEST/Contents/Developer" app/build.sh "$RUNNER_TEMP/out-newest"
       - name: Check the app bundle
         run: |
           APP="$RUNNER_TEMP/out/Reeisawake.app"
