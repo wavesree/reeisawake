@@ -119,8 +119,8 @@ input{min-height:46px;border-radius:12px;border:2px solid var(--line);padding:0 
 <dialog id="setup">
   <h2>Link your Mac</h2>
   <p class="small">This remote talks to your Mac through ntfy, the same way your phone alerts do. Your details stay only in this browser on this phone.</p>
-  <label>Topic name<input id="topic" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="reeisawake-…"></label>
-  <p class="small">On your Mac, run <code>reeisawake config</code> and copy the long <b>topic</b> value. Treat it like a password.</p>
+  <label>Pairing link or topic<input id="topic" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="paste the link from Pair phone"></label>
+  <p class="small">On your Mac, open 👀 → Pair phone → Copy link, and paste it here (AirDrop or Notes work). Or scan the QR code. Treat it like a password.</p>
   <label>Server<input id="server" value="https://ntfy.sh" autocapitalize="off" spellcheck="false"></label>
   <label>Access token (only if you set one)<input id="token" type="password" autocomplete="off"></label>
   <div class="row"><button class="b plain" id="cancel">Cancel</button><button class="b mint" id="save">Save</button></div>
@@ -232,7 +232,9 @@ $('refresh').addEventListener('click', refresh);
 $('setupBtn').addEventListener('click', ()=>{ $('topic').value=cfg.topic; $('server').value=cfg.server; $('token').value=cfg.token; $('setup').showModal(); });
 $('cancel').addEventListener('click', ()=>$('setup').close());
 $('save').addEventListener('click', ()=>{
-  cfg = {topic:$('topic').value.trim(), server:$('server').value.trim()||'https://ntfy.sh', token:$('token').value.trim()};
+  let tp = $('topic').value.trim(), sv = $('server').value.trim()||'https://ntfy.sh';
+  const hi = tp.indexOf('#'); if (hi >= 0) { const h = new URLSearchParams(tp.slice(hi+1)); tp = h.get('t') || tp; if (h.get('s')) sv = h.get('s'); }
+  cfg = {topic:tp, server:sv, token:$('token').value.trim()};
   Object.entries(cfg).forEach(([k,v])=>store.set(k,v));
   $('setup').close(); toast('Saved'); refresh();
 });
