@@ -50,6 +50,7 @@ Item "PANIC: deny all, lock, sleep" @("panic")
 Item "Step-by-step guide" @("guide")
 Item "Report a problem" @("support")
 Item "Feedback (we're in user testing)" @("feedback")
+Item "What's new" @("whats-new")
 [void]$menu.Items.Add("-")
 $quit = $menu.Items.Add("Quit"); $quit.add_Click({ $icon.Visible = $false; [System.Windows.Forms.Application]::Exit() })
 $icon.ContextMenuStrip = $menu

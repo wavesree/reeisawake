@@ -530,6 +530,7 @@ struct Panel: View {
                     Button("📖 Step-by-step guide") { m.act(["guide"]) }
                     Button("🐞 Report a problem") { m.act(["support"]) }
                     Button("⭐ Rate it (we're in user testing)") { m.act(["feedback"]) }
+                    Button("🆕 What's new") { m.act(["whats-new"]) }
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()

@@ -5,6 +5,12 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
+
+## 1.0.4
+
+- After an update, Reeisawake shows one short note about what changed. It never shows on a fresh install, and never twice. You can open it again from 👀 → ❓ Help → 🆕 What's new, or with `reeisawake whats-new`.
+- The website shows a proper picture and description when its link is shared on LinkedIn and other sites.
+- The setup guide has a 35-second video of the whole Mac setup, with captions.
 ## 1.0.3
 
 - User testing: a ⭐ Feedback button in the menu bar app, the SwiftBar menu and the Windows tray, and a new `reeisawake feedback` command. They open a short GitHub form with the version filled in.

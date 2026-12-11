@@ -73,6 +73,7 @@ details ol,details ul,details p{color:var(--mute);max-width:72ch}details li{marg
 .cards i{font-style:normal;font-size:28px}
 footer{background:var(--deep);color:#d4c8e2;padding:28px max(5vw,16px);font-size:14px}
 [hidden]{display:none!important}
+.vid{margin:0 0 2rem}.vid video{width:100%;border-radius:14px;display:block;background:#07080c;box-shadow:0 10px 30px rgba(0,0,0,.25)}.vid figcaption{font-size:.9rem;opacity:.75;margin-top:.5rem}
 </style>
 </head>
 <body>
@@ -88,6 +89,7 @@ footer{background:var(--deep);color:#d4c8e2;padding:28px max(5vw,16px);font-size
 </div></header>
 
 <section class="band steps" id="steps"><div class="wrap">
+<figure class="vid" data-for="mac"><video controls playsinline preload="none" poster="setup.jpg" width="1280" height="720"><source src="setup.mp4" type="video/mp4"><track kind="captions" src="setup.vtt" srclang="en" label="English"></video><figcaption>The whole setup in 35 seconds. The steps below go through it slowly.</figcaption></figure>
 <ol class="st" data-for="mac">
   <li><h3>Get your Mac ready</h3>
     <p>You need macOS 13 or newer and the Claude desktop app. You also need Apple's free developer tools (they give your Mac Python and can build the menu bar app). Open <b>Terminal</b> (press <kbd>⌘</kbd> + <kbd>Space</kbd>, type Terminal, press Enter) and paste:</p>
@@ -234,7 +236,7 @@ let saved=null;try{saved=localStorage.getItem('rw-theme')}catch(e){}
 setT(saved||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
 tb.addEventListener('click',()=>setT(root.dataset.theme==='dark'?'light':'dark'));
 const btns=[...document.querySelectorAll('.os button')];
-const show=os=>{btns.forEach(b=>b.setAttribute('aria-pressed',b.dataset.os===os));document.querySelectorAll('ol.st').forEach(o=>o.hidden=o.dataset.for!==os)};
+const show=os=>{btns.forEach(b=>b.setAttribute('aria-pressed',b.dataset.os===os));document.querySelectorAll('[data-for]').forEach(o=>o.hidden=o.dataset.for!==os)};
 btns.forEach(b=>b.addEventListener('click',()=>show(b.dataset.os)));
 if(/Win/.test(navigator.platform||navigator.userAgent))show('win');
 document.querySelectorAll('.term .copy').forEach(b=>b.addEventListener('click',async()=>{

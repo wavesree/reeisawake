@@ -40,7 +40,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -3036,6 +3036,12 @@ class Daemon:
         with open(HEARTBEAT, "w") as f:
             f.write(iso())
         t = now()
+        if not getattr(self, "_news_checked", False):
+            self._news_checked = True
+            try:
+                whats_new_check(t)
+            except Exception as e:
+                log("whats new check failed: %s" % e)
         if t - getattr(self, "_fb_checked", 0) > 3600:
             self._fb_checked = t
             try:
@@ -3908,6 +3914,7 @@ def cmd_menubar(_args):
     act("📄 Weekly security report (PDF)", "weekly-report", "--open")
     act("⬆️ Update Reeisawake", "update")
     act("⭐ Feedback (we're in user testing)", "feedback")
+    act("🆕 What's new in %s" % VERSION, "whats-new")
     act("🆘 Get help (step-by-step guide)", "guide")
     act("🐞 Report a problem", "support")
     act("🔒 Check audit log", "audit", "verify", terminal=True)
@@ -4165,6 +4172,70 @@ def _open_link(link):
         pass
 
 
+NEWS_STATE = os.path.join(STATE, "news.json")
+CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
+# Short, plain notes shown once after an update. Newest first. Keep each line short.
+WHATS_NEW = {
+    "1.0.4": [
+        "What's new: this note, shown once after each update",
+        "Link previews: the website now shows a proper picture when shared",
+    ],
+    "1.0.3": [
+        "❓ Help menu: step-by-step guide, report a problem, rate the app",
+        "Settings buttons now show their answer where you can see it",
+        "Settings shows if the Claude app is connected",
+    ],
+}
+
+
+def _audit_started():
+    """When this Mac's audit log began (0 if there is none). Tells a new install from an update."""
+    try:
+        with open(AUDIT, "rb") as f:
+            first = f.readline().decode("utf-8", "replace")
+        ts = json.loads(first).get("ts", "")
+        return time.mktime(time.strptime(ts[:19], "%Y-%m-%dT%H:%M:%S"))
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
+def whats_new_lines(version=None):
+    return WHATS_NEW.get(version or VERSION, [])
+
+
+def whats_new_check(t=None):
+    """After an update, one short Mac notification about what changed. Never on a fresh install, never twice."""
+    t = now() if t is None else t
+    st = read_json(NEWS_STATE, {}) or {}
+    seen = st.get("seen")
+    if seen == VERSION:
+        return False
+    started = _audit_started()
+    fresh = seen is None and (not started or t - started < 3600)
+    write_json(NEWS_STATE, {"seen": VERSION, "at": t})
+    lines = whats_new_lines()
+    if fresh or not lines:
+        return False
+    body = " · ".join(lines[:2]) + ". More: 👀 → What's new"
+    if IS_WINDOWS:
+        log("whats new: " + body)
+    else:
+        mac_notification("👀 Reeisawake updated to %s" % VERSION, body)
+    audit("whats_new_shown", version=VERSION)
+    return True
+
+
+def cmd_whats_new(_args):
+    """Shows what changed in this version, and opens the full change list."""
+    print("What's new in Reeisawake %s\n" % VERSION)
+    lines = whats_new_lines()
+    for line in lines or ["Small fixes and improvements."]:
+        print("  • " + line)
+    print("\nEvery change: %s\n" % CHANGELOG_URL)
+    _open_link(CHANGELOG_URL)
+    return 0
+
+
 def cmd_guide(_args):
     """Opens the step-by-step guide and the fixes for common problems."""
     print("Step-by-step guide and fixes for common problems:\n\n  %s\n" % GUIDE_URL)
@@ -4357,7 +4428,7 @@ COMMANDS = {
     "compliance": cmd_compliance, "score": cmd_score, "export": cmd_export, "attack-layer": cmd_attack_layer,
     "datamap": cmd_datamap, "sovereign": cmd_sovereign, "achievements": cmd_achievements,
     "story": lambda a: print(story_text()) or 0,
-    "ask": cmd_ask, "feedback": cmd_feedback, "guide": cmd_guide, "support": cmd_support, "mcp": cmd_mcp, "setup-mcp": cmd_setup_mcp, "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
+    "ask": cmd_ask, "feedback": cmd_feedback, "guide": cmd_guide, "whats-new": cmd_whats_new, "support": cmd_support, "mcp": cmd_mcp, "setup-mcp": cmd_setup_mcp, "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
 }
 
 USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use Claude from your phone.
@@ -4370,6 +4441,7 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake feedback          rate Reeisawake and suggest improvements (it's in user testing)
   reeisawake guide             open the step-by-step guide and fixes for common problems
   reeisawake support           copy a health report (no secrets) and open the problem form
+  reeisawake whats-new         what changed in this version
   reeisawake screen on|off     keep the screen on while the lid is open
   reeisawake lock              lock the screen now
   reeisawake schedule add mon-fri 08:00 16:00   stay awake on a schedule (also: list, remove N, clear)

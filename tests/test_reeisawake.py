@@ -1163,3 +1163,34 @@ class TestHelpAndMcp(Base):
     def test_guide_and_support_commands_exist(self):
         self.assertIn("guide", self.r.COMMANDS)
         self.assertIn("support", self.r.COMMANDS)
+
+
+class TestWhatsNew(Base):
+    def test_fresh_install_is_silent(self):
+        R = self.r; shown = []
+        R.mac_notification = lambda *a, **k: shown.append(a)
+        self.assertFalse(R.whats_new_check(R.now()))
+        self.assertEqual(shown, [])
+        self.assertEqual(R.read_json(R.NEWS_STATE, {})["seen"], R.VERSION)
+
+    def test_update_shows_once(self):
+        R = self.r; shown = []
+        R.mac_notification = lambda *a, **k: shown.append(a)
+        R.write_json(R.NEWS_STATE, {"seen": "1.0.2"})
+        self.assertTrue(R.whats_new_check(R.now()))
+        self.assertFalse(R.whats_new_check(R.now()))
+        self.assertEqual(len(shown), 1)
+        self.assertIn(R.VERSION, shown[0][0])
+
+    def test_existing_user_without_state_sees_it(self):
+        R = self.r; shown = []
+        R.mac_notification = lambda *a, **k: shown.append(a)
+        R.audit("installed")
+        self.assertTrue(R.whats_new_check(R.now() + 2 * 86400))
+        self.assertEqual(len(shown), 1)
+
+    def test_every_version_note_is_short(self):
+        for v, lines in self.r.WHATS_NEW.items():
+            self.assertTrue(1 <= len(lines) <= 4, v)
+            for l in lines:
+                self.assertLessEqual(len(l), 80, l)
