@@ -1111,3 +1111,17 @@ class TestNtfyStream(Base):
         with mock.patch.object(self.r.urllib.request, "urlopen", fake_urlopen):
             self.r.ntfy_listener(Stop())
         self.assertGreaterEqual(waits[0], 60)
+
+
+class TestIntegrityDuringInstall(Base):
+    def test_no_alert_while_installing(self):
+        calls = []
+        g = self.r.Guard()
+        with mock.patch.object(self.r, "integrity_check", lambda: calls.append(1) or ["changed"]), \
+             mock.patch.object(self.r, "notify", lambda *a, **k: None):
+            open(os.path.join(self.r.BASE, ".installing"), "w").close()
+            g.integrity(self.r.load_config(), 0)
+            self.assertEqual(calls, [])
+            os.remove(os.path.join(self.r.BASE, ".installing"))
+            g.integrity(self.r.load_config(), 0)
+            self.assertEqual(calls, [1])

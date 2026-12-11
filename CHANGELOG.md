@@ -3,6 +3,12 @@
 All notable changes to Reeisawake. Versions follow [semantic versioning](https://semver.org).
 
 
+
+## 1.0.2
+
+- Phone remote, dark mode: the "Ready for Claude" row and the status boxes are readable now, and long values no longer spill into the next box.
+- Phone remote: recent activity shows plain words ("Saved file fingerprint", "Setup finished") instead of internal names.
+- Fixed: updating could send a false "Reeisawake was changed" integrity alert. The installer now tells the service it is installing, and the check waits until the new fingerprint is saved.
 ## 1.0.1
 
 - Fixed: the phone remote could fail with "too many messages" (HTTP 429). The Mac now listens to ntfy over one long-lived streaming connection instead of asking every 3 seconds, which went over ntfy.sh's per-connection limit and blocked the phone on the same Wi-Fi too. It also waits longer before retrying if ntfy says "too many requests".

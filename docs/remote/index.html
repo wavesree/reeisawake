@@ -36,7 +36,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--rose);outline-o
 <style>
 header{display:flex;align-items:center;gap:10px}
 header h1{font-size:22px;flex:1}
-.ready{margin-top:10px;padding:9px 12px;border-radius:12px;font-size:14px;font-weight:600}.ready.ok{background:var(--mint,#d6f5e0);color:#1d3a28}.ready.no{background:var(--pink,#ffd6e3);color:#4a1d2c}
+.ready{margin-top:10px;padding:9px 12px;border-radius:12px;font-size:14px;font-weight:600}.ready.ok{background:light-dark(#d6f5e1,rgba(89,211,139,.18));color:var(--ink);border:1px solid light-dark(#b9e8c9,rgba(89,211,139,.35))}.ready.no{background:light-dark(#ffdce8,rgba(255,143,181,.18));color:var(--ink);border:1px solid light-dark(#f6bfd2,rgba(255,143,181,.35))}
 .icon-btn{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-size:18px}
 </style>
 <header>
@@ -54,8 +54,9 @@ header h1{font-size:22px;flex:1}
 .bar{height:14px;border-radius:7px;background:rgba(255,255,255,.55);overflow:hidden}
 .bar i{display:block;height:100%;width:0;border-radius:7px;background:#59d38b;transition:width .6s}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:14px}
-.facts div{display:flex;justify-content:space-between;gap:6px;background:rgba(255,255,255,.45);border-radius:10px;padding:6px 10px}
-.facts div b{white-space:nowrap}
+.facts div{display:flex;justify-content:space-between;align-items:center;gap:6px;background:light-dark(rgba(255,255,255,.55),rgba(255,255,255,.07));border:1px solid light-dark(transparent,rgba(255,255,255,.08));border-radius:10px;padding:7px 10px}
+.facts div span{color:var(--mute)}
+.facts div b{text-align:right;overflow-wrap:anywhere}
 .small{font-size:13px;color:var(--mute)}
 .pending{display:none;background:var(--butter);border-radius:16px;padding:12px;gap:10px}
 .pending.on{display:grid}
@@ -194,7 +195,7 @@ function show(s){
     rd.textContent = s.ready ? '✅ Ready for Claude on your phone' : '⚠️ Not ready: ' + (s.ready_problems || []).join(', ');
   } else rd.hidden = true;
   const facts = [['Lid', s.lid_closed ? 'closed' : 'open'], ['Claude app', s.claude_app_open ? 'open' : 'closed'],
-    ['Stay awake', s.stay], ['Screen on', s.screen_on ? 'yes' : 'no'], ['Heat', s.heat ? 'hot!' : 'fine'],
+    ['Stay awake', String(s.stay||'off').replace(/,? until you stop it/,'')], ['Screen on', s.screen_on ? 'yes' : 'no'], ['Heat', s.heat ? 'hot!' : 'fine'],
     ['Network', s.trusted_networks ? (s.network_trusted ? 'trusted' : 'unknown') : 'any']];
   if (s.schedules && s.schedules.length) facts.push(['Schedule', s.schedule_active ? 'active' : 'not now']);
   $('facts').innerHTML = facts.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
@@ -204,9 +205,17 @@ function show(s){
   const names = {daemon_start:'Reeisawake started',awake_start:'Started keeping awake',awake_stop:'Let the Mac sleep',lid_closed:'Lid closed',lid_opened:'Lid opened',
     stay_on:'Stay awake on',stay_off:'Stay awake off',screen_locked:'Screen locked',claude_app_reopened:'Claude app reopened',offline:'Went offline',
     back_online:'Back online',battery_warning:'Low battery warning',paused:'Paused',resumed:'Resumed',sleep_now:'Sleep now',task_done:'Claude Code task done',
-    risky_command:'Risky command caught',phone_answer:'You answered a request',screen_on:'Screen kept on',screen_off:'Screen can turn off',update:'Updated'};
+    risky_command:'Risky command caught',phone_answer:'You answered a request',screen_on:'Screen kept on',screen_off:'Screen can turn off',update:'Updated',
+    update_failed:'Update failed',integrity_recorded:'Saved file fingerprint',integrity_alert:'Files changed',welcome_done:'Setup finished',panic:'Panic',unpanic:'Panic turned off',
+    honeytoken:'Honeytoken touched',injection_alert:'Prompt injection caught',network_alert:'Network attack alert',usb_alert:'New USB device',risky_command_blocked:'Risky command blocked',
+    approval_requested:'Asked for your approval',approval_timeout:'Request timed out',approval_auto_denied:'Request denied (you were away)',mfa_enabled:'MFA on',mfa_disabled:'MFA off',mfa_failed:'Wrong MFA code',
+    task_start:'Claude Code task started',weekly_report:'Weekly report sent',morning_recap:'Morning recap sent',pairing_enabled:'Phone paired',achievement:'New achievement',
+    watchdog_restored_sleep:'Watchdog restored sleep',wifi_reconnect:'Wi-Fi reconnected',stuck_alert:'Stuck task alert',stuck_released:'Stuck task released',security_score:'Security score checked',
+    schedule_added:'Schedule added',sovereign_mode:'Sovereign mode changed',network_trusted:'Network trusted',claude_app_mode:'Claude app mode changed',honeytokens_created:'Honeytokens set up',
+    mcp_call:'AI app used a tool',mcp_setup:'AI app connected',siem_export:'Log exported',plain_command:'Plain-English command',permission_granted:'Permission granted'};
+  const nice = ev => names[ev] || String(ev||'').replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
   const rec = (s.recent||[]).slice().reverse();
-  $('recent').innerHTML = rec.length ? rec.map(e=>`<li><span>${esc(names[e.event]||e.event)}</span><time>${esc((e.ts||'').slice(11,16))}</time></li>`).join('') : '<li class="small">Nothing yet.</li>';
+  $('recent').innerHTML = rec.length ? rec.map(e=>`<li><span>${esc(nice(e.event))}</span><time>${esc((e.ts||'').slice(11,16))}</time></li>`).join('') : '<li class="small">Nothing yet.</li>';
   $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) + ' · Reeisawake ' + s.version;
 }
 

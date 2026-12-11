@@ -25,6 +25,9 @@ USER_NAME="$(id -un)"
 say "👀 Installing Reeisawake"
 mkdir -p "$BASE/bin" "$BASE/logs" "$AGENTS_DIR"
 chmod 700 "$BASE"
+# Tell the running service an install is in progress, so its integrity check doesn't raise a false alarm.
+touch "$BASE/.installing"
+trap 'rm -f "$BASE/.installing"' EXIT
 install -m 755 "$SRC/reeisawake" "$BIN"
 "$PY" "$BIN" init >/dev/null
 "$PY" "$BIN" config source_dir "$SRC" >/dev/null   # lets the menu bar "Update" button find this folder
@@ -193,6 +196,7 @@ fi
 
 # --- 7. Fingerprint of what was just installed (for the self-integrity check) ------
 "$PY" "$BIN" integrity record || true
+rm -f "$BASE/.installing"
 
 say "🩺 Final check"
 "$PY" "$BIN" doctor || true

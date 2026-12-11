@@ -40,7 +40,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -2212,6 +2212,13 @@ class Guard:
             write_json(GUARD_STATE, g)
 
     def integrity(self, cfg, t):
+        # The installer marks itself while it copies new files; checking then would raise a false alarm.
+        mark = os.path.join(BASE, ".installing")
+        try:
+            if time.time() - os.path.getmtime(mark) < 1200:
+                return
+        except OSError:
+            pass
         probs = integrity_check()
         new = [p for p in probs or [] if p not in self.integrity_alerted]
         if new:
