@@ -4,7 +4,7 @@ Thank you for helping keep Reeisawake safe.
 
 ## How to report
 
-Please **don't open a public issue** for security problems. Use GitHub's private reporting instead: open the **Security** tab of this repository and choose **Report a vulnerability**.
+Please **don't open a public issue** for security problems. Use GitHub's private reporting instead: open the **Security** tab of this repository and choose **Report a vulnerability**. If you can't use GitHub, email **reeisawake@gmail.com** with "SECURITY" in the subject, and don't include working exploit code in the first email.
 
 Please include what you found, the steps to reproduce it, the version (`reeisawake --version`), and what an attacker could do with it.
 
@@ -12,9 +12,10 @@ Please include what you found, the steps to reproduce it, the version (`reeisawa
 
 | Step | Target time |
 |---|---|
-| We confirm we received your report | 3 working days |
-| First assessment and severity (CVSS v4.0) | 10 working days |
-| Fix for a critical or high issue | 30 days |
+| We confirm we received your report | 2 working days |
+| First assessment and severity (CVSS v4.0) | 7 working days |
+| Fix for a critical issue | 14 days |
+| Fix for a high issue | 30 days |
 | Fix for a medium or low issue | 90 days, or the next release |
 
 This is a one-person open-source project, so these are targets, not guarantees. You'll be told if a target will be missed, and you'll be credited in the changelog unless you'd rather not be.
