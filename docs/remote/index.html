@@ -146,9 +146,14 @@ async function send(cmd){
   if(!cfg.topic){ $('setup').showModal(); return false; }
   try{
     const r = await fetch(base()+'-reply',{method:'POST',body:cmd,headers:hdrs()});
-    if(!r.ok) throw new Error(r.status);
+    if(!r.ok) throw new Error('HTTP '+r.status);
     return true;
-  }catch(e){ toast('Could not send. Check your topic and internet.'); return false; }
+  }catch(e){
+    const why = /HTTP 429/.test(e.message) ? 'too many messages, wait a minute' :
+                /HTTP 40[13]/.test(e.message) ? 'the server wants a token (see ⚙️)' :
+                /HTTP/.test(e.message) ? 'server said '+e.message :
+                "can't reach "+cfg.server.replace(/^https?:\/\//,'')+' from this phone';
+    toast('Could not send: '+why+'.'); return false; }
 }
 
 async function refresh(){
