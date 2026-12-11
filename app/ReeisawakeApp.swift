@@ -50,29 +50,31 @@ final class Model: ObservableObject {
     /// Called once, the first time the state loads, so the app can show the welcome guide.
     var onFirstState: ((Model) -> Void)?
     private var loadedOnce = false
-    private var timer: Timer?
-    private var blinkTimer: Timer?
 
     init(live: Bool = true) {
         guard live else { return }
         refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
+        // Task loops instead of Timers: they stay on the main actor, so newer Swift
+        // compilers (strict concurrency) accept them.
+        Task { [self] in
+            while true {
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                self.refresh()
+            }
         }
         scheduleBlink()
     }
 
     /// The eyes blink every few seconds, like a living thing (not while asleep).
     private func scheduleBlink() {
-        blinkTimer = Timer.scheduledTimer(withTimeInterval: Double.random(in: 4...8), repeats: false) { [weak self] _ in
-            Task { @MainActor in
-                guard let self else { return }
+        Task { [self] in
+            while true {
+                try? await Task.sleep(nanoseconds: UInt64(Double.random(in: 4...8) * 1_000_000_000))
                 if self.mood == "awake" || self.mood == "sleepy" {
                     self.blink = true
                     try? await Task.sleep(nanoseconds: 160_000_000)
                     self.blink = false
                 }
-                self.scheduleBlink()
             }
         }
     }
