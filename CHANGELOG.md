@@ -8,7 +8,7 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 ## 1.0.5
 
-A security review of every way data gets into Reeisawake. Each fix has a regression test in `tests/test_security.py`. Known public bypasses of AI-agent command checks were replayed too: 1.0.4 caught 9 of 17, 1.0.5 catches all 17.
+A security review of every way data gets into Reeisawake. Each fix has a regression test in `tests/test_security.py`. Known public bypasses of AI-agent command checks were replayed too: 1.0.4 caught 8 of 17, 1.0.5 catches all 17.
 
 - **Self-protection (T1562.001).** A new rule, `reeisawake-tamper`, treats any attempt by an AI agent to change, read or stop Reeisawake as risky: answering its own approval, reading the settings (MFA secret, tokens), turning features off, stopping the background services, or editing the agent hook settings. Before this, a prompt-injected agent could have approved its own risky command.
 - **Harder to hide a risky command (T1027).** Commands are also checked after undoing simple tricks (`c\url`, `cu''rl`, `"cu"rl`, `${IFS}`, `$'…'`). New patterns catch `bash <(curl …)`, `sh -c "$(curl …)"`, `eval "$(curl …)"` and downloads piped into Python, Perl, Ruby, Node or PHP. A shell script an agent writes is checked before it is saved.
