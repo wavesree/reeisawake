@@ -6,6 +6,25 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
+## 1.0.5
+
+A security review of every way data gets into Reeisawake. Each fix has a regression test in `tests/test_security.py`. Known public bypasses of AI-agent command checks were replayed too: 1.0.4 caught 9 of 17, 1.0.5 catches all 17.
+
+- **Self-protection (T1562.001).** A new rule, `reeisawake-tamper`, treats any attempt by an AI agent to change, read or stop Reeisawake as risky: answering its own approval, reading the settings (MFA secret, tokens), turning features off, stopping the background services, or editing the agent hook settings. Before this, a prompt-injected agent could have approved its own risky command.
+- **Harder to hide a risky command (T1027).** Commands are also checked after undoing simple tricks (`c\url`, `cu''rl`, `"cu"rl`, `${IFS}`, `$'…'`). New patterns catch `bash <(curl …)`, `sh -c "$(curl …)"`, `eval "$(curl …)"` and downloads piped into Python, Perl, Ruby, Node or PHP. A shell script an agent writes is checked before it is saved.
+- **Fail closed.** If the safety check itself crashes on a risky command, Claude Code now asks you, and other agents are stopped. Before, the command ran.
+- **MFA brute-force lock (T1110).** 5 wrong codes in 15 minutes lock allowing from the phone for 30 minutes and alert you. Deny still works.
+- **Cancel a leaked phone link (T1078).** `reeisawake remote reset`, or 🔁 New link in the pairing window, makes a new secret link. The old one stops working within a minute.
+- **Indirect command execution (T1202).** A new rule, `indirect-exec`, catches programs hidden in another tool's options (`rg --pre`, `tar --checkpoint-action=exec`, `git -c core.sshCommand`, ssh `ProxyCommand`, `zip -TT`) and code that downloads and runs itself (`exec(urlopen(…))`). Planting a project `.mcp.json` is now covered by self-protection, after CVE-2025-59536.
+- **Found by fuzzing.** Reeguard's mutation fuzzer turned the known bypasses into 482 new variants and found 63 that got through, using 6 tricks: hex-encoded names (`$'\x63url'`), reversed text piped into a shell (`| rev | sh`), `xargs`, `$(printf rm)`, commands split across variables (`a=cu;b=rl;$a$b`) and full paths (`/usr/bin/curl`). All 6 are now undone before matching, and a new rule, `pipe-into-shell`, flags any text piped into a shell. A rerun finds no real bypass.
+- **Whole scripts are checked.** A risky line can no longer hide after the first 20 KB of a script an agent writes.
+- **No slow patterns (ReDoS, CWE-1333).** Every check stays under a second on a 2 MB crafted input.
+- **https only.** Reeisawake's web requests refuse anything but `https://` and addresses with line breaks, which also rules out the `data:` URL header injection in Python's urllib (CVE-2025-15282).
+- **Self-hosting guide** now asks for ntfy v2.38.4 or newer, because of CVE-2026-39087 and two web push advisories.
+- **Honeytokens** are now caught through globs (`~/Secrets*/`) and split spellings, and reading one also marks the session as unsafe.
+- **Phone input.** `/stay inf`, `nan` or negative hours are refused instead of breaking the Telegram listener, and one bad message no longer stops the others.
+- **Phone remote page.** A Content Security Policy, no referrer, and only `https://` alert servers, from a link or typed in. The ntfy setup also requires `https://`.
+
 ## 1.0.4
 
 - After an update, Reeisawake shows one short note about what changed. It never shows on a fresh install, and never twice. You can open it again from 👀 → ❓ Help → 🆕 What's new, or with `reeisawake whats-new`.

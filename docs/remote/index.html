@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cqYb1jtlD+c8ubUpi9tb4BTDaC9qRX3G6ZJhouzKwYo='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reeisawake Remote</title>
 <meta name="claude:search" content="Phone remote for Reeisawake: big buttons to keep a Mac awake, put it to sleep, lock it or answer Claude Code requests, plus a live status card with battery, Claude app and recent activity. Pastel light and dark design, works as a home-screen app. Like a smart-home remote control for a laptop.">
@@ -133,9 +135,12 @@ input{min-height:46px;border-radius:12px;border:2px solid var(--line);padding:0 
 {
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem('rw-'+k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem('rw-'+k,v)}catch(e){}}};
+const okServer = v => /^https:\/\/[A-Za-z0-9.-]+(:\d+)?\/?$/.test(v||'');
+const okTopic = v => /^[A-Za-z0-9_-]{8,64}$/.test(v||'');
 let cfg = {topic:store.get('topic'), server:store.get('server')||'https://ntfy.sh', token:store.get('token')};
+if (!okServer(cfg.server)) cfg.server = 'https://ntfy.sh';
 // A private link from "reeisawake remote" carries the topic after #, read once, then removed from the address bar.
-{const h=new URLSearchParams(location.hash.slice(1)); if(h.get('t')){cfg.topic=h.get('t'); if(h.get('s')) cfg.server=h.get('s');
+{const h=new URLSearchParams(location.hash.slice(1)); if(okTopic(h.get('t')) && (!h.get('s') || okServer(h.get('s')))){cfg.topic=h.get('t'); cfg.server=h.get('s')||'https://ntfy.sh';
  store.set('topic',cfg.topic); store.set('server',cfg.server); try{history.replaceState(null,'',location.pathname)}catch(e){}}}
 let last = null;
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -234,6 +239,8 @@ $('cancel').addEventListener('click', ()=>$('setup').close());
 $('save').addEventListener('click', ()=>{
   let tp = $('topic').value.trim(), sv = $('server').value.trim()||'https://ntfy.sh';
   const hi = tp.indexOf('#'); if (hi >= 0) { const h = new URLSearchParams(tp.slice(hi+1)); tp = h.get('t') || tp; if (h.get('s')) sv = h.get('s'); }
+  if (!okTopic(tp)) { toast('That topic or link looks wrong'); return; }
+  if (!okServer(sv)) { toast('Server must start with https://'); return; }
   cfg = {topic:tp, server:sv, token:$('token').value.trim()};
   Object.entries(cfg).forEach(([k,v])=>store.set(k,v));
   $('setup').close(); toast('Saved'); refresh();

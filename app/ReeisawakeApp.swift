@@ -115,9 +115,9 @@ final class Model: ObservableObject {
         }
     }
 
-    func loadPairLink() {
+    func loadPairLink(new: Bool = false) {
         Task {
-            let out = await CLI.run(["pair", "--json"])
+            let out = await CLI.run(new ? ["pair", "--new", "--json"] : ["pair", "--json"])
             if let data = out.data(using: .utf8),
                let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                let link = obj["link"] as? String {
@@ -295,6 +295,12 @@ struct PairView: View {
                 }
                 Button("Send to Telegram too") { m.act(["remote"]) }
             }
+            Button("🔁 New link (old one stops working)") {
+                m.pairLink = ""
+                m.loadPairLink(new: true)
+            }
+            .font(.caption)
+            .help("Use this if someone else may have your link or QR code. Scan the new code on your phone afterwards.")
         }
         .padding(compact ? 0 : 20)
         .frame(width: compact ? nil : 380)
