@@ -19,6 +19,8 @@ Reeisawake's phone alerts can go through the free public server `ntfy.sh`. That'
      binwiederhier/ntfy serve
    ```
 
+   Use ntfy **v2.38.4 or newer**, and update it regularly (`docker pull binwiederhier/ntfy`, then recreate the container). Older versions have published flaws: CVE-2026-39087 (server-side request forgery, fixed in 2.22.0), a web push allow-list bypass (fixed in 2.38.3) and a missing authorization check on web push subscriptions (fixed in 2.38.4). Check the [ntfy releases](https://github.com/binwiederhier/ntfy/releases) for newer advisories.
+
 2. **Turn on HTTPS.** Put it behind a reverse proxy such as Caddy, which gets a free certificate for you, or follow the TLS section of the ntfy docs. Reeisawake only accepts `https://` addresses.
 
 3. **Lock it down.** In `/etc/ntfy/server.yml`, set `auth-default-access: deny-all` and create a user and an access token. Only someone with the token can then read or send messages.

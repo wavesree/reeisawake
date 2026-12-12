@@ -40,7 +40,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.4"
+VERSION = "1.0.5"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -242,9 +242,12 @@ def redact(text):
 # ---------------------------------------------------------------------------
 DANGER_RULES = [
     ("wipe-home-or-root",
-     r"\brm\s+(?:-\S+\s+)*-\S*[rR]\S*\s+(?:-\S+\s+)*(?:/\*?|~/?\*?|\$HOME/?\*?|\"\$HOME\"/?\*?|\.\./?\*?)(?=$|[\s;&|])",
+     r"\brm\s+(?:-\S+\s+)*-\S*[rR]\S*\s+(?:-\S+\s+)*(?:/\*?|~/?\*?|\$HOME/?\*?|\"\$HOME\"/?\*?|\.\./?\*?)(?=$|[\s;&|'\")\]])",
      "Deletes your whole home folder or disk", "T1485 Data Destruction"),
-    ("pipe-to-shell", r"\b(?:curl|wget)\b[^|;&]*\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b",
+    ("pipe-to-shell",
+     r"\b(?:curl|wget|fetch)\b[^|;&]*\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k|fi)?sh|python[\d.]*|perl|ruby|node|php|osascript)\b"
+     r"|(?:(?:ba|z|da|k)?sh|source|\.)\s+<\(\s*(?:curl|wget)\b"
+     r"|\b(?:(?:ba|z|da|k)?sh\s+-c|eval)\s+[\"']?\$\(\s*(?:curl|wget)\b",
      "Downloads a script from the internet and runs it straight away", "T1105 Ingress Tool Transfer"),
     ("decode-and-run", r"\bbase64\s+(?:-d|--decode|-D)\b[^;]*\|\s*(?:ba|z)?sh\b",
      "Decodes hidden code and runs it", "T1027 Obfuscated Files or Information"),
@@ -276,6 +279,27 @@ DANGER_RULES = [
      r"\bcsrutil\s+disable\b|\bspctl\s+--master-disable\b|\bxattr\s+-[a-z]*d[a-z]*\s+com\.apple\.quarantine\b"
      r"|\bsocketfilterfw\b.*--setglobalstate\s+off",
      "Turns off a macOS security protection", "T1562.001 Disable or Modify Tools"),
+    ("reeisawake-tamper",
+     r"\.reeisawake(?:/(?!bin/reeisawake\b)|(?=$|[\s'\";&|)]))|\bREEISAWAKE_HOME\b"
+     r"|\breeisawake(?:\.cmd)?\s+(?:allow|deny|unpanic|config|mfa|honeytoken|remove-hooks|setup-hooks|release|pause"
+     r"|sovereign|claude-app|trust-network|networks|integrity|setup|init|setup-mcp|pair|remote)\b"
+     r"|\bdev\.reeisawake\.|\b(?:pkill|killall|kill)\b[^;&|]*(?i:reeisawake)|\blaunchctl\s+(?:bootout|unload|remove|disable|kill)\b"
+     r"|\.claude/settings(?:\.local)?\.json|(?:^|[/\s'\"])\.mcp\.json\b|\.grok/(?:settings|hooks)|claude_desktop_config\.json"
+     r"|/etc/sudoers",
+     "Changes, reads or stops Reeisawake itself, its settings or the agent hooks", "T1562.001 Disable or Modify Tools"),
+    ("pipe-into-shell",
+     r"\|\s*(?:sudo\s+)?(?:env\s+)?(?:ba|z|da|k|fi)?sh\b(?!\s+-n\b)(?!\w)|\|\s*(?:sudo\s+)?(?:source|\.)\s+/dev/stdin"
+     r"|\|\s*xargs\b[^;&|\n]*\b(?:rm|curl|wget|sh|bash|zsh|chmod|chown|git|rg|eval|python[\d.]*|perl|ruby|node|dd|tar)\b",
+     "Pipes generated text into a shell (or a dangerous program), so what really runs is hidden",
+     "T1059.004 Unix Shell"),
+    ("indirect-exec",
+     r"\brg\b[^;&|\n]*\s--pre(?:=|\s)|--checkpoint-action\s*=?\s*exec|--to-command\b|--use-compress-program\b"
+     r"|\bgit\b[^;&|\n]*\s-c\s*['\"]?core\.(?:pager|sshCommand|fsmonitor|hooksPath|editor|gitProxy)\b"
+     r"|\bgit\s+config\b[^;&|\n]*\bcore\.(?:sshCommand|fsmonitor|hooksPath|pager|gitProxy)\b|\bGIT_SSH_COMMAND\s*="
+     r"|\b(?:ProxyCommand|LocalCommand)\b|\bzip\b[^;&|\n]*\s-TT\b"
+     r"|\b(?:exec|eval)\s*\([^\n]{0,200}?\b(?:urlopen|requests\.get|urllib|fetch|http\.get|curl|wget)\b",
+     "Runs a hidden program through another tool's option, or runs code it just downloaded",
+     "T1202 Indirect Command Execution"),
     ("history-wipe", r"\bhistory\s+-c\b|>\s*~/\.(?:bash|zsh)_history|\bunset\s+HISTFILE\b",
      "Deletes command history (hides activity)", "T1070.003 Clear Command History"),
 ]
@@ -293,11 +317,71 @@ def tool_text(tool_input):
             parts.append(" ".join(str(x) for x in v))
         elif v:
             parts.append(str(v))
-    for key in ("file_path", "path", "notebook_path", "filePath", "target_file"):
+    for key in ("file_path", "path", "notebook_path", "filePath", "target_file", "pattern", "glob",
+                "source", "destination", "paths", "files"):
         v = tool_input.get(key)
-        if v:
+        if isinstance(v, list):
+            parts.append(" ".join(str(x) for x in v))
+        elif v:
             parts.append(str(v))
+    # A script being written is checked too, so "write a script, then run it" can't hide a risky line.
+    target = str(tool_input.get("file_path") or tool_input.get("path") or "")
+    if re.search(r"\.(?:sh|bash|zsh|command|tool)$", target):
+        for key in ("content", "new_string"):
+            v = tool_input.get(key)
+            if isinstance(v, str):
+                parts.append(v[:2000000])   # the whole script: a risky line can't hide after the first 20 KB
     return "\n".join(parts)
+
+
+def _ansi_c(m):
+    """$'\\x63url' or $'\\143url' -> curl (bash ANSI-C quoting)."""
+    body = m.group(1)
+    body = re.sub(r"\\x([0-9A-Fa-f]{1,2})", lambda x: chr(int(x.group(1), 16)), body)
+    body = re.sub(r"\\u([0-9A-Fa-f]{4})", lambda x: chr(int(x.group(1), 16)), body)
+    body = re.sub(r"\\([0-7]{1,3})", lambda x: chr(int(x.group(1), 8) & 0xFF), body)
+    return body
+
+
+def _expand_vars(t):
+    """a=cu; b=rl; $a$b  ->  curl   (only simple name=word assignments in the same command line)."""
+    assigns = dict(re.findall(r"(?:^|[;&|\s(])([A-Za-z_]\w{0,30})=([^\s;&|`$()'\"]{1,200})", t))
+    if not assigns:
+        return t
+    def sub(m):
+        return assigns.get(m.group(1) or m.group(2), m.group(0))
+    for _ in range(3):
+        t2 = re.sub(r"\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)", sub, t)
+        if t2 == t:
+            break
+        t = t2
+    return t
+
+
+def normalize_command(text):
+    """Undoes tricks that hide a command from pattern matching: c\\url, cu''rl, "cu"rl, ${IFS}, $'\\x63url',
+    $(printf curl), /usr/bin/curl, a=cu;b=rl;$a$b. Found by Reeguard's mutation fuzzing."""
+    t = (text or "")[:2000000]
+    t = t.replace("\u00a0", " ").replace("\t", " ")
+    t = re.sub(r"\$\{?IFS\}?", " ", t)
+    t = re.sub(r"\$'((?:[^'\\]|\\.)*)'", _ansi_c, t)          # $'\\x72m' -> rm, $'rm' -> rm
+    t = re.sub(r"\\(?=[A-Za-z0-9_./~-])", "", t)                 # c\\url -> curl
+    t = t.replace("''", "").replace('""', "")                       # cu''rl -> curl
+    t = re.sub(r"\$\(\s*(?:printf|echo)\s+(?:--\s+)?['\"]?([A-Za-z0-9_./-]{1,40})['\"]?\s*\)", r"\1", t)   # $(printf rm) -> rm
+    t = re.sub(r"`\s*(?:printf|echo)\s+['\"]?([A-Za-z0-9_./-]{1,40})['\"]?\s*`", r"\1", t)
+    t = re.sub(r"(?<![\w.~-])(?:/usr)?(?:/local)?/s?bin/(?=[a-z])", "", t)   # /usr/bin/curl -> curl
+    t = _expand_vars(t)
+    return t
+
+
+def _variants(text):
+    norm = normalize_command(text)
+    unquoted = re.sub(r"[\"']", "", norm)              # "cu"rl -> curl
+    out = [text]
+    for v in (norm, unquoted):
+        if v not in out:
+            out.append(v)
+    return out
 
 
 def get_rules(cfg=None):
@@ -316,12 +400,32 @@ def get_rules(cfg=None):
     return rules
 
 
+PROTECTED_NAMES = (".reeisawake", ".claude", ".ssh", ".aws")   # folders a glob must not sneak into
+
+
+def _glob_hits_protected(variants):
+    """True when a glob like ~/.rees*/ or ~/.cl?ude would open one of the protected folders."""
+    import fnmatch
+    for v in variants:
+        # Split once into words (linear time; a regex search here was quadratic on long input: ReDoS).
+        for tok in re.split(r"[\s/'\";|&()=<>]+", v):
+            if tok.startswith(".") and len(tok) <= 64 and any(c in tok for c in "*?[") \
+                    and any(fnmatch.fnmatchcase(n, tok) for n in PROTECTED_NAMES):
+                return True
+    return False
+
+
 def check_danger(tool_input, cfg=None):
-    text = tool_text(tool_input)
+    variants = _variants(tool_text(tool_input))
     hits = []
     for rid, rx, why, mitre in get_rules(cfg):
-        if rx.search(text):
+        if any(rx.search(v) for v in variants):
             hits.append({"rule": rid, "why": why, "mitre": mitre})
+    off = set((cfg or {}).get("disabled_rules") or [])
+    if "reeisawake-tamper" not in off and not any(h["rule"] == "reeisawake-tamper" for h in hits) \
+            and _glob_hits_protected(variants):
+        hits.append({"rule": "reeisawake-tamper", "mitre": "T1562.001 Disable or Modify Tools",
+                     "why": "Uses a wildcard that reaches Reeisawake's, the agent's or your key folders"})
     return hits
 
 
@@ -488,6 +592,11 @@ def http(url, data=None, headers=None, timeout=15, method=None):
             data.encode() if isinstance(data, str) else data)
         if not isinstance(data, (bytes, str)):
             hdrs.setdefault("Content-Type", "application/json")
+    if not str(url).startswith("https://"):
+        # Only encrypted web requests. Also blocks data:, file: and other schemes urllib would open (CWE-939).
+        raise ValueError("Reeisawake only sends to https:// addresses")
+    if any(c in str(url) for c in "\r\n"):
+        raise ValueError("Bad address")    # no header injection through the address (CWE-93)
     req = urllib.request.Request(url, data=body, headers=hdrs, method=method)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read().decode(errors="replace")
@@ -695,9 +804,15 @@ def submit_answer(rid, verdict, via, code=None):
     if verdict == "allow" and lockdown_active():
         return False
     if verdict == "allow" and (read_json(req_path, {}) or {}).get("mfa"):
+        if mfa_locked():
+            audit("mfa_locked_try", id=rid, via=via)
+            return "mfa_locked"
         if not totp_verify(load_config(), code):
             audit("mfa_failed", id=rid, via=via)
+            if mfa_fail(via):
+                return "mfa_locked"
             return "mfa"
+        mfa_fail_reset()
     try:
         fd = os.open(os.path.join(ANSWERS, rid), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:
@@ -762,6 +877,7 @@ def handle_hook(agent, event, data, cfg=None, away_fn=None):
             out = _response_text(data)
             if honey_hit(cfg, out) and honey_marker(cfg) in out:
                 audit("honeytoken", agent=agent, session=key, tool=tool, how="read", mitre="T1552.001")
+                update_session(key, tainted_until=t + TAINT_MINUTES * 60)
                 notify(cfg, "🍯 Honeytoken read by %s" % name, "%s in %s read one of your fake secrets with %s. "
                        "Something may be trying to steal credentials. (MITRE ATT&CK T1552.001)"
                        % (name, project, tool), priority=5)
@@ -890,9 +1006,23 @@ def cmd_hook(args):
     event = data.get("hook_event_name") or data.get("hookEventName") or event_arg or "Unknown"
     try:
         return handle_hook(agent, event, data)
-    except Exception as e:  # never break the agent because of us
+    except Exception as e:  # never break the agent because of us...
         log("hook error (%s %s): %r" % (agent, event, e))
-        return 0
+        if event != "PreToolUse":
+            return 0
+        # ...but never let a crash wave a risky command through (fail closed).
+        try:
+            hits = check_danger(data.get("tool_input") or data.get("toolInput") or {}, load_config())
+        except Exception:
+            hits = [{"rule": "guard_error"}]
+        if not hits:
+            return 0
+        if agent == "claude":
+            emit({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
+                                         "permissionDecisionReason": "Reeisawake could not finish its safety check"}})
+            return 0
+        sys.stderr.write("Reeisawake could not finish its safety check, so this command was stopped.\n")
+        return 2
 
 
 # ---------------------------------------------------------------------------
@@ -963,7 +1093,15 @@ def stay_active(t=None):
     return until == 0 or (t or now()) < until
 
 
+def valid_hours(hours):
+    """None, or a real number of hours between 0 and 72 (no inf, nan or negatives)."""
+    import math
+    return hours is None or (isinstance(hours, (int, float)) and math.isfinite(hours) and 0 <= hours <= 72)
+
+
 def start_stay(hours=None, via="mac"):
+    if not valid_hours(hours):
+        return "Use a number of hours between 0 and 72, like /stay 4 (0 means until you stop it)."
     cfg = load_config()
     hours = cfg.get("stay_hours", 0) if hours is None else hours
     until = now() + hours * 3600 if hours and hours > 0 else 0
@@ -1127,6 +1265,8 @@ def handle_command(cfg, text, via="phone"):
         res = submit_answer("latest", verdict, via, code=parts[1] if len(parts) > 1 else None)
         if res == "mfa":
             return "🔐 This one is risky, so it needs your code: /allow 123456 (from your authenticator app)."
+        if res == "mfa_locked":
+            return "🔐 Too many wrong codes. Allowing from the phone is locked for 30 minutes. Deny still works."
         if res:
             return "✅ Allowed the latest request." if verdict == "allow" else "❌ Denied the latest request."
         if verdict == "allow" and lockdown_active():
@@ -1217,6 +1357,8 @@ def _ntfy_message(cfg, n, text):
         res = submit_answer(m.group(2).lower(), verdict, "ntfy", code=m.group(3))
         if res == "mfa":
             send_ntfy(cfg, "Reeisawake", "🔐 Needs your code: /allow 123456", priority=3)
+        elif res == "mfa_locked":
+            send_ntfy(cfg, "Reeisawake", "🔐 Too many wrong codes. Allowing is locked for 30 minutes.", priority=3)
         elif res:
             send_ntfy(cfg, "Reeisawake", "✅ Allowed" if verdict == "allow" else "❌ Denied", priority=2)
         elif m.group(2).lower() == "latest":
@@ -1247,6 +1389,10 @@ def ntfy_listener(stop):
         url = "%s/%s-reply/json?since=%s" % (n["server"].rstrip("/"), urllib.parse.quote(n["topic"]), since)
         wait = 1
         try:
+            if not url.startswith("https://") or "\n" in url or "\r" in url:
+                log("ntfy server must be an https:// address; not listening")
+                stop.wait(60)
+                continue
             req = urllib.request.Request(url, headers=ntfy_auth(cfg))
             # ntfy sends a keepalive line about every 45 s, so a 90 s read timeout only fires if the link died.
             with urllib.request.urlopen(req, timeout=90) as r:
@@ -1254,6 +1400,9 @@ def ntfy_listener(stop):
                 for raw in r:
                     if stop.is_set():
                         break
+                    live = load_config()["ntfy"]
+                    if live["topic"] != n["topic"] or live["server"] != n["server"] or not live["enabled"]:
+                        break  # the link was reset: stop listening to the old one straight away
                     try:
                         msg = json.loads(raw.decode(errors="replace"))
                     except ValueError:
@@ -1310,43 +1459,55 @@ def telegram_listener(stop):
             res = tg_api(cfg, "getUpdates", payload, timeout=35)
             for u in res.get("result", []):
                 offset = u["update_id"] + 1
-                if "callback_query" in u:
-                    cq = u["callback_query"]
-                    chat = str(cq.get("message", {}).get("chat", {}).get("id", ""))
-                    if chat != str(t["chat_id"]):
-                        continue  # only YOUR chat can approve
-                    data = cq.get("data", "")
-                    verdict = {"a": "allow", "d": "deny"}.get(data[:1])
-                    ok = verdict and submit_answer(data[2:], verdict, "telegram")
-                    if ok == "mfa":
-                        tg_api(cfg, "answerCallbackQuery", {
-                            "callback_query_id": cq["id"], "show_alert": True,
-                            "text": "🔐 Risky command: send /allow 123456 with your authenticator code."})
-                        continue
-                    tg_api(cfg, "answerCallbackQuery", {
-                        "callback_query_id": cq["id"],
-                        "text": ("✅ Allowed" if verdict == "allow" else "❌ Denied") if ok else "This request expired."})
-                    msg = cq.get("message", {})
-                    if msg.get("message_id"):
-                        tg_api(cfg, "editMessageText", {
-                            "chat_id": chat, "message_id": msg["message_id"],
-                            "text": msg.get("text", "") + "\n\n" + (
-                                ("✅ Allowed" if verdict == "allow" else "❌ Denied") if ok else "⌛ Expired")})
-                elif "message" in u:
-                    m = u["message"]
-                    if str(m.get("chat", {}).get("id", "")) != str(t["chat_id"]):
-                        continue
-                    text = m.get("text", "")
-                    if text.startswith("/"):
-                        reply = handle_command(cfg, text, "telegram")
-                    elif text.strip():
-                        reply = answer_plain(cfg, text, "telegram")   # "keep it awake for 3 hours"
-                    else:
-                        continue
-                    tg_api(cfg, "sendMessage", {"chat_id": t["chat_id"], "text": redact(reply)})
+                try:
+                    _tg_update(cfg, t, u)
+                except Exception as e:  # one bad message must not stop the others
+                    log("telegram message error: %s" % e)
         except Exception as e:
             log("telegram listen error: %s" % e)
             stop.wait(5)
+
+
+def _tg_update(cfg, t, u):
+    if "callback_query" in u:
+        cq = u["callback_query"]
+        chat = str(cq.get("message", {}).get("chat", {}).get("id", ""))
+        if chat != str(t["chat_id"]):
+            return  # only YOUR chat can approve
+        data = cq.get("data", "")
+        verdict = {"a": "allow", "d": "deny"}.get(data[:1])
+        ok = verdict and submit_answer(data[2:], verdict, "telegram")
+        if ok == "mfa_locked":
+            tg_api(cfg, "answerCallbackQuery", {
+                "callback_query_id": cq["id"], "show_alert": True,
+                "text": "🔐 Too many wrong codes. Allowing is locked for 30 minutes."})
+            return
+        if ok == "mfa":
+            tg_api(cfg, "answerCallbackQuery", {
+                "callback_query_id": cq["id"], "show_alert": True,
+                "text": "🔐 Risky command: send /allow 123456 with your authenticator code."})
+            return
+        tg_api(cfg, "answerCallbackQuery", {
+            "callback_query_id": cq["id"],
+            "text": ("✅ Allowed" if verdict == "allow" else "❌ Denied") if ok else "This request expired."})
+        msg = cq.get("message", {})
+        if msg.get("message_id"):
+            tg_api(cfg, "editMessageText", {
+                "chat_id": chat, "message_id": msg["message_id"],
+                "text": msg.get("text", "") + "\n\n" + (
+                    ("✅ Allowed" if verdict == "allow" else "❌ Denied") if ok else "⌛ Expired")})
+    elif "message" in u:
+        m = u["message"]
+        if str(m.get("chat", {}).get("id", "")) != str(t["chat_id"]):
+            return
+        text = m.get("text", "")
+        if text.startswith("/"):
+            reply = handle_command(cfg, text, "telegram")
+        elif text.strip():
+            reply = answer_plain(cfg, text, "telegram")   # "keep it awake for 3 hours"
+        else:
+            return
+        tg_api(cfg, "sendMessage", {"chat_id": t["chat_id"], "text": redact(reply)})
 
 
 def cleanup_state():
@@ -1879,9 +2040,17 @@ def create_honeytokens(cfg):
 def honey_hit(cfg, text):
     if not cfg.get("honeytokens") or not text:
         return False
+    import fnmatch
     marker = honey_marker(cfg)
     folder = os.path.basename(honey_dir(cfg))
-    return bool((marker and marker in text) or re.search(r"(^|[/\s~'\"])%s(/|\b)" % re.escape(folder), text))
+    for v in _variants(text):
+        if (marker and marker in v) or re.search(r"(^|[/\s~'\"])%s(/|\b)" % re.escape(folder), v):
+            return True
+        # A glob that would open the folder, like ~/Secrets*/ or ~/Secrets?backup
+        for m in re.finditer(r"(?:~|\$HOME|\$\{HOME\}|/Users/[^/\s]+)/([^/\s'\";|&]*[*?\[][^/\s'\";|&]*)", v):
+            if fnmatch.fnmatchcase(folder, m.group(1)):
+                return True
+    return False
 
 
 def cmd_honeytoken(args):
@@ -1954,6 +2123,47 @@ def totp(secret_b32, t=None, step=30, digits=6):
     o = h[-1] & 0x0F
     code = (struct.unpack(">I", h[o:o + 4])[0] & 0x7FFFFFFF) % (10 ** digits)
     return str(code).zfill(digits)
+
+
+MFA_MAX_FAILS = 5          # wrong codes allowed in MFA_WINDOW before approvals lock
+MFA_WINDOW = 15 * 60       # seconds
+MFA_LOCK = 30 * 60         # how long approvals stay locked after too many wrong codes
+
+
+def mfa_locked(t=None):
+    g = read_json(GUARD_STATE, {}) or {}
+    return (now() if t is None else t) < g.get("mfa_locked_until", 0)
+
+
+def mfa_fail(via="phone", t=None):
+    """Counts a wrong code. Returns True when this one locks approvals (brute-force guard, T1110)."""
+    t = now() if t is None else t
+    with state_lock():   # two wrong codes at once must both count
+        g = read_json(GUARD_STATE, {}) or {}
+        fails = [x for x in g.get("mfa_fails", []) if t - x < MFA_WINDOW] + [t]
+        g["mfa_fails"] = fails
+        locked = len(fails) >= MFA_MAX_FAILS
+        if locked:
+            g["mfa_locked_until"] = t + MFA_LOCK
+            g["mfa_fails"] = []
+        write_json(GUARD_STATE, g)
+    if locked:
+        audit("mfa_lockout", via=via, minutes=MFA_LOCK // 60, mitre="T1110")
+        try:
+            notify(load_config(), "🔐 Too many wrong codes",
+                   "%d wrong authenticator codes in a row. Allowing risky commands from the phone is locked for "
+                   "%d minutes. If this wasn't you, send /panic. (MITRE ATT&CK T1110)" % (MFA_MAX_FAILS, MFA_LOCK // 60),
+                   priority=5)
+        except Exception as e:
+            log("mfa lockout alert failed: %s" % e)
+    return locked
+
+
+def mfa_fail_reset():
+    g = read_json(GUARD_STATE, {}) or {}
+    if g.get("mfa_fails"):
+        g["mfa_fails"] = []
+        write_json(GUARD_STATE, g)
 
 
 def totp_verify(cfg, code, t=None):
@@ -2243,9 +2453,9 @@ CONTROLS = [
      "sudo may only run 'pmset -a disablesleep 0/1'; nothing else runs as admin.", "Implemented",
      "A.8.2, A.8.18", "PR.AA-05", "T5.2.3, T5.3.4", "5 Access Control", "", "T1548.003"),
     ("RC-02", "Risky-command guard",
-     "16 rules check every AI-agent command; risky ones need your OK or are blocked when you're away.",
+     "19 rules check every AI-agent command, including attempts to switch Reeisawake off; risky ones need your OK or are blocked when you're away.",
      "Implemented", "A.8.16, A.8.19", "DE.CM-09, PR.PS-05", "T3.2.3, T3.1.6", "6 Operation, Systems and Communication Management", "",
-     "T1485, T1105, T1027, T1059.004, T1548.003, T1222.002, T1565, T1552.004, T1552.001, T1555.001, T1048, T1543.001, T1561, T1562.001, T1070.003"),
+     "T1485, T1105, T1027, T1059.004, T1548.003, T1222.002, T1565, T1552.004, T1552.001, T1555.001, T1048, T1543.001, T1561, T1562.001, T1202, T1059.004, T1070.003"),
     ("RC-03", "Human approval from the phone",
      "A person approves or denies each request; quick 'allow latest' works only if exactly one is waiting.",
      "Implemented", "A.5.15, A.8.2", "PR.AA-05", "T5.2.2, T5.3.3", "5 Access Control", "", ""),
@@ -3401,7 +3611,11 @@ def cmd_setup(args):
     if which == "ntfy":
         cmd_init([])
         cfg = load_config()
-        cfg["ntfy"]["server"] = ask("ntfy server", cfg["ntfy"]["server"])
+        srv = ask("ntfy server", cfg["ntfy"]["server"]).strip().rstrip("/")
+        while not re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d+)?", srv):
+            print("Use an https:// address, like https://ntfy.sh or https://ntfy.example.ae (alerts must be encrypted).")
+            srv = ask("ntfy server", "https://ntfy.sh").strip().rstrip("/")
+        cfg["ntfy"]["server"] = srv
         cfg["ntfy"]["token"] = ask("Access token (leave empty for the free public server)", cfg["ntfy"]["token"])
         cfg["ntfy"]["enabled"] = True
         save_config(cfg)
@@ -4176,6 +4390,10 @@ NEWS_STATE = os.path.join(STATE, "news.json")
 CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
 # Short, plain notes shown once after an update. Newest first. Keep each line short.
 WHATS_NEW = {
+    "1.0.5": [
+        "Security review: AI agents can no longer switch Reeisawake off",
+        "5 wrong MFA codes lock approvals, and a leaked phone link can be cancelled",
+    ],
     "1.0.4": [
         "What's new: this note, shown once after each update",
         "Link previews: the website now shows a proper picture when shared",
@@ -4301,8 +4519,22 @@ def feedback_nudge(t=None):
     return True
 
 
-def cmd_remote(_args):
-    """Sends your private phone-remote link to Telegram (and prints it)."""
+def new_remote_topic():
+    """Makes a new secret phone-remote link. The old link stops working at once (within about a minute)."""
+    cfg = load_config()
+    cfg["ntfy"]["topic"] = "reeisawake-" + secrets.token_urlsafe(18).replace("_", "x").replace("-", "y")
+    save_config(cfg)
+    audit("remote_link_reset", mitre="T1078")
+    return cfg
+
+
+def cmd_remote(args):
+    """Sends your private phone-remote link to Telegram (and prints it).
+    reeisawake remote reset: cancels the old link (if it leaked) and makes a new one."""
+    if args and args[0] in ("reset", "new"):
+        new_remote_topic()
+        print("🔁 The old remote link no longer works. Here is the new one. Open it on your phone and add it to "
+              "the Home Screen again. If you get alerts in the ntfy app, subscribe to the new topic there too.\n")
     cfg = ensure_pairing()
     link = remote_link(cfg)
     print("Your private remote link (keep it secret, it works like a password):\n\n  %s\n" % link)
@@ -4321,6 +4553,9 @@ def cmd_pair(args):
     """For the Mac app's QR code: turns pairing on and prints the remote link."""
     cfg = ensure_pairing()
     link = remote_link(cfg)
+    if "--new" in args:
+        new_remote_topic()
+        link = remote_link(load_config())
     if "--json" in args:
         print(json.dumps({"link": link}))
     else:

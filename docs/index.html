@@ -288,7 +288,7 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
   <h2>Built by a security engineer, not just a keep-awake tool</h2>
   <p class="lede">Claude using your Mac while you're away is powerful. It's also risky. Reeisawake adds three layers of protection, so leaving it alone feels safe.</p>
   <div class="grid3">
-    <div class="feat" style="background:#ffd6e4"><h3>🚨 Risky-command guard</h3><p>Every command is checked against 16 rules, each mapped to a MITRE ATT&amp;CK technique. That's the industry's catalogue of attacker behaviour. When you're away, a risky command waits for your phone approval. If nobody approves it, it's blocked.</p></div>
+    <div class="feat" style="background:#ffd6e4"><h3>🚨 Risky-command guard</h3><p>Every command is checked against 19 rules, each mapped to a MITRE ATT&amp;CK technique. That's the industry's catalogue of attacker behaviour. When you're away, a risky command waits for your phone approval. If nobody approves it, it's blocked.</p></div>
     <div class="feat" style="background:#fff1b8"><h3>🙈 Secret redaction</h3><p>API keys, tokens, passwords and private keys become <code>[REDACTED]</code> before anything is sent to your phone or written to the log.</p></div>
     <div class="feat" style="background:#d6f5e1"><h3>🔗 Tamper-evident log</h3><p>Each audit entry stores the SHA-256 fingerprint of the one before it, like a tiny blockchain. If anyone edits or deletes a line, <code>reeisawake audit verify</code> catches it.</p></div>
   </div>
@@ -385,7 +385,7 @@ tr:last-child td{border-bottom:0}td.y{color:#1f9d57;font-weight:800}td.n{color:v
       <tr><td>Awake only when needed</td><td class="n">No, you set a timer</td><td class="y">Claude app open, Stay awake on, or a task running</td></tr>
       <tr><td>Phone approvals</td><td class="n">No</td><td class="y">ntfy + Telegram</td></tr>
       <tr><td>Battery floor and heat guard</td><td class="n">No</td><td class="y">Yes</td></tr>
-      <tr><td>Risky-command guard (MITRE ATT&amp;CK)</td><td class="n">No</td><td class="y">16 rules</td></tr>
+      <tr><td>Risky-command guard (MITRE ATT&amp;CK)</td><td class="n">No</td><td class="y">19 rules</td></tr>
       <tr><td>Tamper-evident audit log</td><td class="n">No</td><td class="y">SHA-256 chain</td></tr>
       <tr><td>Mac app, phone remote and Apple Watch approvals</td><td class="n">No</td><td class="y">Yes</td></tr>
       <tr><td>Lid-open alert and remote lock</td><td class="n">No</td><td class="y">Yes</td></tr>
