@@ -3,7 +3,7 @@
   "specVersion": "1.6",
   "version": 1,
   "metadata": {
-    "component": {"type": "application", "name": "Reeisawake", "version": "1.0.0",
+    "component": {"type": "application", "name": "Reeisawake", "version": "1.0.5",
                   "licenses": [{"license": {"id": "MIT"}}],
                   "authors": [{"name": "Reema A A Awad"}],
                   "externalReferences": [{"type": "vcs", "url": "https://github.com/wavesree/reeisawake"}]}
