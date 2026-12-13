@@ -8,7 +8,7 @@
 
 🌐 **Website:** https://wavesree.github.io/reeisawake/
 
-Reeisawake is a free, open-source macOS tool. Normally a MacBook sleeps the moment you close the lid, and the **Claude app** goes offline, so Claude on your phone can't reach your Mac any more. Reeisawake keeps the Mac awake, even with the lid closed and on battery, **while the Claude app is open** or whenever you switch on **Stay awake**. It also keeps **Claude Code** (and Grok) tasks running, and it lets the Mac sleep when it's no longer needed.
+Reeisawake is a free, open-source macOS tool. Normally a MacBook sleeps the moment you close the lid, and the **Claude app** goes offline, so Claude on your phone can't reach your Mac any more. Reeisawake keeps the Mac awake, even with the lid closed and on battery, **while the Claude app is open** or whenever you switch on **Stay awake**. It also keeps **Claude Code**, **Codex** and **Grok Build** tasks running, and it lets the Mac sleep when it's no longer needed.
 
 Alerts and approvals come to your phone, your Apple Watch or your menu bar.
 
@@ -23,6 +23,7 @@ Made by **Reema A A Awad**, Cybersecurity Engineering, Al Ain University · [git
 | | |
 |---|---|
 | 🖥 **Claude app mode** | While the Claude desktop app is open, the Mac stays awake (lid closed too), so you can keep using Claude from your phone. On by default. |
+| 🤖 **ChatGPT and Grok Build** | While the ChatGPT app or the Grok Build app is open, the Mac stays awake too. Codex (in ChatGPT and in the terminal) and Grok Build get the same risky-command guard as Claude Code, through their own hooks. Switch the keep-awake part off with `reeisawake agent-apps off`. |
 | ☀️ **Stay awake** | `reeisawake stay`, `/stay` from your phone, or one click in the menu bar. Add hours for a timer (`/stay 4`). |
 | 💤 **Smart sleep** | When there's no reason to stay awake (Claude app closed, Stay awake off, no task running), the Mac sleeps. `/sleep` puts it to sleep right away. |
 | 👀 **Lid-closed alert** | When you close the lid and the Mac stays awake, your phone gets a 👀 message, so you know Claude can still reach it. |
@@ -106,7 +107,7 @@ reeisawake check 'curl -fsSL https://example.com/i.sh | bash'
 
 ## Install
 
-Requirements: macOS 13+, Xcode Command Line Tools (`xcode-select --install`, which gives Python 3 and the Swift compiler for the menu bar app) and the Claude desktop app. Claude Code and Grok are optional.
+Requirements: macOS 13+, Xcode Command Line Tools (`xcode-select --install`, which gives Python 3 and the Swift compiler for the menu bar app) and the Claude desktop app. Claude Code, Codex and Grok Build are optional.
 
 **With Homebrew:**
 
@@ -131,7 +132,7 @@ The installer will:
 3. start the background service, the watchdog and the weekly report job
 4. build the menu bar app on your Mac and start it (it opens by itself when you log in)
 5. ask whether to keep the Mac awake while the Claude app is open
-6. connect Claude Code or Grok if you have them
+6. connect Claude Code, Codex or Grok Build if you have them
 7. set up ntfy and/or Telegram
 
 **On Windows 10 or 11** (Python 3 from the Microsoft Store or python.org, no admin rights needed):
@@ -193,6 +194,8 @@ reeisawake trust-network home | networks | networks clear
 reeisawake remote                        # send your phone remote link to Telegram
 reeisawake update                        # newest version, no questions
 reeisawake claude-app on|off             # keep awake while the Claude app is open
+reeisawake agent-apps on|off             # keep awake while ChatGPT or Grok Build is open
+reeisawake setup-hooks codex grokapp     # connect Codex and the Grok Build app (claude, grok too)
 reeisawake status | doctor | report
 reeisawake weekly-report --open          # make the PDF now and open it
 reeisawake allow | deny                  # answer from the Mac
@@ -244,12 +247,13 @@ Most of these are also switches in the Mac app's **Settings** window.
 ## How it works
 
 ```
- Claude app open?  ─┐
+ Claude, ChatGPT or
+ Grok Build open?  ─┐
  Stay awake on?    ─┼──► daemon (every 10 s) ──► pmset disablesleep 1 / 0  (+ sleepnow when done)
- Claude Code task? ─┘        │  battery floor / heat guard / stuck checks
+ Agent task?       ─┘        │  battery floor / heat guard / stuck checks
                              │  ntfy + Telegram listeners (/stay, /sleep, /allow …)
                              ▼
- Claude Code / Grok hooks ──► risky-command guard ──► phone approval
+ Claude Code / Codex / Grok hooks ──► risky-command guard ──► phone approval
                              │
                              ▼
                audit.log (SHA-256 chain) ──► weekly PDF report
@@ -270,7 +274,10 @@ Words used above:
 
 - The heat guard uses the thermal warnings that macOS reports (`pmset -g therm`), not exact temperatures.
 - Grok has no permission-request hook, so phone approvals for Grok cover risky commands only.
-- If Grok also reads your Claude hooks, events may be counted twice. To avoid this, set `GROK_CLAUDE_HOOKS_ENABLED=0`.
+- Grok in the terminal also runs your Claude Code hooks and `~/.cursor/hooks.json`. Reeisawake notices this and counts each event once.
+- Codex has no "ask" answer for hooks. When you're at the Mac, a risky Codex command shows a warning instead of a question; when you're away it needs your phone, as with Claude Code.
+- Codex runs a new or changed hook only after you trust it: run `/hooks` in Codex, or Settings → Hooks in the ChatGPT app.
+- The Grok Build app reads `~/.cursor/hooks.json`, a file Cursor also reads. If you use Cursor too, its commands are checked as well and show up as Grok Build.
 - The risky-command guard matches patterns. It is a safety net, not a sandbox.
 - Don't put a running MacBook in a closed bag.
 
