@@ -145,7 +145,6 @@ fi
 
 # --- 4. Agent hooks (optional) -----------------------------------------------------
 say "🤖 Connecting AI coding agents (optional)"
-"$PY" "$BIN" remove-hooks codex >/dev/null 2>&1 || true   # Codex support was removed
 AGENTS=()
 if [[ -n "$GUIDE" ]]; then
   echo "  The welcome window on your screen lets you connect Claude Code with one switch."
@@ -153,9 +152,15 @@ elif [[ -n "$UPDATE" ]]; then
   # refresh only the agents that are already connected
   grep -qs reeisawake "$HOME/.claude/settings.json" && AGENTS+=(claude)
   grep -qs reeisawake "$HOME/.grok/hooks/reeisawake.json" && AGENTS+=(grok)
+  grep -qs reeisawake "${CODEX_HOME:-$HOME/.codex}/hooks.json" && AGENTS+=(codex)
+  grep -qs reeisawake "$HOME/.cursor/hooks.json" && AGENTS+=(grokapp)
 else
   if [[ -d "$HOME/.claude" ]] || command -v claude >/dev/null; then yesno "Connect Claude Code?" && AGENTS+=(claude); fi
-  if [[ -d "$HOME/.grok"   ]] || command -v grok   >/dev/null; then yesno "Connect Grok?" && AGENTS+=(grok); fi
+  if [[ -d "$HOME/.grok"   ]] || command -v grok   >/dev/null; then yesno "Connect Grok in the terminal?" && AGENTS+=(grok); fi
+  if [[ -d "/Applications/Grok Build.app" ]]; then yesno "Connect the Grok Build app?" && AGENTS+=(grokapp); fi
+  if [[ -d "${CODEX_HOME:-$HOME/.codex}" ]] || command -v codex >/dev/null; then
+    yesno "Connect Codex (ChatGPT app and terminal)?" && AGENTS+=(codex)
+  fi
 fi
 if [[ ${#AGENTS[@]} -gt 0 ]]; then
   "$PY" "$BIN" setup-hooks "${AGENTS[@]}"

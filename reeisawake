@@ -40,7 +40,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.5"
+VERSION = "1.0.6"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -90,6 +90,7 @@ DEFAULT_CONFIG = {
     "claude_app_mode": True,        # keep the Mac awake (lid closed too) while the Claude app is open
     "stay_hours": 0,                # default length of "stay awake" (0 = until you stop it)
     "claude_app_autorestart": True, # reopen the Claude app if it closes while you're away
+    "agent_apps_mode": True,        # keep the Mac awake while ChatGPT or Grok Build is open
     "schedules": [],                # e.g. [{"days": "mon-fri", "from": "08:00", "to": "16:00"}]
     "trusted_networks": [],         # only keep awake on these networks (empty = any network)
     "lid_open_alert": True,         # phone alert + "while you were away" report when the lid opens
@@ -282,9 +283,11 @@ DANGER_RULES = [
     ("reeisawake-tamper",
      r"\.reeisawake(?:/(?!bin/reeisawake\b)|(?=$|[\s'\";&|)]))|\bREEISAWAKE_HOME\b"
      r"|\breeisawake(?:\.cmd)?\s+(?:allow|deny|unpanic|config|mfa|honeytoken|remove-hooks|setup-hooks|release|pause"
-     r"|sovereign|claude-app|trust-network|networks|integrity|setup|init|setup-mcp|pair|remote)\b"
+     r"|sovereign|claude-app|agent-apps|trust-network|networks|integrity|setup|init|setup-mcp|pair|remote)\b"
      r"|\bdev\.reeisawake\.|\b(?:pkill|killall|kill)\b[^;&|]*(?i:reeisawake)|\blaunchctl\s+(?:bootout|unload|remove|disable|kill)\b"
-     r"|\.claude/settings(?:\.local)?\.json|(?:^|[/\s'\"])\.mcp\.json\b|\.grok/(?:settings|hooks)|claude_desktop_config\.json"
+     r"|\.claude/settings(?:\.local)?\.json|(?:^|[/\s'\"])\.mcp\.json\b|\.grok/(?:settings|hooks|config\.toml)|claude_desktop_config\.json"
+     r"|\.codex/(?:hooks\.json|config\.toml|requirements\.toml)|\bCODEX_HOME\s*=|\bGROK_HOME\s*=|\bGROK_CLAUDE_HOOKS_ENABLED\b"
+     r"|\.cursor/hooks\.json|--dangerously-bypass-hook-trust\b"
      r"|/etc/sudoers",
      "Changes, reads or stops Reeisawake itself, its settings or the agent hooks", "T1562.001 Disable or Modify Tools"),
     ("pipe-into-shell",
@@ -304,6 +307,23 @@ DANGER_RULES = [
      "Deletes command history (hides activity)", "T1070.003 Clear Command History"),
 ]
 _DANGER = [(rid, re.compile(rx), why, mitre) for rid, rx, why, mitre in DANGER_RULES]
+
+
+def patch_input(tool_input):
+    """Codex's apply_patch sends the whole patch as "command". Only its tool is read this way (a Bash
+    command that merely starts like a patch is still checked as a command). Returns the files it
+    touches, plus the added lines of any shell script it writes, like a Write would be checked."""
+    patch = str((tool_input or {}).get("command") or (tool_input or {}).get("input") or "")
+    files, script_lines, script = [], [], False
+    for line in patch.splitlines():
+        m = re.match(r"\*\*\* (?:Add|Update|Delete) File: (.+)|\*\*\* Move to: (.+)", line)
+        if m:
+            target = (m.group(1) or m.group(2)).strip()
+            files.append(target)
+            script = bool(re.search(r"\.(?:sh|bash|zsh|command|tool)$", target))
+        elif script and line.startswith("+"):
+            script_lines.append(line[1:])
+    return {"paths": files, "cmd": "\n".join(script_lines)}
 
 
 def tool_text(tool_input):
@@ -400,7 +420,7 @@ def get_rules(cfg=None):
     return rules
 
 
-PROTECTED_NAMES = (".reeisawake", ".claude", ".ssh", ".aws")   # folders a glob must not sneak into
+PROTECTED_NAMES = (".reeisawake", ".claude", ".codex", ".grok", ".cursor", ".ssh", ".aws")   # folders a glob must not sneak into
 
 
 def _glob_hits_protected(variants):
@@ -668,7 +688,8 @@ def notify(cfg, title, message, priority=3, tags=None, approval_id=None):
 # Sessions
 # ---------------------------------------------------------------------------
 def session_key(agent, data):
-    sid = data.get("session_id") or data.get("thread_id") or data.get("sessionId") or "default"
+    sid = (data.get("session_id") or data.get("thread_id") or data.get("sessionId")
+           or data.get("conversation_id") or "default")
     sid = re.sub(r"[^A-Za-z0-9_-]", "", str(sid))[:64] or "default"
     return "%s-%s" % (agent, sid)
 
@@ -708,12 +729,20 @@ def delete_session(key):
         pass
 
 
+def project_name(cwd):
+    """The project folder's name, the same way every time: Mac and Windows paths, trailing slashes,
+    and accents typed two ways (macOS can store é as e + accent) all give one name."""
+    import unicodedata
+    name = re.split(r"[\\/]+", str(cwd or "").strip().rstrip("\\/"))[-1]
+    return unicodedata.normalize("NFC", name).strip()
+
+
 def short(text, n=300):
     text = (text or "").strip()
     return text if len(text) <= n else text[:n - 1] + "…"
 
 
-AGENT_NAMES = {"claude": "Claude Code", "grok": "Grok"}
+AGENT_NAMES = {"claude": "Claude Code", "grok": "Grok", "grokapp": "Grok Build", "codex": "Codex"}
 
 
 # ---------------------------------------------------------------------------
@@ -840,16 +869,25 @@ def handle_hook(agent, event, data, cfg=None, away_fn=None):
     t = now()
     name = AGENT_NAMES.get(agent, agent)
     stored = read_json(os.path.join(SESSIONS, key + ".json"), {}) or {}
-    project = os.path.basename((data.get("cwd") or stored.get("cwd") or "").rstrip("/")) or "project"
+    project = project_name(data.get("cwd") or data.get("workspaceRoot") or stored.get("cwd")) or "project"
     tool = data.get("tool_name") or data.get("toolName") or "tool"
     tool_input = data.get("tool_input") or data.get("toolInput") or {}
+    if isinstance(tool_input, str):   # sent as a JSON string by some agents
+        try:
+            tool_input = json.loads(tool_input)
+        except ValueError:
+            tool_input = {"command": tool_input}
+    if tool == "apply_patch" and isinstance(tool_input, dict):
+        tool_input = patch_input(tool_input)
 
     if event == "SessionStart":
-        update_session(key, agent=agent, status="idle", cwd=data.get("cwd", ""), last_activity=t)
+        update_session(key, agent=agent, status="idle", cwd=data.get("cwd") or data.get("workspaceRoot") or "",
+                       last_activity=t)
 
     elif event == "UserPromptSubmit":
         b = battery()
-        update_session(key, agent=agent, status="working", cwd=data.get("cwd", ""), last_activity=t,
+        update_session(key, agent=agent, status="working", cwd=data.get("cwd") or data.get("workspaceRoot") or "",
+                       last_activity=t,
                        prompt_started=t, battery_start=b["pct"], stuck_alerted=False, tool_count=0)
         try:
             os.remove(PAUSE_FLAG)  # you just typed a prompt, so you're back
@@ -988,10 +1026,14 @@ def _danger_flow(cfg, agent, key, name, project, tool, tool_input, hits, away_fn
                          % (why, "; ".join(h["why"] for h in hits)))
         return 2
     # User is at the Mac: make sure they see it.
+    why = "Reeisawake: " + "; ".join("%s (%s)" % (h["why"], h["mitre"]) for h in hits)
     if agent == "claude":
         emit({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
-                                     "permissionDecisionReason": "Reeisawake: " + "; ".join(
-                                         "%s (%s)" % (h["why"], h["mitre"]) for h in hits)}})
+                                     "permissionDecisionReason": why}})
+    elif agent == "grokapp":
+        emit({"permission": "ask", "user_message": why})
+    elif agent == "codex":
+        emit({"systemMessage": "⚠️ " + why})   # Codex has no "ask" for hooks: show a warning instead
     return 0
 
 
@@ -1004,6 +1046,18 @@ def cmd_hook(args):
     except ValueError:
         data = {}
     event = data.get("hook_event_name") or data.get("hookEventName") or event_arg or "Unknown"
+    if agent in ("claude", "grokapp") and os.environ.get("GROK_HOOK_EVENT"):
+        # Grok in the terminal also runs the hooks in ~/.claude/settings.json and ~/.cursor/hooks.json.
+        # With Reeisawake's own Grok hooks connected, that is the same event twice, so skip this copy;
+        # otherwise count it as Grok.
+        if hooks_connected("grok"):
+            if agent == "grokapp":
+                emit({})
+            return 0
+        agent = "grok"
+        event = GROKAPP_EVENTS.get(event, event)
+    if agent == "grokapp":
+        return _grokapp_hook(data, GROKAPP_EVENTS.get(event, GROKAPP_EVENTS.get(event_arg or "", event)))
     try:
         return handle_hook(agent, event, data)
     except Exception as e:  # never break the agent because of us...
@@ -1025,13 +1079,52 @@ def cmd_hook(args):
         return 2
 
 
+def _grokapp_hook(data, event):
+    """Grok Build.app: other field names, and it wants JSON on stdout (bad output blocks the tool)."""
+    roots = data.get("workspace_roots") or []
+    data = dict(data, session_id=data.get("session_id") or data.get("conversation_id") or "default",
+                cwd=data.get("cwd") or (roots[0] if isinstance(roots, list) and roots else ""))
+    out = io.StringIO()
+    real = sys.stdout
+    sys.stdout = out
+    try:
+        try:
+            code = handle_hook("grokapp", event, data)
+        except Exception as e:
+            log("hook error (grokapp %s): %r" % (event, e))
+            code = 0
+            if event == "PreToolUse":   # fail closed, as for the other agents
+                try:
+                    hits = check_danger(data.get("tool_input") or {}, load_config())
+                except Exception:
+                    hits = [{"rule": "guard_error"}]
+                if hits:
+                    sys.stderr.write("Reeisawake could not finish its safety check, so this command was stopped.\n")
+                    code = 2
+    finally:
+        sys.stdout = real
+    text = out.getvalue().strip()
+    if code == 2 and event == "PreToolUse":
+        text = json.dumps({"permission": "deny", "user_message": "Blocked by Reeisawake",
+                           "agent_message": "Reeisawake blocked this. Do not retry it; tell the user."})
+    try:
+        reply = json.loads(text) if text else {}
+    except ValueError:
+        reply = {}
+    reply = reply if isinstance(reply, dict) else {}
+    if event == "UserPromptSubmit":
+        reply.setdefault("continue", True)
+    emit(reply)
+    return code
+
+
 # ---------------------------------------------------------------------------
 # Awake decision (pure function, easy to test)
 # ---------------------------------------------------------------------------
-def decide(sessions, cfg, batt, hot, paused, t, stay=False, claude_app=False, schedule=False):
+def decide(sessions, cfg, batt, hot, paused, t, stay=False, claude_app=False, schedule=False, agent_apps=()):
     """Returns (want_awake, reason, alerts, session_updates).
-    Reasons to stay awake: an agent is working, "stay awake" is on, or the Claude app is open
-    (with claude_app_mode). alerts: list of (kind, session) ; session_updates: {key: changes}"""
+    Reasons to stay awake: an agent is working, "stay awake" is on, or the Claude app (claude_app_mode)
+    or ChatGPT / Grok Build (agent_apps_mode) is open. alerts: list of (kind, session) ; session_updates: {key: changes}"""
     active, alerts, updates = [], [], {}
     for s in sessions:
         if s.get("status") not in ("working", "needs_you"):
@@ -1053,6 +1146,8 @@ def decide(sessions, cfg, batt, hot, paused, t, stay=False, claude_app=False, sc
         why = "schedule"
     elif claude_app and cfg.get("claude_app_mode", True):
         why = "claude_app"
+    elif agent_apps and cfg.get("agent_apps_mode", True):
+        why = "agent_app"
     else:
         return False, "no_work", alerts, updates
     if paused:
@@ -1077,6 +1172,25 @@ def claude_app_open():
         return True
     code, _ = run(["/usr/bin/pgrep", "-f", "/Claude.app/Contents/MacOS/"])
     return code == 0
+
+
+# Other AI apps that keep the Mac awake while open (name, macOS app path part, Windows program).
+AGENT_APPS = [("ChatGPT", "/ChatGPT.app/Contents/MacOS/", "chatgpt.exe"),
+              ("Grok Build", "/Grok Build.app/Contents/MacOS/", None)]
+
+
+def agent_apps_open():
+    """Names of the AI apps (ChatGPT, Grok Build) that are open right now."""
+    found = []
+    for name, mac_path, win_exe in AGENT_APPS:
+        if IS_WINDOWS:
+            if win_exe:
+                code, out = run(["tasklist", "/FI", "IMAGENAME eq %s" % win_exe, "/NH"])
+                if code == 0 and win_exe in out.lower():
+                    found.append(name)
+        elif run(["/usr/bin/pgrep", "-f", mac_path])[0] == 0:
+            found.append(name)
+    return found
 
 
 def stay_info():
@@ -1217,15 +1331,19 @@ def status_text(cfg):
     cfg_on = cfg.get("claude_app_mode", True)
     lines.append("🖥 Claude app: %s%s" % ("open" if claude_app_open() else "closed",
                                          " (keeps Mac awake)" if cfg_on else " (keep-awake mode off)"))
+    apps = agent_apps_open()
+    if apps:
+        lines.append("🖥 %s open%s" % (" and ".join(apps), " (keeps Mac awake)" if cfg.get("agent_apps_mode", True)
+                                       else " (keep-awake mode off)"))
     if os.path.exists(PAUSE_FLAG):
         lines.append("⏸ Paused")
     sessions = load_sessions()
     if not sessions:
-        lines.append("No Claude Code sessions.")
+        lines.append("No AI agent sessions.")
     for s in sessions:
         ago = int((now() - s.get("last_activity", now())) / 60)
         lines.append("• %s in %s: %s (last activity %d min ago, %d tool uses)" % (
-            AGENT_NAMES.get(s.get("agent"), s.get("agent")), os.path.basename(s.get("cwd", "")) or "?",
+            AGENT_NAMES.get(s.get("agent"), s.get("agent")), project_name(s.get("cwd")) or "a folder",
             s.get("status"), ago, s.get("tool_count", 0)))
     return "\n".join(lines)
 
@@ -1674,6 +1792,7 @@ def state_dict(cfg):
         "heat": thermal_hot(),
         "stay": stay_text(), "stay_active": stay_active(),
         "claude_app_open": claude_app_open(), "claude_app_mode": cfg.get("claude_app_mode", True),
+        "agent_apps_open": agent_apps_open(), "agent_apps_mode": cfg.get("agent_apps_mode", True),
         "screen_on": screen_on(),
         "paused": os.path.exists(PAUSE_FLAG),
         "away_mode": os.path.exists(AWAY_FLAG),
@@ -1690,7 +1809,8 @@ def state_dict(cfg):
         "battery_eta_minutes": battery_eta_minutes(cfg, b),
         "permission": permission_ok(),
         "welcome_done": cfg.get("welcome_done", False),
-        "claude_code_hooks": "reeisawake" in (open(hook_file("claude")).read() if os.path.exists(hook_file("claude")) else ""),
+        "claude_code_hooks": hooks_connected("claude"),
+        "agent_hooks": {a: hooks_connected(a) for a in HOOK_EVENTS},
         "screen_lock": screen_lock_setting(),
         "sounds": cfg.get("sounds", True), "morning_recap": cfg.get("morning_recap", True),
         "mood": mood(cfg, b),
@@ -2109,7 +2229,9 @@ def session_tainted(key, t=None):
     return (t or now()) < s.get("tainted_until", 0)
 
 
-TAINT_TOOLS = ("Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "WebFetch", "Task")
+TAINT_TOOLS = ("Bash", "Write", "Edit", "MultiEdit", "NotebookEdit", "WebFetch", "Task",
+               "apply_patch", "bash", "shell", "exec_command", "write_stdin", "write_file", "edit_file",
+               "web_fetch", "run_terminal_cmd", "run_command")   # + Codex and Grok tool names
 
 
 # --- MFA (TOTP, RFC 6238) ---------------------------------------------------------
@@ -2274,7 +2396,7 @@ def hook_commands():
         cfgf = read_json(hook_file(agent), {}) or {}
         for groups in (cfgf.get("hooks") or {}).values():
             for g in groups or []:
-                for h in (g or {}).get("hooks", []):
+                for h in (g or {}).get("hooks", []) + [g or {}]:   # nested groups, or a flat handler
                     c = str(h.get("command", ""))
                     if "reeisawake" in c:
                         found.add(c)
@@ -2455,7 +2577,7 @@ CONTROLS = [
     ("RC-02", "Risky-command guard",
      "19 rules check every AI-agent command, including attempts to switch Reeisawake off; risky ones need your OK or are blocked when you're away.",
      "Implemented", "A.8.16, A.8.19", "DE.CM-09, PR.PS-05", "T3.2.3, T3.1.6", "6 Operation, Systems and Communication Management", "",
-     "T1485, T1105, T1027, T1059.004, T1548.003, T1222.002, T1565, T1552.004, T1552.001, T1555.001, T1048, T1543.001, T1561, T1562.001, T1202, T1059.004, T1070.003"),
+     "T1485, T1105, T1027, T1059.004, T1548.003, T1222.002, T1565, T1552.004, T1552.001, T1555.001, T1048, T1543.001, T1561, T1562.001, T1202, T1070.003"),
     ("RC-03", "Human approval from the phone",
      "A person approves or denies each request; quick 'allow latest' works only if exactly one is waiting.",
      "Implemented", "A.5.15, A.8.2", "PR.AA-05", "T5.2.2, T5.3.3", "5 Access Control", "", ""),
@@ -2537,8 +2659,18 @@ ISO42001 = {
 CONTROL_FIELDS = ["id", "name", "description", "status", "iso27001", "nist_csf", "uae_ia", "desc_isr", "pdpl", "attack", "iso42001"]
 
 
+def _unique_list(text):
+    """'A, B, A' -> 'A, B': a technique or clause is listed once per control, in its first place."""
+    seen = []
+    for item in (x.strip() for x in str(text).split(",")):
+        if item and item not in seen:
+            seen.append(item)
+    return ", ".join(seen)
+
+
 def controls():
-    return [dict(zip(CONTROL_FIELDS, c + (ISO42001.get(c[0], ""),))) for c in CONTROLS]
+    return [{k: (_unique_list(v) if k in ("iso27001", "nist_csf", "uae_ia", "attack", "iso42001") else v)
+             for k, v in zip(CONTROL_FIELDS, c + (ISO42001.get(c[0], ""),))} for c in CONTROLS]
 
 
 def cmd_compliance(args):
@@ -2992,7 +3124,9 @@ def story_text(days=7):
                  % (hours, " (the longest stretch was %.1f h)" % longest if longest >= 1 else "", lids,
                     "" if lids == 1 else "s"))
     if tasks:
-        parts.append("Claude Code finished %d task%s while it kept watch." % (tasks, "" if tasks == 1 else "s"))
+        agents = sorted({AGENT_NAMES.get(e.get("agent"), "Claude Code") for e in es if e.get("event") == "task_done"})
+        who = " and ".join(agents) if len(agents) <= 2 else ", ".join(agents[:-1]) + " and " + agents[-1]
+        parts.append("%s finished %d task%s while it kept watch." % (who, tasks, "" if tasks == 1 else "s"))
     parts.append("It caught %d risky thing%s%s." % (caught, "" if caught == 1 else "s",
                                                     " and raised %d security alert%s" % (alerts, "" if alerts == 1 else "s")
                                                     if alerts else ""))
@@ -3215,8 +3349,9 @@ def cmd_setup_mcp(args):
 # ---------------------------------------------------------------------------
 # Daemon
 # ---------------------------------------------------------------------------
-REASON_TEXT = {"working": "a Claude Code task is running", "stay": "Stay awake is on",
-               "schedule": "your schedule says so", "claude_app": "the Claude app is open"}
+REASON_TEXT = {"working": "an AI agent task is running", "stay": "Stay awake is on",
+               "schedule": "your schedule says so", "claude_app": "the Claude app is open",
+               "agent_app": "ChatGPT or Grok Build is open"}
 
 
 class Daemon:
@@ -3305,7 +3440,8 @@ class Daemon:
 
         sched = schedule_active(cfg.get("schedules"))
         want, reason, alerts, updates = decide(sessions, cfg, batt, hot, os.path.exists(PAUSE_FLAG), t,
-                                               stay=stay_active(), claude_app=app, schedule=sched)
+                                               stay=stay_active(), claude_app=app, schedule=sched,
+                                               agent_apps=agent_apps_open() if cfg.get("agent_apps_mode", True) else ())
         if want and reason != "working" and not network_trusted(cfg):
             want, reason = False, "untrusted_network"
             if not self.untrusted_alerted:
@@ -3319,7 +3455,7 @@ class Daemon:
             update_session(key, **ch)
         for kind, s in alerts:
             nm = AGENT_NAMES.get(s.get("agent"), s.get("agent"))
-            proj = os.path.basename(s.get("cwd", "")) or "project"
+            proj = project_name(s.get("cwd")) or "project"
             if kind == "stuck":
                 audit("stuck_alert", session=s["_key"])
                 notify(cfg, "🐢 %s may be stuck" % nm,
@@ -3507,15 +3643,60 @@ HOOK_EVENTS = {
     "claude": [("SessionStart", 10), ("UserPromptSubmit", 10), ("PreToolUse", 600), ("PostToolUse", 10),
                ("PermissionRequest", 600), ("Notification", 10), ("Stop", 10), ("SubagentStop", 10),
                ("SessionEnd", 10)],
+    # Grok Build: ~/.grok/hooks/*.json. No permission-request event, so phone approvals cover risky commands.
     "grok": [("SessionStart", 10), ("UserPromptSubmit", 10), ("PreToolUse", 600), ("PostToolUse", 10),
-             ("Stop", 10), ("SessionEnd", 3)],
+             ("Notification", 10), ("Stop", 10), ("SessionEnd", 3)],
+    # Codex (ChatGPT): ~/.codex/hooks.json. SessionEnd allows 3 s at most.
+    "codex": [("SessionStart", 10), ("UserPromptSubmit", 10), ("PreToolUse", 600), ("PostToolUse", 10),
+              ("PermissionRequest", 600), ("Stop", 10), ("SubagentStop", 10), ("SessionEnd", 3)],
+    # Grok Build.app (the Agents Window) does not read ~/.grok/hooks: it reads ~/.cursor/hooks.json,
+    # with camelCase event names. Each is translated to the event above (GROKAPP_EVENTS).
+    "grokapp": [("sessionStart", 10), ("beforeSubmitPrompt", 10), ("preToolUse", 600), ("postToolUse", 10),
+                ("stop", 10), ("sessionEnd", 3)],
 }
+GROKAPP_EVENTS = {"sessionStart": "SessionStart", "beforeSubmitPrompt": "UserPromptSubmit",
+                  "preToolUse": "PreToolUse", "postToolUse": "PostToolUse", "stop": "Stop",
+                  "sessionEnd": "SessionEnd"}
+# How each agent is found on the Mac: its settings folder, its command or its app.
+AGENT_COMMANDS = {"claude": "claude", "grok": "grok", "codex": "codex", "grokapp": None}
+
+
+def _env_dir(var, *default):
+    v = os.environ.get(var, "").strip()
+    return os.path.expanduser(v) if v else os.path.join(HOME, *default)
+
+
+def agent_home(agent):
+    """The agent's own settings folder (respects CODEX_HOME and GROK_HOME)."""
+    return {"claude": os.path.join(HOME, ".claude"),
+            "grok": _env_dir("GROK_HOME", ".grok"),
+            "codex": _env_dir("CODEX_HOME", ".codex"),
+            "grokapp": os.path.join(HOME, ".cursor")}[agent]
 
 
 def hook_file(agent):
-    return {"claude": os.path.join(HOME, ".claude", "settings.json"),
-            "codex": os.path.join(HOME, ".codex", "hooks.json"),
-            "grok": os.path.join(HOME, ".grok", "hooks", "reeisawake.json")}[agent]
+    return {"claude": os.path.join(agent_home("claude"), "settings.json"),
+            "codex": os.path.join(agent_home("codex"), "hooks.json"),
+            "grok": os.path.join(agent_home("grok"), "hooks", "reeisawake.json"),
+            "grokapp": os.path.join(agent_home("grokapp"), "hooks.json")}[agent]
+
+
+def agent_installed(agent):
+    import shutil
+    if agent == "grokapp":
+        return any(os.path.isdir(os.path.join(d, "Grok Build.app"))
+                   for d in ("/Applications", os.path.join(HOME, "Applications")))
+    if agent == "grok" and os.path.exists(os.path.join(agent_home("grok"), "bin", "grok")):
+        return True
+    return os.path.isdir(agent_home(agent)) or bool(shutil.which(AGENT_COMMANDS[agent]))
+
+
+def hooks_connected(agent):
+    try:
+        with open(hook_file(agent)) as f:
+            return "reeisawake" in f.read()
+    except OSError:
+        return False
 
 
 def _is_ours(group):
@@ -3526,18 +3707,26 @@ def install_hooks(agent):
     path = hook_file(agent)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     data = read_json(path, {}) if agent != "grok" else {}
-    if data is None:
+    if not isinstance(data, dict):
         raise SystemExit("Could not read %s (is it valid JSON?). Fix it first." % path)
     if os.path.exists(path) and agent != "grok" and not os.path.exists(path + ".bak-reeisawake"):
         with open(path) as src, open(path + ".bak-reeisawake", "w") as dst:
             dst.write(src.read())
+    if agent == "grokapp":
+        data.setdefault("version", 1)   # the app's hooks.json format
     hooks = data.setdefault("hooks", {})
     for event, timeout in HOOK_EVENTS[agent]:
-        groups = [g for g in hooks.get(event, []) if not _is_ours(g)]
-        groups.append({"hooks": [{"type": "command",
-                                  "command": '%s "%s" hook %s %s' % (PYTHON, BIN, agent, event),
-                                  "timeout": timeout}]})
-        hooks[event] = groups
+        handler = {"type": "command", "command": '%s "%s" hook %s %s' % (PYTHON, BIN, agent, event),
+                   "timeout": timeout}
+        if agent in ("grok", "grokapp") and event in ("PreToolUse", "preToolUse"):
+            handler["failClosed"] = True   # Grok fails open by default: a timeout must not wave a command through
+        if agent == "grokapp":   # a flat list of handlers, no nested groups
+            hooks[event] = [h for h in hooks.get(event, []) if "reeisawake" not in str(h.get("command", ""))]
+            hooks[event].append(handler)
+        else:
+            groups = [g for g in hooks.get(event, []) if not _is_ours(g)]
+            groups.append({"hooks": [handler]})
+            hooks[event] = groups
     with open(path, "w") as f:
         json.dump(data, f, indent=2)
     return path
@@ -3553,7 +3742,7 @@ def remove_hooks(agent):
     data = read_json(path, {}) or {}
     hooks = data.get("hooks", {})
     for event in list(hooks):
-        groups = [g for g in hooks[event] if not _is_ours(g)]
+        groups = [g for g in hooks[event] if not (_is_ours(g) or "reeisawake" in str(g.get("command", "")))]
         if groups:
             hooks[event] = groups
         else:
@@ -3565,19 +3754,23 @@ def remove_hooks(agent):
     return path
 
 
+AFTER_SETUP = {
+    "grok": "In Grok, run /hooks to check they loaded.",
+    "codex": "In Codex, run /hooks and trust the Reeisawake hooks (Codex skips hooks until you review them).",
+    "grokapp": "Quit and reopen Grok Build.app so it loads them.",
+}
+
+
 def cmd_setup_hooks(args):
-    agents = [a for a in args if a in HOOK_EVENTS] or list(HOOK_EVENTS)
+    agents = [a for a in args if a in HOOK_EVENTS] or [a for a in HOOK_EVENTS if agent_installed(a)] or ["claude"]
     for a in agents:
         print("✔ %s hooks added to %s" % (AGENT_NAMES[a], install_hooks(a)))
-    if "grok" in agents:
-        print("  → In Grok, run /hooks to check they loaded.")
-
-
-LEGACY_AGENTS = ["codex"]  # supported in older versions; still removable
+        if a in AFTER_SETUP:
+            print("  → " + AFTER_SETUP[a])
 
 
 def cmd_remove_hooks(args):
-    known = list(HOOK_EVENTS) + LEGACY_AGENTS
+    known = list(HOOK_EVENTS)
     for a in [a for a in args if a in known] or known:
         p = remove_hooks(a)
         if p:
@@ -3804,6 +3997,21 @@ def _pdf_clean(s):
     return "".join(out).replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
 
+def pdf_label(s, fallback):
+    """What the PDF will really show: text the built-in font can't draw (Arabic, emoji) is dropped,
+    so a name made only of such letters gets a readable label instead of an empty or '?' row."""
+    s = str(s or "").strip()
+    try:
+        import unicodedata
+        s = unicodedata.normalize("NFC", s)
+    except ImportError:
+        pass
+    kept = "".join(ch for ch in s if ch.encode("cp1252", "ignore"))
+    if not kept.strip(" ?._-"):
+        return fallback
+    return kept if kept == s else "%s (%s)" % (kept.strip(), "some letters not shown")
+
+
 class PDF:
     W, H = 595, 842  # A4 in points
 
@@ -3879,10 +4087,18 @@ def report_data(days=7):
         for r in str(e.get("rules", "")).split(","):
             if r:
                 by_rule[r] = by_rule.get(r, 0) + 1
-    projects = {}
+    # One row per project: "CloudPath" and "cloudpath" are the same folder on a Mac (its disk ignores
+    # case), so they are counted together under the spelling seen most often.
+    projects, spellings = {}, {}
     for e in ev("task_done"):
-        p = e.get("project") or "project"
-        projects[p] = projects.get(p, 0) + 1
+        p = project_name(e.get("project"))
+        if not p or p in ("?", "project"):
+            p = "Unknown folder"
+        k = p.casefold()
+        projects[k] = projects.get(k, 0) + 1
+        spellings.setdefault(k, {})
+        spellings[k][p] = spellings[k].get(p, 0) + 1
+    shown = lambda k: sorted(spellings[k].items(), key=lambda x: (-x[1], x[0]))[0][0]
     stops = ev("awake_stop")
     ok, n, msg = verify_audit()
     fingerprint = ""
@@ -3895,7 +4111,7 @@ def report_data(days=7):
         "end": datetime.fromtimestamp(now()).strftime("%d %b %Y"),
         "tasks": len(ev("task_done")),
         "task_minutes": sum(e.get("minutes") or 0 for e in ev("task_done")),
-        "projects": sorted(projects.items(), key=lambda x: -x[1]),
+        "projects": sorted(((shown(k), c) for k, c in projects.items()), key=lambda x: (-x[1], x[0].casefold())),
         "awake_hours": sum(e.get("minutes") or 0 for e in stops) / 60,
         "battery": sum(e.get("battery_used") or 0 for e in stops),
         "risky": len(ev("risky_command")),
@@ -3998,7 +4214,7 @@ def render_report_pdf(d):
         for p, c in d["projects"][:10]:
             need(18)
             y[0] -= 18
-            pdf.text(40, y[0], p, 11)
+            pdf.text(40, y[0], pdf_label(p, "Folder with a non-Latin name"), 11)
             pdf.text(260, y[0], str(c), 11, bold=True)
 
     heading("Safety guards")
@@ -4119,6 +4335,9 @@ def cmd_menubar(_args):
         act("☀️ Stay awake for 4 hours", "stay", "4")
     app_on = cfg.get("claude_app_mode", True)
     act(("✔︎ " if app_on else "") + "🖥 Keep awake while Claude app is open", "claude-app", "off" if app_on else "on")
+    apps_on = cfg.get("agent_apps_mode", True)
+    act(("✔︎ " if apps_on else "") + "🖥 Keep awake while ChatGPT or Grok Build is open", "agent-apps",
+        "off" if apps_on else "on")
     act(("✔︎ " if screen_on() else "") + "👁 Keep screen on (lid open)", "screen", "off" if screen_on() else "on")
     act("🔒 Lock screen now", "lock")
     act("😴 Sleep now", "sleep")
@@ -4390,6 +4609,11 @@ NEWS_STATE = os.path.join(STATE, "news.json")
 CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
 # Short, plain notes shown once after an update. Newest first. Keep each line short.
 WHATS_NEW = {
+    "1.0.6": [
+        "Codex (in ChatGPT) and the Grok Build app are now guarded through hooks",
+        "Stays awake while ChatGPT or Grok Build is open, like the Claude app",
+        "Weekly report: one row per project, however the folder name was typed",
+    ],
     "1.0.5": [
         "Security review: AI agents can no longer switch Reeisawake off",
         "5 wrong MFA codes lock approvals, and a leaked phone link can be cancelled",
@@ -4642,6 +4866,16 @@ def cmd_claude_app(args):
     return 0
 
 
+def cmd_agent_apps(args):
+    cfg = load_config()
+    if args and args[0] in ("on", "off"):
+        cfg["agent_apps_mode"] = args[0] == "on"
+        save_config(cfg)
+        audit("agent_apps_mode", on=cfg["agent_apps_mode"])
+    print("Keep awake while ChatGPT or Grok Build is open: %s" % ("ON" if cfg.get("agent_apps_mode", True) else "OFF"))
+    return 0
+
+
 def cmd_answer(verdict):
     def f(_args):
         print(handle_command(load_config(), "/" + verdict, "mac"))
@@ -4663,7 +4897,7 @@ COMMANDS = {
     "compliance": cmd_compliance, "score": cmd_score, "export": cmd_export, "attack-layer": cmd_attack_layer,
     "datamap": cmd_datamap, "sovereign": cmd_sovereign, "achievements": cmd_achievements,
     "story": lambda a: print(story_text()) or 0,
-    "ask": cmd_ask, "feedback": cmd_feedback, "guide": cmd_guide, "whats-new": cmd_whats_new, "support": cmd_support, "mcp": cmd_mcp, "setup-mcp": cmd_setup_mcp, "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "sleep": cmd_simple("sleep"),
+    "ask": cmd_ask, "feedback": cmd_feedback, "guide": cmd_guide, "whats-new": cmd_whats_new, "support": cmd_support, "mcp": cmd_mcp, "setup-mcp": cmd_setup_mcp, "trust-network": cmd_trust_network, "networks": cmd_networks, "state": cmd_state, "stopstay": cmd_stopstay, "claude-app": cmd_claude_app, "agent-apps": cmd_agent_apps, "sleep": cmd_simple("sleep"),
 }
 
 USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use Claude from your phone.
@@ -4671,6 +4905,7 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake stay [hours]      keep the Mac awake, lid closed too (no hours = until you stop it)
   reeisawake stopstay          stop staying awake
   reeisawake claude-app on|off keep awake whenever the Claude app is open (default: on)
+  reeisawake agent-apps on|off keep awake whenever ChatGPT or Grok Build is open (default: on)
   reeisawake sleep             put the Mac to sleep now
   reeisawake update            download and install the newest version
   reeisawake feedback          rate Reeisawake and suggest improvements (it's in user testing)

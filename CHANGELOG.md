@@ -6,6 +6,20 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
+## 1.0.6
+
+Two more coding agents, two more apps that keep the Mac awake, and weekly report fixes. Each guard change has a regression test in `tests/test_security.py`.
+
+- **Codex (ChatGPT).** `reeisawake setup-hooks codex` adds the guard to `~/.codex/hooks.json` (or `$CODEX_HOME`), for Codex in the ChatGPT app and in the terminal. Codex tasks keep the Mac awake, its permission questions come to your phone when you're away, and risky commands are checked. Codex runs a hook only after you trust it: `/hooks` in Codex, or Settings → Hooks in the ChatGPT app. Codex hooks can't "ask", so at your desk a risky command shows a warning; when you're away it is blocked unless you approve it. `apply_patch` edits are checked by the files they touch and by any shell script they write.
+- **Grok Build app.** The app doesn't read `~/.grok/hooks` like `grok` in the terminal: it reads `~/.cursor/hooks.json`, with other event and field names, and blocks the tool when a hook prints bad output. `reeisawake setup-hooks grokapp` adds hooks there, translated to the same guard, always answering with valid JSON.
+- **Grok in the terminal.** The `~/.grok` hooks now fail closed (`failClosed`), because Grok lets a command through when a hook times out. Grok also runs your Claude Code and `~/.cursor` hooks; Reeisawake notices and counts each event once, so `GROK_CLAUDE_HOOKS_ENABLED=0` is no longer needed. `GROK_HOME` is respected.
+- **Keeps awake while ChatGPT or Grok Build is open,** like the Claude app. On by default; `reeisawake agent-apps off`, or the switch in the menu bar.
+- **Self-protection (T1562.001)** now covers every agent's hook settings: `~/.codex/hooks.json` and `config.toml`, `--dangerously-bypass-hook-trust`, `CODEX_HOME=`, `~/.cursor/hooks.json`, `~/.grok/config.toml` and `GROK_CLAUDE_HOOKS_ENABLED`. The integrity check watches the new hook files.
+- **Setup** connects only the agents that are on the Mac.
+- **Weekly report.** "CloudPath" and "cloudpath" are one project (a Mac's disk ignores case), shown with the spelling used most. Folder names with accents typed two ways are one project too. Tasks with no folder show as "Unknown folder", and a name the PDF font can't draw (Arabic, emoji) gets a readable label instead of a blank or "?" row. Windows paths give the folder name too.
+- **Controls.** T1059.004 was listed twice under RC-02. Each control now lists a technique or clause once, and a test keeps it that way.
+- The weekly story names the agents that finished tasks, not only Claude Code.
+
 ## 1.0.5
 
 A security review of every way data gets into Reeisawake. Each fix has a regression test in `tests/test_security.py`. Known public bypasses of AI-agent command checks were replayed too: 1.0.4 caught 8 of 17, 1.0.5 catches all 17.

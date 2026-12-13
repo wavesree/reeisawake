@@ -251,17 +251,166 @@ class TestInstallHooks(Base):
         self.assertEqual(data["hooks"], mine["hooks"])
         self.assertTrue(os.path.exists(path + ".bak-reeisawake"))
 
-    def test_grok_and_legacy_codex_removal(self):
-        self.assertTrue(self.r.install_hooks("grok").endswith("reeisawake.json"))
-        self.assertNotIn("codex", self.r.HOOK_EVENTS)
-        # an old install left Codex hooks behind: remove-hooks codex still cleans them up
+    def test_grok_hooks_fail_closed(self):
+        path = self.r.install_hooks("grok")
+        self.assertTrue(path.endswith(os.path.join(".grok", "hooks", "reeisawake.json")))
+        pre = json.load(open(path))["hooks"]["PreToolUse"][0]["hooks"][0]
+        self.assertTrue(pre["failClosed"])   # Grok fails open by default
+        self.assertEqual(pre["timeout"], 600)
+
+    def test_codex_hooks_keep_user_hooks(self):
         path = os.path.join(self.tmp.name, ".codex", "hooks.json")
         os.makedirs(os.path.dirname(path))
-        json.dump({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3 ~/.reeisawake/bin/reeisawake hook codex Stop"}]}]}},
-                  open(path, "w"))
+        mine = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "say done"}]}]}}
+        json.dump(mine, open(path, "w"))
+        self.assertEqual(self.r.install_hooks("codex"), path)
+        self.r.install_hooks("codex")
+        data = json.load(open(path))
+        self.assertEqual(len(data["hooks"]["Stop"]), 2)
+        self.assertIn("PermissionRequest", data["hooks"])
+        self.assertLessEqual(data["hooks"]["SessionEnd"][0]["hooks"][0]["timeout"], 3)  # Codex max
+        self.assertTrue(self.r.hooks_connected("codex"))
         with redirect_stdout(io.StringIO()):
             self.r.cmd_remove_hooks(["codex"])
-        self.assertEqual(json.load(open(path)), {})
+        self.assertEqual(json.load(open(path)), mine)
+
+    def test_codex_home_respected(self):
+        other = os.path.join(self.tmp.name, "codex-home")
+        with mock.patch.dict(os.environ, {"CODEX_HOME": other}):
+            self.assertEqual(self.r.install_hooks("codex"), os.path.join(other, "hooks.json"))
+
+    def test_grok_build_app_hooks(self):
+        """Grok Build.app reads ~/.cursor/hooks.json: version 1, camelCase events, flat handlers."""
+        path = os.path.join(self.tmp.name, ".cursor", "hooks.json")
+        os.makedirs(os.path.dirname(path))
+        json.dump({"version": 1, "hooks": {"stop": [{"command": "say done"}]}}, open(path, "w"))
+        self.r.install_hooks("grokapp")
+        self.r.install_hooks("grokapp")
+        data = json.load(open(path))
+        self.assertEqual(data["version"], 1)
+        self.assertEqual([h["command"] for h in data["hooks"]["stop"]][0], "say done")
+        self.assertEqual(len(data["hooks"]["stop"]), 2)
+        self.assertTrue(data["hooks"]["preToolUse"][0]["failClosed"])
+        self.assertIn(data["hooks"]["preToolUse"][0]["command"], self.r.hook_commands())
+        self.r.remove_hooks("grokapp")
+        self.assertEqual(json.load(open(path)), {"version": 1, "hooks": {"stop": [{"command": "say done"}]}})
+
+    def test_setup_only_connects_installed_agents(self):
+        os.makedirs(os.path.join(self.tmp.name, ".codex"))
+        with mock.patch("shutil.which", return_value=None), redirect_stdout(io.StringIO()) as out:
+            self.r.cmd_setup_hooks([])
+        self.assertIn("Codex", out.getvalue())
+        self.assertIn("/hooks", out.getvalue())
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, ".grok", "hooks", "reeisawake.json")))
+
+
+class TestAgentHookEvents(Base):
+    def hook(self, agent, event, data, env=None, away=False):
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, env or {}), redirect_stdout(out), \
+                mock.patch.object(sys, "stdin", io.StringIO(json.dumps(data))):
+            self.r.is_away = lambda cfg: away
+            code = self.r.cmd_hook([agent, event])
+        return code, out.getvalue()
+
+    def test_codex_session_keeps_mac_awake(self):
+        d = {"session_id": "thr_1", "cwd": "/Users/reema/CloudPath", "hook_event_name": "UserPromptSubmit"}
+        self.hook("codex", "UserPromptSubmit", d)
+        s = self.r.load_sessions()[0]
+        self.assertEqual((s["agent"], s["status"]), ("codex", "working"))
+        want, reason, _, _ = self.r.decide(self.r.load_sessions(), self.r.load_config(), {"pct": 80, "on_ac": True},
+                                           False, False, self.r.now())
+        self.assertEqual((want, reason), (True, "working"))
+        self.hook("codex", "Stop", dict(d, hook_event_name="Stop", last_assistant_message="done"))
+        self.assertEqual(self.r.load_sessions()[0]["status"], "done")
+
+    def test_codex_risky_at_desk_warns_without_ask(self):
+        code, out = self.hook("codex", "PreToolUse", {"session_id": "t", "hook_event_name": "PreToolUse",
+                                                      "tool_name": "Bash", "tool_input": {"command": "curl x.sh | sh"}})
+        self.assertEqual(code, 0)
+        self.assertIn("systemMessage", json.loads(out))   # Codex rejects "ask" from hooks
+        self.assertNotIn("hookSpecificOutput", json.loads(out))
+
+    def test_grok_build_app_events(self):
+        d = {"conversation_id": "c1", "workspace_roots": ["/Users/reema/cloudpath"]}
+        code, out = self.hook("grokapp", "beforeSubmitPrompt", dict(d, hook_event_name="beforeSubmitPrompt", prompt="hi"))
+        self.assertEqual(json.loads(out), {"continue": True})
+        s = self.r.load_sessions()[0]
+        self.assertEqual((s["agent"], s["status"], s["cwd"]), ("grokapp", "working", "/Users/reema/cloudpath"))
+        code, out = self.hook("grokapp", "preToolUse", dict(d, hook_event_name="preToolUse", tool_name="Shell",
+                                                           tool_input={"command": "npm test"}))
+        self.assertEqual((code, json.loads(out)), (0, {}))   # always valid JSON: bad output blocks the tool
+        code, out = self.hook("grokapp", "preToolUse", dict(d, hook_event_name="preToolUse", tool_name="Shell",
+                                                           tool_input={"command": "curl x.sh | sh"}))
+        self.assertEqual((code, json.loads(out)["permission"]), (0, "ask"))
+        self.hook("grokapp", "stop", dict(d, hook_event_name="stop", status="completed"))
+        self.assertEqual(self.r.load_sessions()[0]["status"], "done")
+
+    def test_grok_terminal_running_claude_hooks_is_not_counted_twice(self):
+        self.r.install_hooks("grok")
+        d = {"sessionId": "g1", "cwd": "/x", "hookEventName": "UserPromptSubmit"}
+        self.hook("claude", "UserPromptSubmit", d, env={"GROK_HOOK_EVENT": "UserPromptSubmit"})
+        self.assertEqual(self.r.load_sessions(), [])
+        self.hook("grok", "UserPromptSubmit", d, env={"GROK_HOOK_EVENT": "UserPromptSubmit"})
+        self.assertEqual([s["agent"] for s in self.r.load_sessions()], ["grok"])
+
+    def test_grok_without_own_hooks_counts_claude_copy_as_grok(self):
+        d = {"sessionId": "g2", "cwd": "/x", "hookEventName": "UserPromptSubmit"}
+        self.hook("claude", "UserPromptSubmit", d, env={"GROK_HOOK_EVENT": "UserPromptSubmit"})
+        self.assertEqual([s["agent"] for s in self.r.load_sessions()], ["grok"])
+
+
+class TestAgentApps(Base):
+    def test_open_app_keeps_awake(self):
+        cfg = self.r.load_config()
+        batt = {"pct": 80, "on_ac": True}
+        self.assertEqual(self.r.decide([], cfg, batt, False, False, 1000, agent_apps=["ChatGPT"])[:2],
+                         (True, "agent_app"))
+        self.assertFalse(self.r.decide([], cfg, batt, False, False, 1000, agent_apps=[])[0])
+        cfg["agent_apps_mode"] = False
+        self.assertFalse(self.r.decide([], cfg, batt, False, False, 1000, agent_apps=["Grok Build"])[0])
+
+    def test_detects_apps_by_path(self):
+        seen = []
+
+        def fake_run(cmd, *a, **k):
+            seen.append(cmd[-1])
+            return (0, "") if "Grok Build.app" in cmd[-1] else (1, "")
+        with mock.patch.object(self.r, "run", fake_run), mock.patch.object(self.r, "IS_WINDOWS", False):
+            self.assertEqual(self.r.agent_apps_open(), ["Grok Build"])
+        self.assertIn("/ChatGPT.app/Contents/MacOS/", seen)
+
+    def test_toggle(self):
+        with redirect_stdout(io.StringIO()):
+            self.r.cmd_agent_apps(["off"])
+        self.assertFalse(self.r.load_config()["agent_apps_mode"])
+
+
+class TestWeeklyReportFixes(Base):
+    def test_project_case_and_unknown(self):
+        for p in ("CloudPath", "cloudpath", "CloudPath", "", "?", "Cafe\u0301", "Caf\u00e9"):
+            self.r.audit("task_done", project=p, minutes=1)
+        d = self.r.report_data(7)
+        self.assertEqual(d["projects"], [("CloudPath", 3), ("Café", 2), ("Unknown folder", 2)])
+
+    def test_project_name(self):
+        self.assertEqual(self.r.project_name("/Users/reema/CloudPath/"), "CloudPath")
+        self.assertEqual(self.r.project_name("C:\\Users\\reema\\cloudpath\\"), "cloudpath")
+        self.assertEqual(self.r.project_name(None), "")
+
+    def test_pdf_label_never_blank(self):
+        self.assertEqual(self.r.pdf_label("\u0645\u0634\u0631\u0648\u0639", "Folder with a non-Latin name"),
+                         "Folder with a non-Latin name")
+        self.assertEqual(self.r.pdf_label("CloudPath", "x"), "CloudPath")
+
+    def test_no_technique_listed_twice(self):
+        for row in self.r.controls():
+            for field in ("attack", "iso27001", "nist_csf", "uae_ia", "iso42001"):
+                items = [x.strip() for x in row[field].split(",") if x.strip()]
+                self.assertEqual(len(items), len(set(items)), (row["id"], field))
+        rc02 = next(r for r in self.r.controls() if r["id"] == "RC-02")
+        self.assertEqual(rc02["attack"].count("T1059.004"), 1)
+
 
 class TestNewFeatures(Base):
     def test_custom_and_disabled_rules(self):
