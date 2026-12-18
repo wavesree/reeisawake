@@ -145,6 +145,8 @@ powershell -ExecutionPolicy Bypass -File windows\install.ps1
 
 The eyes appear in the system tray (bottom right). Right-click them for Stay awake, Sleep now, Lock, Ready check, Security score and Panic. On Windows, Reeisawake sets "when I close the lid: Do nothing" for your user while it holds the laptop awake, and puts your own setting back the moment it stops (a watchdog checks every minute). Lid-closed and heat detection aren't available on Windows, so "away" is based on idle time. Uninstall with `windows\uninstall.ps1`.
 
+> Windows note: the windows job in GitHub Actions runs the unit tests, the commands, and the real installer and uninstaller on windows-latest on every change, and it passed for 1.0.6. Reeisawake has not yet been tested by the developer on a real Windows machine, so treat the Windows version as experimental until that test is done. macOS is the tested platform.
+
 **Connect it to the Claude app (MCP).** Run `reeisawake setup-mcp`, or press **Connect to the Claude app** in Settings, then reopen Claude. You can then ask Claude "is my Mac ready?", "keep my Mac awake for 2 hours" or "is this command risky?". MCP (Model Context Protocol) is the standard way for AI apps to use tools. The tools Reeisawake gives Claude are safe ones only: they can't approve or deny requests, change settings or turn off panic mode.
 
 **Plain English.** Text the Telegram bot (or ntfy) things like "keep it awake for 3 hours", "lock it", "is it ready?" or "how's the battery?". On the Mac: `reeisawake ask "put it to sleep"`. Approvals are never guessed from free text: they always need the buttons or `/allow` and `/deny`.
