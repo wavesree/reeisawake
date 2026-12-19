@@ -299,3 +299,7 @@ Tests run automatically on Linux and macOS for every push (GitHub Actions).
 ## License
 
 MIT © Reema A A Awad
+
+## Security toolkit
+
+Reeisawake is checked with [Reeguard](https://reeguard-site-cloud-path.vercel.app/), my private security toolkit and attack knowledge base. The Reeguard repo is private, invite only.
