@@ -302,4 +302,4 @@ MIT © Reema A A Awad
 
 ## Security toolkit
 
-Reeisawake is checked with [Reeguard](https://reeguard-site-cloud-path.vercel.app/), my private security toolkit and attack knowledge base. The Reeguard repo is private, invite only.
+Reeisawake is checked with [Reeguard](https://reeguard-site-cloud-path.vercel.app/), my private security toolkit and attack knowledge base.
