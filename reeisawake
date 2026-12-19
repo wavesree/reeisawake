@@ -1003,11 +1003,15 @@ def _honey_block(cfg, agent, key, name, project, tool, tool_input):
 
 
 def _danger_flow(cfg, agent, key, name, project, tool, tool_input, hits, away_fn):
-    cmd = short(tool_text(tool_input), 500)
+    full_cmd = tool_text(tool_input)
+    cmd = short(full_cmd, 500)
     reasons = "\n".join("⚠️ %s (%s)" % (h["why"], h["mitre"]) for h in hits)
     rules = ",".join(h["rule"] for h in hits)
-    audit("risky_command", agent=agent, session=key, tool=tool, rules=rules, command=cmd)
-    if away_fn():
+    away = away_fn()
+    decision = "phone_approval" if away else ("warn_only" if agent == "codex" else "ask_at_desk")
+    audit("risky_command", agent=agent, session=key, tool=tool, rules=rules, command=cmd,
+          decision=decision, command_sha256=hashlib.sha256(full_cmd.encode()).hexdigest())
+    if away:
         verdict = phone_approval(
             cfg, agent, key, "🚨 Risky command from %s" % name,
             "%s in %s wants to run:\n\n%s\n\n%s" % (name, project, cmd, reasons), priority=5,
