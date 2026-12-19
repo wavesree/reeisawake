@@ -182,10 +182,10 @@ final class Model: ObservableObject {
         if !connected { return "Run ./install.sh in the reeisawake folder." }
         if bool("paused") { return "Opening the lid switches it back on." }
         switch str("reason") {
-        case "claude_app": return "because the Claude app is open"
+        case "claude_app": return "because an agent app is open"
         case "stay": return "because Stay awake is on"
         case "schedule": return "because of your schedule"
-        case "working": return "because a Claude Code task is running"
+        case "working": return "because an agent task is running"
         default: return "Your Mac can sleep as usual."
         }
     }
@@ -352,7 +352,7 @@ struct WelcomeView: View {
                         .renderingMode(.template).foregroundStyle(.primary)
                     VStack(alignment: .leading) {
                         Text("Welcome to Reeisawake").font(.title.weight(.semibold))
-                        Text("Keeps your Mac awake, lid closed too, so Claude on your phone can always reach it.")
+                        Text("Keeps your Mac awake, lid closed too, so Claude, Codex, Grok and Muse can always reach it.")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -361,13 +361,13 @@ struct WelcomeView: View {
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if !m.bool("permission") { Button("Allow…") { m.act(["permission"]) } }
                 }
-                StepRow(number: 2, title: "Stay awake while the Claude app is open", done: m.bool("claude_app_mode")) {
-                    Toggle("Recommended, so Claude on your phone can reach this Mac", isOn: Binding(
+                StepRow(number: 2, title: "Stay awake while an agent app is open", done: m.bool("claude_app_mode")) {
+                    Toggle("Recommended, so your agents can reach this Mac", isOn: Binding(
                         get: { m.bool("claude_app_mode") },
                         set: { v in m.setLocal("claude_app_mode", v); m.act(["claude-app", v ? "on" : "off"]) }))
                 }
-                StepRow(number: 3, title: "Claude Code (optional)", done: m.bool("claude_code_hooks")) {
-                    Toggle("Stay awake during Claude Code tasks and ask my phone before risky commands", isOn: Binding(
+                StepRow(number: 3, title: "Coding agents (optional)", done: m.bool("claude_code_hooks")) {
+                    Toggle("Stay awake during agent tasks and ask my phone before risky commands", isOn: Binding(
                         get: { m.bool("claude_code_hooks") },
                         set: { v in m.setLocal("claude_code_hooks", v)
                             m.act(v ? ["setup-hooks", "claude"] : ["remove-hooks", "claude"]) }))
@@ -475,7 +475,7 @@ struct Panel: View {
                 if let ready = m.ready {
                     HStack(alignment: .top, spacing: 6) {
                         Text(ready ? "✅" : "⚠️")
-                        Text(ready ? "Ready for Claude on your phone"
+                        Text(ready ? "Ready for your agents"
                                    : "Not ready: " + m.readyProblems.joined(separator: ", "))
                             .font(.caption).fixedSize(horizontal: false, vertical: true)
                     }
@@ -486,7 +486,7 @@ struct Panel: View {
 
                 if m.bool("pending_request") {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("🙋 Claude Code is waiting for your answer").font(.callout.weight(.semibold))
+                        Text("🙋 An agent is waiting for your answer").font(.callout.weight(.semibold))
                         HStack {
                             BigButton(title: "✅ Allow", color: mint) { m.act(["allow"]) }
                             BigButton(title: "❌ Deny", color: pink) { m.act(["deny"]) }
@@ -496,7 +496,7 @@ struct Panel: View {
                     .background(butter.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
                 }
 
-                Toggle("Keep awake while Claude app is open", isOn: Binding(
+                Toggle("Keep awake while an agent app is open", isOn: Binding(
                     get: { m.bool("claude_app_mode") },
                     set: { v in m.setLocal("claude_app_mode", v); m.act(["claude-app", v ? "on" : "off"]) }))
                 Toggle("Keep screen on (lid open)", isOn: Binding(
@@ -539,30 +539,38 @@ struct Panel: View {
             }
 
             Divider()
-            HStack {
-                Button("⬆️ Update") { m.act(["update"]) }
-                Menu("❓ Help") {
-                    Button("📖 Step-by-step guide") { m.act(["guide"]) }
-                    Button("🐞 Report a problem") { m.act(["support"]) }
-                    Button("⭐ Rate it (we're in user testing)") { m.act(["feedback"]) }
-                    Button("🆕 What's new") { m.act(["whats-new"]) }
+            VStack(spacing: 6) {
+                HStack(spacing: 14) {
+                    Button("⬆️ Update") { m.act(["update"]) }
+                    Button("📱 Pair phone") {
+                        openWindow(id: "pair")
+                        NSApp.activate(ignoringOtherApps: true)
+                    }
+                    Spacer()
+                    Menu("❓ Help") {
+                        Button("📖 Step-by-step guide") { m.act(["guide"]) }
+                        Button("🐞 Report a problem") { m.act(["support"]) }
+                        Button("⭐ Rate it (we're in user testing)") { m.act(["feedback"]) }
+                        Button("🆕 What's new") { m.act(["whats-new"]) }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("Guide, problem report and feedback")
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help("Guide, problem report and feedback")
-                Button("📱 Pair phone") {
-                    openWindow(id: "pair")
-                    NSApp.activate(ignoringOtherApps: true)
+                HStack(spacing: 14) {
+                    Text("Reeisawake \(m.str("version"))")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Settings…") {
+                        openWindow(id: "settings")
+                        NSApp.activate(ignoringOtherApps: true)
+                    }
+                    Button("Quit") { NSApp.terminate(nil) }
                 }
-                Spacer()
-                Button("Settings…") {
-                    openWindow(id: "settings")
-                    NSApp.activate(ignoringOtherApps: true)
-                }
-                Button("Quit") { NSApp.terminate(nil) }
             }
             .buttonStyle(.borderless)
             .font(.callout)
+            .lineLimit(1)
         }
         .padding(14)
         .frame(width: 330)

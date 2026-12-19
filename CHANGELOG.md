@@ -6,6 +6,11 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
+## 1.0.10 - 2026-12-19
+
+- **Remote contents fix.** Contents pills wrap cleanly on phones instead of overlapping or cutting text.
+- **Menu bar polish.** All-agent wording (Claude, Codex, Grok, Muse), footer split into two rows so Update, Pair phone, Help, Settings, version and Quit all fit without cutting.
+
 ## 1.0.9 - 2026-12-19
 
 - **Remote redesign.** Complete phone remote: hero with agent chips, sticky contents, grouped Controls / Answers / Insights with every Telegram command as a button, all-commands reference, richer pairing steps, website/guide/GitHub/Telegram links, away/panic/version facts, responsive and accessible layout.
