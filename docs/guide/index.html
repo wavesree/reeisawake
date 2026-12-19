@@ -96,7 +96,7 @@ html{scroll-padding-top:150px}
 .contents-mobile{display:block;position:sticky;top:72px;z-index:4;margin:12px 14px 0;background:light-dark(#ffffff,#2a2337);color:light-dark(#2b2138,#f6effa);border:2px solid light-dark(#2b2138,#c6bbd4);border-radius:16px;padding:10px 14px;font:700 15px/1.45 "Nunito Sans",system-ui,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,.16)}
 .contents-mobile--top{top:8px}
 .contents-mobile summary{cursor:pointer;color:inherit;min-height:0;display:list-item}
-.contents-mobile summary::after{content:""}
+.contents-mobile summary::after,.contents-mobile[open] summary::after{content:""!important;color:inherit}.contents-mobile summary::marker{content:""}
 .contents-mobile a{display:block;padding:6px 0;text-decoration:none;color:inherit}
 }
 </style>
