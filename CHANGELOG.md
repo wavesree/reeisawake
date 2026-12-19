@@ -6,7 +6,7 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
-## Unreleased
+## 1.0.8 - 2026-12-19
 
 - Remote queue safety: answer/MFA commands never queue, queued commands expire after 5 minutes and are bound to the pairing; Telegram pairing needs the Mac-shown code in a private chat; ready check covers Claude, Codex, Grok and Muse; Windows installer sets up hooks/agent-apps, rejects the Store python stub, stops the old daemon, uninstaller removes hooks.
 
