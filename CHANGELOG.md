@@ -6,6 +6,10 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
+## 1.0.11 - 2026-12-19
+
+- **Installer fix.** `curl -fsSL .../install.sh | bash` now works from your home folder: it downloads a clean copy into `~/.reeisawake/source` instead of mistaking `~/reeisawake` (a folder) for the program and failing with "Inappropriate file type or format". Your `~/reeisawake` folder is left untouched, and anything of the wrong type blocking `~/.reeisawake` is moved aside as a dated backup, never deleted.
+
 ## 1.0.10 - 2026-12-19
 
 - **Remote contents fix.** Contents pills wrap cleanly on phones instead of overlapping or cutting text.

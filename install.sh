@@ -22,8 +22,57 @@ AGENTS_DIR="$HOME/Library/LaunchAgents"
 UIDN="$(id -u)"
 USER_NAME="$(id -un)"
 
+# move-aside-begin
+# If a path we need as a folder (or program file) is taken by something of the
+# wrong type, keep it: move it to a dated backup instead of deleting or failing
+# with "Inappropriate file type or format".
+move_aside() {
+  local path="$1" backup n=1
+  [[ -e "$path" || -L "$path" ]] || return 0
+  backup="$path.backup-$(date +%Y%m%d-%H%M%S)"
+  while [[ -e "$backup" || -L "$backup" ]]; do
+    backup="$path.backup-$(date +%Y%m%d-%H%M%S)-$n"; n=$((n + 1))
+  done
+  mv "$path" "$backup"
+  warn "Moved $path aside to $backup (nothing was deleted)"
+}
+# move-aside-end
+
+# Run as "curl ... | bash", $0 is just "bash", so SRC above becomes the current
+# folder, often $HOME, where ~/reeisawake is a folder, not the program file.
+# Never touch that folder: if the real source files are not next to this script,
+# download a clean copy into ~/.reeisawake/source and run its installer instead.
+if [[ ! -f "$SRC/reeisawake" || ! -f "$SRC/app/build.sh" ]]; then
+  if [[ -n "${REEISAWAKE_BOOTSTRAPPED:-}" ]]; then
+    echo "The downloaded Reeisawake copy looks incomplete. Please download it again from:"
+    echo "  https://github.com/wavesree/reeisawake"
+    exit 1
+  fi
+  say "👀 Downloading Reeisawake"
+  [[ -d "$BASE" ]] || move_aside "$BASE"
+  mkdir -p "$BASE/source"
+  curl -fsSL "https://codeload.github.com/wavesree/reeisawake/tar.gz/refs/heads/main" \
+    -o "$BASE/source/reeisawake.tar.gz"
+  tar -xzf "$BASE/source/reeisawake.tar.gz" -C "$BASE/source"
+  rm -f "$BASE/source/reeisawake.tar.gz"
+  export REEISAWAKE_BOOTSTRAPPED=1
+  # The pipe that delivered this script is used up; read answers from the terminal.
+  if [[ -t 1 && -r /dev/tty ]]; then
+    exec /bin/bash "$BASE/source/reeisawake-main/install.sh" "$@" < /dev/tty
+  else
+    exec /bin/bash "$BASE/source/reeisawake-main/install.sh" "$@"
+  fi
+fi
+
 say "👀 Installing Reeisawake"
+[[ -d "$BASE" ]] || move_aside "$BASE"
+[[ -d "$BASE/bin" ]] || move_aside "$BASE/bin"
+[[ -d "$BASE/logs" ]] || move_aside "$BASE/logs"
+[[ -d "$AGENTS_DIR" ]] || move_aside "$AGENTS_DIR"
 mkdir -p "$BASE/bin" "$BASE/logs" "$AGENTS_DIR"
+# A folder (or link to one) sitting where the program file goes would make
+# "install" fail the same way; keep it as a backup and install fresh.
+[[ -d "$BIN" ]] && move_aside "$BIN"
 chmod 700 "$BASE"
 # Tell the running service an install is in progress, so its integrity check doesn't raise a false alarm.
 # The program file can lose its executable bit when edited through the GitHub web/API;
@@ -41,7 +90,7 @@ say "🔑 Permission to keep your Mac awake with the lid closed"
 if sudo -n -l /usr/bin/pmset -a disablesleep 1 >/dev/null 2>&1 && [[ -f /etc/sudoers.d/reeisawake ]]; then
   ok "Permission rule already in place (no password needed)"
 elif [[ -n "$UPDATE" ]]; then
-  warn "Permission rule missing. Run ./install.sh in Terminal once to add it (needs your password)."
+  warn "Permission rule missing. Run bash install.sh in Terminal once to add it (needs your password)."
 else
 echo "macOS only lets an administrator stop lid-close sleep. Reeisawake adds a rule that"
 echo "allows ONLY these two exact commands without a password, nothing else:"
@@ -85,7 +134,7 @@ PLIST
   local tries=0
   until launchctl bootstrap "gui/$UIDN" "$AGENTS_DIR/$label.plist" 2>/dev/null; do
     tries=$((tries + 1))
-    if [[ $tries -ge 5 ]]; then warn "Could not start $label (restart your Mac, then run ./install.sh again)"; break; fi
+    if [[ $tries -ge 5 ]]; then warn "Could not start $label (restart your Mac, then run bash install.sh again)"; break; fi
     sleep 1
   done
 }
@@ -127,7 +176,7 @@ elif [[ -n "$PLUGIN_DIR" ]]; then
   install -m 755 "$SRC/extras/menubar/reeisawake.10s.sh" "$PLUGIN_DIR/reeisawake.10s.sh"
   ok "Menu bar icon added (👀 = keeping awake, 💤 = normal)"
 else
-  warn "No menu bar icon: run  xcode-select --install  and then ./install.sh again"
+  warn "No menu bar icon: run  xcode-select --install  and then bash install.sh again"
 fi
 
 # --- 3. Claude app mode -----------------------------------------------------------

@@ -123,7 +123,7 @@ reeisawake-setup
 ```bash
 git clone https://github.com/wavesree/reeisawake.git
 cd reeisawake
-./install.sh
+bash install.sh
 ```
 
 The installer will:
