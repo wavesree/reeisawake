@@ -1,0 +1,24 @@
+# Reeisawake relay on Cloudflare Workers Free. Deploy-ready, not deployed.
+# Stay on Workers Free. Never enable Workers Paid, never add a payment
+# method for paid usage. On the free plan, over-limit operations fail
+# closed until 00:00 UTC instead of becoming a bill. Steps: ../README.md
+name = "reeisawake-relay"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "RELAY_ROOM"
+class_name = "RelayRoom"
+
+# SQLite-backed Durable Object, required on the Workers Free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RelayRoom"]
+
+# Abuse cap: room registration attempts per IP. Free-plan rate limiting
+# binding; the worker works without it, this just slows room flooding.
+[[ratelimits]]
+name = "REGISTER_LIMITER"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
