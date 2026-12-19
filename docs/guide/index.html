@@ -144,6 +144,27 @@ reeisawake-setup</pre></div></li>
       <li>In Claude, go to <b>Settings → Developer</b>. You should see <b>reeisawake</b> marked as running.</li>
       <li>Ask Claude "is my Mac ready?" and click <b>Allow</b> when it asks to use the tool.</li>
     </ul></li>
+  <li><h3>Connect it to Claude Code <span class="tag">optional</span></h3>
+    <p>Claude Code tasks keep running with the lid closed, permission questions come to your phone, and risky commands are checked before they run.</p>
+    <ul>
+      <li>Run <code>reeisawake setup-hooks claude</code> (setup offers this too).</li>
+      <li>Start Claude Code and give it a task. Close the lid: the task keeps running.</li>
+      <li>When Claude Code asks permission or a command looks risky, your phone gets Allow / Deny buttons.</li>
+    </ul></li>
+  <li><h3>Connect it to Codex <span class="tag">optional</span></h3>
+    <p>Same idea as the Claude steps, for Codex in the ChatGPT app and in the terminal.</p>
+    <ul>
+      <li>Run <code>reeisawake setup-hooks codex</code>.</li>
+      <li>Trust the new hook: run <code>/hooks</code> in Codex, or Settings → Hooks in the ChatGPT app. Codex only runs hooks you trusted.</li>
+      <li>Keep the ChatGPT app open and the Mac stays awake; risky Codex commands are checked, and away from the Mac they need your phone OK.</li>
+    </ul></li>
+  <li><h3>Connect it to Grok <span class="tag">optional</span></h3>
+    <p>Same idea as the Claude steps, for Grok in the terminal and the Grok Build app.</p>
+    <ul>
+      <li>Run <code>reeisawake setup-hooks grok grokapp</code>.</li>
+      <li>Keep the Grok Build app open and the Mac stays awake; risky Grok commands are checked and phone approvals cover risky commands.</li>
+      <li>Note: the Grok Build app reads <code>~/.cursor/hooks.json</code>, so Cursor commands are checked too and show up as Grok Build.</li>
+    </ul></li>
   <li><h3>Connect it to Muse <span class="tag">optional</span></h3>
     <p>Same idea as the Claude steps. Keep the Muse Mac app open and Reeisawake keeps the Mac awake while it is open.</p>
     <ul>
