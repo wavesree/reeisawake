@@ -90,7 +90,7 @@ say "🔑 Permission to keep your Mac awake with the lid closed"
 if sudo -n -l /usr/bin/pmset -a disablesleep 1 >/dev/null 2>&1 && [[ -f /etc/sudoers.d/reeisawake ]]; then
   ok "Permission rule already in place (no password needed)"
 elif [[ -n "$UPDATE" ]]; then
-  warn "Permission rule missing. Run ./install.sh in Terminal once to add it (needs your password)."
+  warn "Permission rule missing. Run bash install.sh in Terminal once to add it (needs your password)."
 else
 echo "macOS only lets an administrator stop lid-close sleep. Reeisawake adds a rule that"
 echo "allows ONLY these two exact commands without a password, nothing else:"
@@ -134,7 +134,7 @@ PLIST
   local tries=0
   until launchctl bootstrap "gui/$UIDN" "$AGENTS_DIR/$label.plist" 2>/dev/null; do
     tries=$((tries + 1))
-    if [[ $tries -ge 5 ]]; then warn "Could not start $label (restart your Mac, then run ./install.sh again)"; break; fi
+    if [[ $tries -ge 5 ]]; then warn "Could not start $label (restart your Mac, then run bash install.sh again)"; break; fi
     sleep 1
   done
 }
@@ -176,7 +176,7 @@ elif [[ -n "$PLUGIN_DIR" ]]; then
   install -m 755 "$SRC/extras/menubar/reeisawake.10s.sh" "$PLUGIN_DIR/reeisawake.10s.sh"
   ok "Menu bar icon added (👀 = keeping awake, 💤 = normal)"
 else
-  warn "No menu bar icon: run  xcode-select --install  and then ./install.sh again"
+  warn "No menu bar icon: run  xcode-select --install  and then bash install.sh again"
 fi
 
 # --- 3. Claude app mode -----------------------------------------------------------

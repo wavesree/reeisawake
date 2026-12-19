@@ -119,7 +119,7 @@ html{scroll-padding-top:150px}
   <li><h3>Install Reeisawake</h3>
     <p>Paste this into Terminal. It downloads Reeisawake and starts the setup.</p>
     <div class="term"><button class="copy">Copy</button><pre>git clone https://github.com/wavesree/reeisawake.git ~/reeisawake
-cd ~/reeisawake && ./install.sh</pre></div>
+cd ~/reeisawake && bash install.sh</pre></div>
     <p>Prefer Homebrew (a popular tool for installing Mac apps)? Use this instead:</p>
     <div class="term"><button class="copy">Copy</button><pre>brew tap wavesree/reeisawake https://github.com/wavesree/reeisawake
 brew trust wavesree/reeisawake
@@ -247,11 +247,11 @@ powershell -ExecutionPolicy Bypass -File windows\install.ps1</pre></div>
   <details><summary>👀 I can't see the eyes in the menu bar</summary><ol>
     <li>On MacBooks with a notch, icons can hide behind it when there are too many. Hold <kbd>⌘</kbd> and drag other icons off the menu bar to make room.</li>
     <li>Open the app again: <code>open ~/Applications/Reeisawake.app</code></li>
-    <li>If that fails, the app may not have built. Run <code>xcode-select --install</code>, then <code>cd ~/reeisawake && git pull && ./install.sh</code>.</li>
+    <li>If that fails, the app may not have built. Run <code>xcode-select --install</code>, then <code>cd ~/reeisawake && git pull && bash install.sh</code>.</li>
   </ol></details>
 
   <details><summary>⬆️ There's no Update button</summary><p>You have an old version. Update once by hand, and the button appears from then on:</p>
-    <div class="term"><button class="copy">Copy</button><pre>cd ~/reeisawake && git pull --ff-only && REEISAWAKE_UPDATE=1 ./install.sh</pre></div></details>
+    <div class="term"><button class="copy">Copy</button><pre>cd ~/reeisawake && git pull --ff-only && REEISAWAKE_UPDATE=1 bash install.sh</pre></div></details>
 
   <details><summary>🍺 Homebrew install fails</summary><p>Run <code>brew update</code> and try again. If it still fails, use the git install in step 2 instead. It installs exactly the same thing.</p></details>
 

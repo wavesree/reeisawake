@@ -2478,7 +2478,7 @@ def cmd_integrity(args):
         print("✔ Reeisawake's files, background services and hooks are unchanged since install/update.")
         return 0
     print("⚠️ Something changed:\n" + "\n".join("  - " + p for p in probs) +
-          "\nIf you didn't update Reeisawake, run ./install.sh again and check your Mac for malware.")
+          "\nIf you didn't update Reeisawake, run bash install.sh again and check your Mac for malware.")
     return 1
 
 
@@ -3909,7 +3909,7 @@ def cmd_doctor(_args):
 
     check("macOS", sys.platform == "darwin", "Reeisawake only works on macOS")
     code, _ = run([SUDO, "-n", "-l", PMSET, "-a", "disablesleep", "1"])
-    check("Permission to keep the Mac awake with the lid closed", code == 0, "run ./install.sh again")
+    check("Permission to keep the Mac awake with the lid closed", code == 0, "run bash install.sh again")
     check("Background service running", daemon_alive(),
           "launchctl kickstart -k gui/%d/dev.reeisawake.daemon" % os.getuid())
     for a in HOOK_EVENTS:
@@ -4494,7 +4494,7 @@ def cmd_update(_args):
             return 1
         fresh = not ("Already up to date" in out or "Already up-to-date" in out)
     else:
-        msg = "Couldn't find the reeisawake folder (%s). Run ./install.sh from it once." % src
+        msg = "Couldn't find the reeisawake folder (%s). Run bash install.sh from it once." % src
         print(msg)
         mac_notification("Reeisawake update failed", msg)
         return 1
@@ -4511,7 +4511,7 @@ def cmd_update(_args):
         mac_notification("Reeisawake updated", "Now on version %s." % new_ver)
         return 0
     print("Something went wrong. Details: %s" % log_path)
-    mac_notification("Reeisawake update failed", "Open Terminal and run ./install.sh in the reeisawake folder.")
+    mac_notification("Reeisawake update failed", "Open Terminal and run bash install.sh in the reeisawake folder.")
     return 1
 
 
@@ -4846,7 +4846,7 @@ def cmd_permission(_args):
     import getpass
     user = getpass.getuser()
     if not re.fullmatch(r"[A-Za-z0-9._-]+", user):
-        print("Unusual user name; run ./install.sh in Terminal instead.")
+        print("Unusual user name; run bash install.sh in Terminal instead.")
         return 1
     script = ("tmp=$(/usr/bin/mktemp) && /usr/bin/printf '%s ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, "
               "/usr/bin/pmset -a disablesleep 1\\n' " + user + " > \"$tmp\" && /usr/sbin/visudo -cf \"$tmp\" && "
