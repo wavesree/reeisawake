@@ -1309,7 +1309,7 @@ def holding():
 # ---------------------------------------------------------------------------
 # Commands from the phone (/status, /pause, ...)
 # ---------------------------------------------------------------------------
-HELP = ("Reeisawake commands:\n/ready - can Claude on your phone reach the Mac?\n/panic - emergency: deny everything, lock and sleep\n/score - Mac security score\n/story - your week\n/stay - keep the Mac awake until you stop it (/stay 4 = 4 hours)\n"
+HELP = ("Reeisawake commands:\n/ready - can your agents (Claude, Codex, Grok, Muse) reach the Mac?\n/panic - emergency: deny everything, lock and sleep\n/score - Mac security score\n/story - your week\n/stay - keep the Mac awake until you stop it (/stay 4 = 4 hours)\n"
         "/stopstay - stop staying awake\n/lock - lock the screen now\n"
         "/screen on|off - keep the screen on while the lid is open\n/schedule - show your schedules\n/allow - approve the latest request\n/deny - deny the latest request\n"
         "/status - what is running\n/pause - let the Mac sleep normally\n"
@@ -1548,7 +1548,7 @@ def ntfy_listener(stop):
         stop.wait(wait)
 
 
-TG_COMMANDS = [("ready", "Can Claude on my phone reach the Mac?"), ("panic", "Emergency: deny all, lock, sleep"),
+TG_COMMANDS = [("ready", "Can my agents reach the Mac? Claude, Codex, Grok, Muse"), ("panic", "Emergency: deny all, lock, sleep"),
                ("score", "Mac security score"), ("story", "This week as a short story"), ("stay", "Keep the Mac awake (lid closed too)"), ("stopstay", "Stop staying awake"),
                ("sleep", "Sleep the Mac now"), ("status", "What is running"),
                ("lock", "Lock the screen now"), ("screen", "Keep screen on: /screen on or off"),
@@ -1894,7 +1894,7 @@ def eta_text(minutes):
 
 
 def ready_check(cfg):
-    """Can Claude on your phone reach this Mac right now?"""
+    """Can your agents (Claude, Codex, Grok, Muse) reach this Mac right now?"""
     online = is_online()
     app = claude_app_open()
     awake = holding()
@@ -3210,7 +3210,7 @@ MCP_PROTOCOL = "2025-06-18"
 MCP_TOOLS = [
     {"name": "reeisawake_status", "description": "Is the Mac being kept awake, why, battery, heat and running AI-agent sessions.",
      "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "reeisawake_ready", "description": "Can Claude on the user's phone reach this Mac right now (awake, online, Claude app open)?",
+    {"name": "reeisawake_ready", "description": "Can the user's agents (Claude, Codex, Grok, Muse) reach this Mac right now (awake, online, agent app open)?",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "reeisawake_stay_awake", "description": "Keep the Mac awake (lid closed too) for a number of hours, at most 12. "
      "Battery floor and heat guard still apply.",
@@ -4933,7 +4933,7 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake lock              lock the screen now
   reeisawake schedule add mon-fri 08:00 16:00   stay awake on a schedule (also: list, remove N, clear)
   reeisawake trust-network home   only keep awake on networks you trust (also: networks, networks clear)
-  reeisawake ready             can Claude on your phone reach this Mac right now?
+  reeisawake ready             can your agents reach this Mac right now?
   reeisawake panic             deny everything, lock, sleep; phone approvals blocked until 'unpanic'
   reeisawake unpanic           turn panic mode off (only at the Mac)
   reeisawake mfa setup|confirm CODE|off CODE   6-digit code to approve risky commands

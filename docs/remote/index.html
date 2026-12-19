@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cqYb1jtlD+c8ubUpi9tb4BTDaC9qRX3G6ZJhouzKwYo='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RkW8bCRnjmU5p3UdzVPqfjhUbjsL+srfhYkvfwGA+K4='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reeisawake Remote</title>
-<meta name="claude:search" content="Phone remote for Reeisawake: big buttons to keep a Mac awake, put it to sleep, lock it or answer Claude Code requests, plus a live status card with battery, Claude app and recent activity. Pastel light and dark design, works as a home-screen app. Like a smart-home remote control for a laptop.">
+<meta name="claude:search" content="Phone remote for Reeisawake: big buttons to keep a Mac awake, put it to sleep, lock it or answer agent requests (Claude, Codex, Grok, Muse), plus a live status card with battery, agent apps and recent activity. Pastel light and dark design, works as a home-screen app. Like a smart-home remote control for a laptop.">
 <meta name="theme-color" content="#ffdce8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reeisawake">
@@ -63,14 +63,15 @@ header h1{font-size:22px;flex:1}
 .pending{display:none;background:var(--butter);border-radius:16px;padding:12px;gap:10px}
 .pending.on{display:grid}
 </style>
-<section class="screen" aria-live="polite">
+<nav class="small" aria-label="Contents" style="display:flex;gap:8px;flex-wrap:wrap"><a href="#status">Status</a><a href="#controls">Controls</a><a href="#recentCard">Recent activity</a><a href="#help">Pairing help</a></nav>
+<section class="screen" id="status" aria-live="polite">
   <div class="face"><div class="emo" id="emo">…</div><div><b id="headline">Not connected yet</b><span id="sub">Tap ⚙️ to link your Mac.</span></div></div>
   <div><div class="bar"><i id="battBar"></i></div><div class="small" id="battText">Battery –</div></div>
   <div class="ready" id="ready" hidden></div>
   <div class="facts" id="facts"></div>
-  <div class="pending" id="pending"><b>🙋 Claude Code is waiting for your answer</b>
+  <div class="pending" id="pending"><b>🙋 An agent is waiting for your answer</b><small>Claude, Codex, Grok or Muse</small>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="b mint" data-cmd="/allow">✅ Allow</button><button class="b pink" data-cmd="/deny">❌ Deny</button></div></div>
-  <div class="small" id="updated">Example data is not shown: this card fills in from your Mac.</div>
+  <div class="small" id="queue" role="status"></div><div class="small" id="updated">Example data is not shown: this card fills in from your Mac.</div>
 </section>
 
 <style>
@@ -85,7 +86,7 @@ box-shadow:0 6px 0 rgba(43,33,56,.12);transition:transform .08s}
 padding:12px 18px;border-radius:999px;font-weight:700;transition:transform .25s;max-width:90vw;text-align:center}
 #toast.on{transform:translateX(-50%) translateY(0)}
 </style>
-<section class="grid" aria-label="Remote buttons">
+<section class="grid" id="controls" aria-label="Remote buttons">
   <button class="b butter" data-cmd="/stay">☀️ Stay awake<small>until I stop it</small></button>
   <button class="b butter" data-cmd="/stay 2">☀️ 2 hours<small>then sleeps</small></button>
   <button class="b plain" data-cmd="/stopstay">Stop staying awake</button>
@@ -94,7 +95,7 @@ padding:12px 18px;border-radius:999px;font-weight:700;transition:transform .25s;
   <button class="b mint" id="screenBtn" data-cmd="/screen on">👁 Screen on</button>
   <button class="b plain" id="pauseBtn" data-cmd="/pause">⏸ Pause</button>
   <button class="b plain" data-cmd="/report">📋 Report<small>sent as a message</small></button>
-  <button class="b mint" data-cmd="/ready">✅ Ready check<small>can Claude reach it?</small></button>
+  <button class="b mint" data-cmd="/ready">✅ Ready check<small>can your agents reach it?</small></button>
   <button class="b pink" id="panicBtn" data-cmd="/panic" style="grid-column:1/-1">🚨 Panic<small>deny everything, lock and sleep the Mac</small></button>
   <button class="b plain wide" id="refresh">🔄 Refresh status</button>
 </section>
@@ -106,7 +107,7 @@ padding:12px 18px;border-radius:999px;font-weight:700;transition:transform .25s;
 #recent li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding-bottom:5px}
 #recent time{color:var(--mute);white-space:nowrap}
 </style>
-<section class="card">
+<section class="card" id="recentCard">
   <h2>Recent activity</h2>
   <ul id="recent"><li><span class="small">Nothing yet.</span></li></ul>
 </section>
@@ -120,7 +121,7 @@ input{min-height:46px;border-radius:12px;border:2px solid var(--line);padding:0 
 </style>
 <dialog id="setup">
   <h2>Link your Mac</h2>
-  <p class="small">This remote talks to your Mac through ntfy, the same way your phone alerts do. Your details stay only in this browser on this phone.</p>
+  <p class="small" id="help">This remote talks to your Mac through ntfy, the same way your phone alerts do. Your details stay only in this browser on this phone.</p>
   <label>Pairing link or topic<input id="topic" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="paste the link from Pair phone"></label>
   <p class="small">On your Mac, open 👀 → Pair phone → Copy link, and paste it here (AirDrop or Notes work). Or scan the QR code. Treat it like a password.</p>
   <label>Server<input id="server" value="https://ntfy.sh" autocapitalize="off" spellcheck="false"></label>
@@ -148,19 +149,40 @@ const toast = msg => {const t=$('toast');t.textContent=msg;t.classList.add('on')
 const base = () => cfg.server.replace(/\/+$/,'') + '/' + encodeURIComponent(cfg.topic);
 const hdrs = () => cfg.token ? {Authorization:'Bearer '+cfg.token} : {};
 
+const sleepMs = ms => new Promise(r=>setTimeout(r,ms));
+async function fetchT(url, opts={}, ms=8000){
+  const c = new AbortController(); const h = setTimeout(()=>c.abort(), ms);
+  try{ return await fetch(url, {...opts, signal:c.signal}); } finally{ clearTimeout(h); }
+}
+let queue = []; try{ queue = JSON.parse(store.get('queue')||'[]'); if(!Array.isArray(queue)) queue=[]; }catch(e){ queue=[]; }
+function saveQueue(){ store.set('queue', JSON.stringify(queue.slice(-20))); const q=$('queue'); if(q) q.textContent = queue.length ? ('⏳ '+queue.length+' command(s) waiting to send. They will retry when the connection is back.') : ''; }
+async function postCmd(cmd){
+  const r = await fetchT(base()+'-reply',{method:'POST',body:cmd,headers:hdrs()});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+}
+async function flushQueue(){
+  if(!cfg.topic || !queue.length) { saveQueue(); return; }
+  const rest=[];
+  for(const cmd of queue){ try{ await postCmd(cmd); }catch(e){ rest.push(cmd); } }
+  const sent = queue.length-rest.length; queue=rest; saveQueue();
+  if(sent) toast('Sent '+sent+' queued command(s)');
+}
 async function send(cmd){
   if(!cfg.topic){ $('setup').showModal(); return false; }
-  try{
-    const r = await fetch(base()+'-reply',{method:'POST',body:cmd,headers:hdrs()});
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    return true;
-  }catch(e){
-    const why = /HTTP 429/.test(e.message) ? 'too many messages, wait a minute' :
-                /HTTP 40[13]/.test(e.message) ? 'the server wants a token (see ⚙️)' :
-                /HTTP/.test(e.message) ? 'server said '+e.message :
-                "can't reach "+cfg.server.replace(/^https?:\/\//,'')+' from this phone';
-    toast('Could not send: '+why+'.'); return false; }
+  let lastErr=null;
+  for(let i=0;i<3;i++){
+    try{ await postCmd(cmd); flushQueue(); return true; }
+    catch(e){ lastErr=e; if(/HTTP 40[13]/.test(e.message)) break; await sleepMs(800*(i+1)); }
+  }
+  const e=lastErr||new Error('offline');
+  if(!/HTTP 40[13]/.test(e.message) && cmd!=='/state'){ queue.push(cmd); saveQueue(); }
+  const why = /HTTP 429/.test(e.message) ? 'too many messages, wait a minute' :
+              /HTTP 40[13]/.test(e.message) ? 'the server wants a token (see ⚙️)' :
+              /HTTP/.test(e.message) ? 'server said '+e.message :
+              "can't reach "+cfg.server.replace(/^https?:\/\//,'')+' from this phone. Check internet, then tap Refresh. '+(cmd==='/state'?'':'Your command is queued and will retry.');
+  toast('Could not send: '+why); return false;
 }
+window.addEventListener('online', flushQueue);
 
 async function refresh(){
   if(!cfg.topic) return;
@@ -170,20 +192,20 @@ async function refresh(){
   for(let i=0;i<8;i++){
     await new Promise(r=>setTimeout(r,1500));
     try{
-      const r = await fetch(base()+'-state/json?poll=1&since='+since,{headers:hdrs()});
+      const r = await fetchT(base()+'-state/json?poll=1&since='+since,{headers:hdrs()},6000);
       const lines = (await r.text()).trim().split('\n').filter(Boolean);
       const msgs = lines.map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(m=>m&&m.event==='message');
       if(msgs.length){ show(JSON.parse(msgs[msgs.length-1].message)); return; }
     }catch(e){}
   }
   $('emo').textContent='😴'; $('headline').textContent="Your Mac isn't answering";
-  $('sub').textContent='It may be asleep or offline. Open its lid to wake it.';
+  $('sub').textContent='It may be asleep or offline. Open its lid to wake it.'; $('updated').textContent='Last seen: '+(last?new Date(last._seen||Date.now()).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'not yet')+' · status timed out after 12 seconds';
 }
 
 function show(s){
-  last = s;
+  s._seen = Date.now(); last = s;
   const emo = s.paused ? '⏸' : s.holding ? '👀' : '💤';
-  const why = {claude_app:'because the Claude app is open',stay:'because Stay awake is on',schedule:'because of your schedule',working:'because a Claude Code task is running'}[s.reason] || '';
+  const why = {claude_app:'because the Claude app is open',stay:'because Stay awake is on',schedule:'because of your schedule',working:'because an agent task is running'}[s.reason] || '';
   $('emo').textContent = emo;
   $('headline').textContent = s.paused ? 'Paused' : s.holding ? 'Staying awake' : 'Normal sleep';
   $('sub').textContent = s.holding ? why : s.paused ? 'Opening the lid switches it back on.' : 'Your Mac can sleep as usual.';
@@ -197,9 +219,9 @@ function show(s){
   if (s.ready === true || s.ready === false) {
     rd.hidden = false;
     rd.className = 'ready ' + (s.ready ? 'ok' : 'no');
-    rd.textContent = s.ready ? '✅ Ready for Claude on your phone' : '⚠️ Not ready: ' + (s.ready_problems || []).join(', ');
+    rd.textContent = s.ready ? '✅ Ready for Claude, Codex, Grok and Muse' : '⚠️ Not ready: ' + (s.ready_problems || []).join(', ');
   } else rd.hidden = true;
-  const facts = [['Lid', s.lid_closed ? 'closed' : 'open'], ['Claude app', s.claude_app_open ? 'open' : 'closed'],
+  const facts = [['Lid', s.lid_closed ? 'closed' : 'open'], ['Agent apps', s.claude_app_open ? 'open' : 'closed'],
     ['Stay awake', String(s.stay||'off').replace(/,? until you stop it/,'')], ['Screen on', s.screen_on ? 'yes' : 'no'], ['Heat', s.heat ? 'hot!' : 'fine'],
     ['Network', s.trusted_networks ? (s.network_trusted ? 'trusted' : 'unknown') : 'any']];
   if (s.schedules && s.schedules.length) facts.push(['Schedule', s.schedule_active ? 'active' : 'not now']);
@@ -209,14 +231,14 @@ function show(s){
   const pb = $('pauseBtn'); pb.dataset.cmd = s.paused ? '/resume' : '/pause'; pb.textContent = s.paused ? '▶️ Resume' : '⏸ Pause';
   const names = {daemon_start:'Reeisawake started',awake_start:'Started keeping awake',awake_stop:'Let the Mac sleep',lid_closed:'Lid closed',lid_opened:'Lid opened',
     stay_on:'Stay awake on',stay_off:'Stay awake off',screen_locked:'Screen locked',claude_app_reopened:'Claude app reopened',offline:'Went offline',
-    back_online:'Back online',battery_warning:'Low battery warning',paused:'Paused',resumed:'Resumed',sleep_now:'Sleep now',task_done:'Claude Code task done',
+    back_online:'Back online',battery_warning:'Low battery warning',paused:'Paused',resumed:'Resumed',sleep_now:'Sleep now',task_done:'Agent task done',
     risky_command:'Risky command caught',phone_answer:'You answered a request',screen_on:'Screen kept on',screen_off:'Screen can turn off',update:'Updated',
     update_failed:'Update failed',integrity_recorded:'Saved file fingerprint',integrity_alert:'Files changed',welcome_done:'Setup finished',panic:'Panic',unpanic:'Panic turned off',
     honeytoken:'Honeytoken touched',injection_alert:'Prompt injection caught',network_alert:'Network attack alert',usb_alert:'New USB device',risky_command_blocked:'Risky command blocked',
     approval_requested:'Asked for your approval',approval_timeout:'Request timed out',approval_auto_denied:'Request denied (you were away)',mfa_enabled:'MFA on',mfa_disabled:'MFA off',mfa_failed:'Wrong MFA code',
-    task_start:'Claude Code task started',weekly_report:'Weekly report sent',morning_recap:'Morning recap sent',pairing_enabled:'Phone paired',achievement:'New achievement',
+    task_start:'Agent task started',weekly_report:'Weekly report sent',morning_recap:'Morning recap sent',pairing_enabled:'Phone paired',achievement:'New achievement',
     watchdog_restored_sleep:'Watchdog restored sleep',wifi_reconnect:'Wi-Fi reconnected',stuck_alert:'Stuck task alert',stuck_released:'Stuck task released',security_score:'Security score checked',
-    schedule_added:'Schedule added',sovereign_mode:'Sovereign mode changed',network_trusted:'Network trusted',claude_app_mode:'Claude app mode changed',honeytokens_created:'Honeytokens set up',
+    schedule_added:'Schedule added',sovereign_mode:'Sovereign mode changed',network_trusted:'Network trusted',claude_app_mode:'Agent app mode changed',honeytokens_created:'Honeytokens set up',
     mcp_call:'AI app used a tool',mcp_setup:'AI app connected',siem_export:'Log exported',plain_command:'Plain-English command',permission_granted:'Permission granted'};
   const nice = ev => names[ev] || String(ev||'').replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
   const rec = (s.recent||[]).slice().reverse();
@@ -245,7 +267,7 @@ $('save').addEventListener('click', ()=>{
   Object.entries(cfg).forEach(([k,v])=>store.set(k,v));
   $('setup').close(); toast('Saved'); refresh();
 });
-if(!cfg.topic){ $('setup').showModal(); } else { refresh(); }
+saveQueue(); if(!cfg.topic){ $('setup').showModal(); } else { flushQueue(); refresh(); }
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && cfg.topic) refresh(); });
 }
 </script>

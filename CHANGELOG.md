@@ -6,6 +6,10 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
+## Unreleased
+
+- **Remote.** ntfy commands now time out, retry with backoff, and queue offline until the connection is back, with queued status shown. Status refresh times out clearly with last-seen time. Ready check and Telegram text now cover Claude, Codex, Grok and Muse. Contents navigation on the remote.
+
 ## 1.0.7 - 2026-12-19
 
 - **Muse.** The Muse Mac app keeps the Mac awake while it is open, like ChatGPT and Grok Build (`reeisawake agent-apps on|off`). Muse has no public hook settings file yet, so `reeisawake setup-hooks muse` explains the honest path instead of inventing a file: app detection for keep-awake, `reeisawake check` for the risky-command guard, and the MCP server (`reeisawake mcp`) for MCP clients. The hook handler also understands Muse sessions (`reeisawake hook muse`, Claude-style JSON) so phone approvals work the day Muse exposes hooks.
