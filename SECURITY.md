@@ -24,7 +24,7 @@ This is a one-person open-source project, so these are targets, not guarantees. 
 
 In scope: the `reeisawake` program, the installers and uninstallers (`install.sh`, `windows/*.ps1`), the macOS sudoers rule, the menu bar app and Windows tray, the phone remote, the approval flow (ntfy, Telegram, Shortcuts, MFA), secret redaction, the risky-command guard, the audit log, the integrity check and the MCP server.
 
-Out of scope: ntfy.sh, Telegram, GitHub and Apple services themselves; social engineering; attacks that need someone already in full control of the user's account.
+The planned federated relay is not in version 1.0.13, so reports about it belong in design feedback, not as live vulnerabilities. Out of scope: ntfy.sh, Telegram, GitHub and Apple services themselves; social engineering; attacks that need someone already in full control of the user's account.
 
 ## Good-faith research
 

@@ -4,7 +4,7 @@
 #   brew install reeisawake
 #   reeisawake-setup
 class Reeisawake < Formula
-  desc "Keep your Mac awake, lid closed too, so you can use your AI agents from your phone"
+  desc "Keep your Mac awake, lid closed too, with Telegram phone approvals for AI agents"
   homepage "https://wavesree.github.io/reeisawake/"
   url "https://github.com/wavesree/reeisawake.git", revision: "b84258e7fb858989d234b31e439fb94563650e02"
   version "1.0.13"
@@ -26,6 +26,7 @@ class Reeisawake < Formula
       Finish the setup (background service, menu bar app, phone alerts):
         reeisawake-setup
       It asks for your Mac password once, only to allow keeping the Mac awake with the lid closed.
+      Remote shows status on free ntfy.sh; controls today are in Telegram, or through your own ntfy server.
     EOS
   end
 

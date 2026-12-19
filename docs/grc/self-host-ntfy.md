@@ -1,6 +1,6 @@
 # Keep your alerts in the UAE: host your own ntfy server
 
-Reeisawake's phone alerts can go through the free public server `ntfy.sh`. That's easy, but the messages then pass through a server run by someone else, outside the UAE. If you want the data to stay in a place you control (data sovereignty), run your own ntfy server and switch on sovereign mode.
+Reeisawake's phone alerts can go through the free public server `ntfy.sh`. That's easy, but the messages then pass through a server run by someone else, outside the UAE. Since 16 Dec 2026 free ntfy.sh blocks publishing from web pages, so the Remote web page shows live status only there and its buttons cannot send. Controls today are in Telegram, unless you run your own ntfy server, where the Remote buttons can send. A federated signed and encrypted relay is planned and being prototyped, not live in 1.0.13. If you want the data to stay in a place you control (data sovereignty), run your own ntfy server and switch on sovereign mode.
 
 ## What you need
 
@@ -34,7 +34,7 @@ Reeisawake's phone alerts can go through the free public server `ntfy.sh`. That'
    reeisawake datamap               # check: no third-party cloud for alerts
    ```
 
-5. **Phone:** in the ntfy app, add your server under Settings → Default server. Then scan the pairing QR code again from the Reeisawake menu.
+5. **Phone:** in the ntfy app, add your server under Settings → Default server. Then scan the pairing QR code again from the Reeisawake menu. In Remote settings, set the same server and paste the access token if you created one, because the pairing QR does not carry the token.
 
 ## What sovereign mode changes
 

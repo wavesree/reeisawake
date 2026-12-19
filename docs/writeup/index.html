@@ -93,7 +93,7 @@ html{scroll-padding-top:150px}
 <p>I made two opposite choices on purpose. For keeping the Mac awake, the tool fails open: if Reeisawake breaks, Claude keeps working normally, and a watchdog restores normal sleep within a minute. For risky commands, it fails closed: if Claude Code tries something dangerous while I'm away and I don't approve it on my phone, it's blocked.</p>
 
 <h2>Catching risky commands</h2>
-<p>The guard checks each command against 16 patterns, and each one maps to a MITRE ATT&amp;CK technique. Examples are piping a downloaded script into a shell (T1105), reading SSH keys (T1552.004), adding a launch agent for persistence (T1543.001) and clearing shell history (T1070.003). Using ATT&amp;CK names made the weekly report readable to anyone in security, not just to me. I'm honest in the docs that pattern matching is a safety net, not a sandbox: a determined attacker can hide a command inside a script.</p>
+<p>The guard checks each command against 19 patterns, and each one maps to a MITRE ATT&amp;CK technique. Examples are piping a downloaded script into a shell (T1105), reading SSH keys (T1552.004), adding a launch agent for persistence (T1543.001) and clearing shell history (T1070.003). Using ATT&amp;CK names made the weekly report readable to anyone in security, not just to me. I'm honest in the docs that pattern matching is a safety net, not a sandbox: a determined attacker can hide a command inside a script.</p>
 
 <h2>Keeping secrets off other people's servers</h2>
 <p>Alerts go through ntfy and Telegram, which means through servers I don't control. So every message passes through a redaction step first, which replaces API keys, tokens, passwords, JWTs and private keys with <code>[REDACTED]</code>. Only short summaries ever leave the Mac, never code or files.</p>
@@ -112,7 +112,7 @@ html{scroll-padding-top:150px}
 <thead><tr><th>Threat</th><th>What stops it</th></tr></thead>
 <tbody>
 <tr><td>Fake approval sent to the alert channel</td><td>Long random topic, one-time request IDs, "allow latest" refuses if more than one request is waiting, Telegram only trusts my chat ID</td></tr>
-<tr><td>AI runs a destructive command while I'm away</td><td>16-rule guard mapped to ATT&amp;CK, blocked unless approved</td></tr>
+<tr><td>AI runs a destructive command while I'm away</td><td>19-rule guard mapped to ATT&amp;CK, blocked unless approved</td></tr>
 <tr><td>Secrets leak into notifications</td><td>Redaction before anything is sent or logged</td></tr>
 <tr><td>Audit log edited</td><td>SHA-256 hash chain plus an off-device fingerprint</td></tr>
 <tr><td>Admin rights abused</td><td>sudoers rule for two exact commands only</td></tr>
@@ -125,7 +125,8 @@ html{scroll-padding-top:150px}
 <h2>Testing on real Macs</h2>
 <p>I don't use a Mac for development every day, so I leaned on automated tests. There are around 50 unit tests, including a "pretend Mac" where battery, lid and Wi-Fi are variables the test changes. GitHub Actions also runs the real installer twice on a macOS machine (a fresh install, then an update), builds the menu bar app and installs it through Homebrew. That paid off quickly: the installer test caught a bug where an update stopped halfway, and another where macOS refused to restart the background service too soon after stopping it.</p>
 
-<div class="note"><b>What I'd do next:</b> sign the audit fingerprint with a key in the Mac's Secure Enclave, end-to-end encrypt notifications with a self-hosted ntfy server, and run Claude Code inside its sandbox mode as a second layer.</div>
+<div class="note"><b>Remote today:</b> since 16 Dec 2026 free ntfy.sh blocks publishing from web pages, so the Remote web page shows live status only on free ntfy.sh. Controls and approvals today are in Telegram, or through your own ntfy server. <b>Planned, not live yet:</b> a federated relay, like a post office with many branches carrying sealed, signed letters that a branch cannot read or fake. It is not in version 1.0.13. Mac is the tested host and Windows is experimental until a real Windows machine test.</div>
+<div class="note"><b>What I'd do next:</b> build that signed and encrypted federated relay, sign the audit fingerprint with a key in the Mac's Secure Enclave, and run Claude Code inside its sandbox mode as a second layer.</div>
 
 <footer>Reeisawake 1.0.13 is free and open source (MIT). Read the full <a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">threat model</a> or the <a href="https://wavesree.github.io/reeisawake/">project page</a>.</footer>
 </article>
