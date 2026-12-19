@@ -8,6 +8,8 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 ## Unreleased
 
+- Remote queue safety: answer/MFA commands never queue, queued commands expire after 5 minutes and are bound to the pairing; Telegram pairing needs the Mac-shown code in a private chat; ready check covers Claude, Codex, Grok and Muse; Windows installer sets up hooks/agent-apps, rejects the Store python stub, stops the old daemon, uninstaller removes hooks.
+
 - **Remote.** ntfy commands now time out, retry with backoff, and queue offline until the connection is back, with queued status shown. Status refresh times out clearly with last-seen time. Ready check and Telegram text now cover Claude, Codex, Grok and Muse. Contents navigation on the remote.
 
 ## 1.0.7 - 2026-12-19

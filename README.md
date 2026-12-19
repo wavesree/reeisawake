@@ -8,7 +8,7 @@
 
 🌐 **Website:** https://wavesree.github.io/reeisawake/
 
-Reeisawake is a free, open-source macOS tool. Normally a MacBook sleeps the moment you close the lid, and the **Claude app** goes offline, so Claude on your phone can't reach your Mac any more. Reeisawake keeps the Mac awake, even with the lid closed and on battery, **while the Claude app is open** or whenever you switch on **Stay awake**. It also keeps **Claude Code**, **Codex**, **Grok Build** and **Muse** tasks running, and it lets the Mac sleep when it's no longer needed.
+Reeisawake is a free, open-source macOS tool (Windows experimental, see below). Normally a MacBook sleeps the moment you close the lid, and the **Claude app** goes offline, so Claude on your phone can't reach your Mac any more. Reeisawake keeps the Mac awake, even with the lid closed and on battery, **while the Claude app is open** or whenever you switch on **Stay awake**. It also keeps **Claude Code**, **Codex**, **Grok Build** and **Muse** tasks running, and it lets the Mac sleep when it's no longer needed.
 
 Alerts and approvals come to your phone, your Apple Watch or your menu bar.
 
@@ -155,7 +155,7 @@ cd reeisawake
 powershell -ExecutionPolicy Bypass -File windows\install.ps1
 ```
 
-The eyes appear in the system tray (bottom right). Right-click them for Stay awake, Sleep now, Lock, Ready check, Security score and Panic. On Windows, Reeisawake sets "when I close the lid: Do nothing" for your user while it holds the laptop awake, and puts your own setting back the moment it stops (a watchdog checks every minute). Lid-closed and heat detection aren't available on Windows, so "away" is based on idle time. Uninstall with `windows\uninstall.ps1`.
+The eyes appear in the system tray (bottom right). Right-click them for Stay awake, Sleep now, Lock, Ready check, Security score and Panic. On Windows, Reeisawake sets "when I close the lid: Do nothing" for your user while it holds the laptop awake, and puts your own setting back the moment it stops (a watchdog checks every minute). Lid-closed and heat detection aren't available on Windows, so "away" is based on idle time. The installer also runs `setup-hooks` and `agent-apps on` for Claude, Codex, Grok and Muse where installed. Uninstall with `windows\uninstall.ps1` (it removes the hooks first).
 
 > Windows note: the windows job in GitHub Actions runs the unit tests, the commands, and the real installer and uninstaller on windows-latest on every change, and it passed for 1.0.6. Reeisawake has not yet been tested by the developer on a real Windows machine, so treat the Windows version as experimental until that test is done. macOS is the tested platform.
 
@@ -306,7 +306,7 @@ Words used above:
 ```bash
 python3 -m unittest discover tests
 ```
-Tests run automatically on Linux and macOS for every push (GitHub Actions).
+Tests run automatically on Linux, macOS and Windows (windows-latest: unit tests, commands, installer/uninstaller, hooks/agent-apps setup) for every push (GitHub Actions).
 
 ## License
 

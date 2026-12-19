@@ -129,7 +129,7 @@ DEFAULT_CONFIG = {
     "weekly_report": True,          # send the weekly PDF security report to your phone
     "source_dir": "",               # the downloaded reeisawake folder, used by "update"
     "ntfy": {"enabled": False, "server": "https://ntfy.sh", "topic": "", "token": ""},
-    "telegram": {"enabled": False, "bot_token": "", "chat_id": ""},
+    "telegram": {"enabled": False, "bot_token": "", "chat_id": "", "user_id": ""},
 }
 
 
@@ -1563,6 +1563,17 @@ def tg_set_commands(cfg):
     tg_api(cfg, "setMyCommands", {"commands": [{"command": c, "description": d} for c, d in TG_COMMANDS]})
 
 
+def telegram_pair_accept(update, code):
+    """Only a private chat sending the exact Mac-shown code may pair. Returns (chat_id, user_id) or None."""
+    m = (update or {}).get("message") or {}
+    chat, sender = m.get("chat") or {}, m.get("from") or {}
+    if chat.get("type") != "private" or (m.get("text") or "").strip() != str(code):
+        return None
+    if not chat.get("id") or not sender.get("id"):
+        return None
+    return str(chat["id"]), str(sender["id"])
+
+
 def telegram_listener(stop):
     offset = None
     commands_set = False
@@ -1595,7 +1606,7 @@ def _tg_update(cfg, t, u):
     if "callback_query" in u:
         cq = u["callback_query"]
         chat = str(cq.get("message", {}).get("chat", {}).get("id", ""))
-        if chat != str(t["chat_id"]):
+        if chat != str(t["chat_id"]) or (t.get("user_id") and str(cq.get("from", {}).get("id", "")) != str(t["user_id"])):
             return  # only YOUR chat can approve
         data = cq.get("data", "")
         verdict = {"a": "allow", "d": "deny"}.get(data[:1])
@@ -1622,6 +1633,8 @@ def _tg_update(cfg, t, u):
     elif "message" in u:
         m = u["message"]
         if str(m.get("chat", {}).get("id", "")) != str(t["chat_id"]):
+            return
+        if t.get("user_id") and str(m.get("from", {}).get("id", "")) != str(t["user_id"]):
             return
         text = m.get("text", "")
         if text.startswith("/"):
@@ -1896,22 +1909,24 @@ def eta_text(minutes):
 def ready_check(cfg):
     """Can your agents (Claude, Codex, Grok, Muse) reach this Mac right now?"""
     online = is_online()
-    app = claude_app_open()
+    claude = claude_app_open()
+    apps = agent_apps_open()
+    app = claude or bool(apps)
     awake = holding()
     problems = []
     if not online:
         problems.append("the Mac is offline")
     if not app:
-        problems.append("the Claude app is closed")
+        problems.append("no agent app is open (Claude, Codex, Grok or Muse)")
     if not awake:
         problems.append("Reeisawake isn't keeping it awake (it will sleep when the lid closes)")
-    return {"ready": not problems, "online": online, "claude_app": app, "awake": awake, "problems": problems}
+    return {"ready": not problems, "online": online, "claude_app": claude, "agent_apps": apps, "awake": awake, "problems": problems}
 
 
 def ready_text(cfg):
     r = ready_check(cfg)
     if r["ready"]:
-        return "✅ Ready: awake, online and the Claude app is open. Claude on your phone can reach this Mac."
+        return "✅ Ready: awake, online and an agent app is open. Claude, Codex, Grok or Muse can reach this Mac."
     return "⚠️ Not ready: " + "; ".join(r["problems"]) + "."
 
 
@@ -3837,7 +3852,9 @@ def cmd_setup(args):
         if not token:
             return 1
         cfg["telegram"]["bot_token"] = token
-        print("3. Now open your new bot in Telegram and send it any message (e.g. hi). Waiting…")
+        import secrets as _secrets
+        pair_code = "%06d" % _secrets.randbelow(1000000)
+        print("3. Now open your new bot in a private Telegram chat and send it this code: %s\n   Waiting… (only that exact code, in a private chat, can pair)" % pair_code)
         chat = None
         end = now() + 180
         offset = None
@@ -3849,8 +3866,9 @@ def cmd_setup(args):
                 res = tg_api(cfg, "getUpdates", p, timeout=30)
                 for u in res.get("result", []):
                     offset = u["update_id"] + 1
-                    if "message" in u:
-                        chat = u["message"]["chat"]["id"]
+                    accepted = telegram_pair_accept(u, pair_code)
+                    if accepted:
+                        chat, cfg["telegram"]["user_id"] = accepted
             except Exception as e:
                 print("  (waiting… %s)" % e)
                 time.sleep(3)
