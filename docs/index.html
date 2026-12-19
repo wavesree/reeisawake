@@ -94,10 +94,7 @@ html{scroll-padding-top:150px}
 .look{animation:look 7s ease-in-out infinite}@keyframes look{0%,40%,100%{transform:translate(0,0)}50%,85%{transform:translate(-20px,-6px)}}
 @media(max-width:820px){.hero .wrap{grid-template-columns:1fr}}
 .pill.testing{background:var(--mint);text-decoration:none;color:var(--ink)}.pill.testing:hover{border-color:var(--accent)}
-<style id="demo-badges">
-.badges{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
-.badge{display:inline-flex;gap:6px;align-items:center;padding:5px 12px;border-radius:999px;font:800 13px "Nunito Sans",sans-serif;border:2px solid var(--ink);background:var(--card);color:var(--ink)}
-.badge b{background:var(--ink);color:var(--bg);border-radius:999px;padding:1px 8px}
+<style id="demo">
 .demo{grid-column:1/-1;background:var(--card);border:2px solid var(--ink);border-radius:28px;padding:20px;box-shadow:0 16px 32px rgba(80,40,90,.14)}
 .demo h2{font-size:26px;margin-bottom:14px}
 .demo-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
@@ -122,8 +119,7 @@ html{scroll-padding-top:150px}
     <div class="ctas">
       <a class="btn main" href="https://github.com/wavesree/reeisawake">⬇ Get it on GitHub</a>
       <a class="btn" href="#how">See how it works</a>
-    </div>
-    <div class="badges" aria-label="Reeisawake badges"><span class="badge"><b>version</b> v1.0.6</span><span class="badge"><b>tests</b> 165 passing</span><span class="badge"><b>licence</b> MIT</span><span class="badge"><b>open source</b> GitHub</span></div><p class="small">Works with ntfy and Telegram · Your code never leaves your Mac · MIT licence</p>
+    </div><p class="small">Works with ntfy and Telegram · Your code never leaves your Mac · MIT licence</p>
   </div>
   <svg class="art" viewBox="0 0 560 440" role="img" aria-label="A closed MacBook with a pair of wide-awake cartoon eyes on top, and a phone showing an approval request with Allow and Deny buttons">
     <ellipse cx="270" cy="392" rx="250" ry="26" fill="#2b2138" opacity=".10"/>
