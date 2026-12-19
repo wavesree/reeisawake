@@ -4566,7 +4566,7 @@ def cmd_networks(args):
         return 0
     if not nets:
         print("No trusted networks: Reeisawake works on any network.\n"
-              "On a network you trust (home, university), run:  reeisawake trust-network home")
+              "On a network you trust (home, work), run:  reeisawake trust-network home")
         return 0
     cur = current_network()
     for n in nets:

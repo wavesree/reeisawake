@@ -14,7 +14,7 @@ Alerts and approvals come to your phone, your Apple Watch or your menu bar.
 
 It was built with security in mind. It catches risky commands, removes secrets from messages before they leave your Mac, keeps a tamper-evident audit log, and sends you a weekly PDF security report.
 
-Made by **Reema A A Awad**, Cybersecurity Engineering, Al Ain University · [github.com/wavesree](https://github.com/wavesree)
+Made by **Reema A A Awad**, cybersecurity engineering student in the UAE · [github.com/wavesree](https://github.com/wavesree)
 
 ---
 
@@ -64,7 +64,7 @@ Made by **Reema A A Awad**, Cybersecurity Engineering, Al Ain University · [git
    - the audit fingerprint, a copy of which then lives outside your Mac
 6. **Least privilege.** The only admin right it uses is permission to run `pmset -a disablesleep 0/1`, and nothing else.
 7. **Lid-open alert and "while you were away" report.** When the lid opens after you've been away, your phone gets the time, how long it was closed, battery used, and anything that happened. You can also have it lock the screen straight away, or send `/lock` from your phone.
-8. **Trusted networks.** Optionally, the Mac only stays awake on networks you trust (home, university). Networks are recognised by the router's hardware address, which needs no location permission.
+8. **Trusted networks.** Optionally, the Mac only stays awake on networks you trust (home, work). Networks are recognised by the router's hardware address, which needs no location permission.
 9. **Only you can approve.** Telegram accepts your own chat ID only. ntfy uses a long random secret topic, and quick "allow latest" approvals work only when exactly one request is waiting.
 
 **Guard mode**
