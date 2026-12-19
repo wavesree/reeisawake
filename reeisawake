@@ -40,7 +40,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.11"
+VERSION = "1.0.12"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -4639,6 +4639,11 @@ NEWS_STATE = os.path.join(STATE, "news.json")
 CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
 # Short, plain notes shown once after an update. Newest first. Keep each line short.
 WHATS_NEW = {
+    "1.0.12": [
+        "Cleaner menu and Settings, with a pairing code that can be shown again",
+        "Remote: compact messages, connection help and Telegram fallback",
+        "Status keeps the last known facts instead of going blank",
+    ],
     "1.0.11": [
         "Installer fix: curl install works even with a reeisawake folder in your home",
     ],

@@ -55,6 +55,8 @@ final class Model: ObservableObject {
     @Published var blink = false
     @Published var pairLink = ""
     @Published var pairFailed = false
+    @Published var pairHidden = false
+    @Published var stateStale = false
     /// Called once, the first time the state loads, so the app can show the welcome guide.
     var onFirstState: ((Model) -> Void)?
     private var loadedOnce = false
@@ -93,12 +95,15 @@ final class Model: ObservableObject {
             if let data = out.data(using: .utf8),
                let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
                 self.s = obj
+                self.stateStale = false
                 if !self.loadedOnce {
                     self.loadedOnce = true
                     self.onFirstState?(self)
                 }
-            } else {
+            } else if self.s.isEmpty {
                 self.s = [:]
+            } else {
+                self.stateStale = true
             }
         }
     }
@@ -124,6 +129,7 @@ final class Model: ObservableObject {
                let link = obj["link"] as? String {
                 self.pairLink = link
                 self.pairFailed = false
+                self.pairHidden = false
             } else {
                 self.pairFailed = true
             }
@@ -136,7 +142,7 @@ final class Model: ObservableObject {
         Task {
             let out = await CLI.run(args)
             let lines = out.split(separator: "\n").map(String.init).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-            let first = lines.isEmpty ? "✔ Done" : lines.prefix(2).joined(separator: "\n")
+            let first = lines.isEmpty ? "✔ Done" : String(lines[0].prefix(140))
             self.lastMessage = first
             self.refresh()
             try? await Task.sleep(nanoseconds: 8_000_000_000)
@@ -179,14 +185,15 @@ final class Model: ObservableObject {
     }
 
     var subline: String {
-        if !connected { return "Run ./install.sh in the reeisawake folder." }
+        if !connected { return "Run the installer again, then reopen Reeisawake." }
         if bool("paused") { return "Opening the lid switches it back on." }
+        if stateStale { return "Showing the last known status." }
         switch str("reason") {
         case "claude_app": return "because an agent app is open"
         case "stay": return "because Stay awake is on"
         case "schedule": return "because of your schedule"
         case "working": return "because an agent task is running"
-        default: return "Your Mac can sleep as usual."
+        default: return bool("holding") ? "Keeping your Mac reachable." : "Your Mac can sleep as usual."
         }
     }
 
@@ -285,13 +292,17 @@ struct PairView: View {
                 .fixedSize(horizontal: false, vertical: true)
             if let img = m.pairLink.isEmpty ? nil : QR.image(m.pairLink) {
                 Image(nsImage: img).interpolation(.none).resizable()
-                    .frame(width: 190, height: 190)
+                    .frame(width: 170, height: 170)
                     .padding(10).background(.white, in: RoundedRectangle(cornerRadius: 12))
             } else if m.pairFailed {
-                VStack { Text("Could not make a pairing code."); Button("Try again") { m.pairFailed = false; m.loadPairLink() } }
-                    .frame(width: 190, height: 190)
+                VStack(spacing: 8) { Image(systemName: "wifi.exclamationmark"); Text("Could not make a pairing code."); Button("Try again") { m.pairFailed = false; m.loadPairLink() } }
+                    .frame(width: 190, height: 150)
+            } else if m.pairHidden {
+                VStack(spacing: 8) { Image(systemName: "eye.slash"); Text("Code hidden for privacy."); Button("Show code again") { m.pairHidden = false; m.loadPairLink() } }
+                    .frame(width: 190, height: 150)
             } else {
-                ProgressView().frame(width: 190, height: 190)
+                VStack(spacing: 8) { ProgressView(); Text("Making your private code…").font(.caption).foregroundStyle(.secondary) }
+                    .frame(width: 190, height: 150)
             }
             Text("Keep this code private: anyone who scans it can control your Mac's sleep.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -302,7 +313,8 @@ struct PairView: View {
                 }
                 Button("Send to Telegram too") { m.act(["remote"]) }
             }
-            Button("🔁 New link (old one stops working)") {
+            .disabled(m.pairLink.isEmpty)
+            Button("New link (old one stops working)") {
                 m.pairLink = ""
                 m.loadPairLink(new: true)
             }
@@ -312,8 +324,8 @@ struct PairView: View {
         .padding(compact ? 0 : 20)
         .frame(width: compact ? nil : 380)
         .onAppear { if m.pairLink.isEmpty { m.loadPairLink() } }
-        .task(id: m.pairLink) { if !m.pairLink.isEmpty { try? await Task.sleep(nanoseconds: 60_000_000_000); m.pairLink = "" } }
-        .onDisappear { m.pairLink = "" }
+        .task(id: m.pairLink) { if !m.pairLink.isEmpty { try? await Task.sleep(nanoseconds: 60_000_000_000); m.pairLink = ""; m.pairHidden = true } }
+        .onDisappear { if !m.pairLink.isEmpty { m.pairHidden = true }; m.pairLink = "" }
     }
 }
 
@@ -418,17 +430,22 @@ struct WelcomeView: View {
 struct BigButton: View {
     let title: String
     let color: Color
+    var icon: String? = nil
+    var outline = false
     let action: () -> Void
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         Button(action: action) {
-            Text(title)
+            HStack(spacing: 6) {
+                    if let icon { Image(systemName: icon) }
+                    Text(title).lineLimit(1)
+                }
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(scheme == .dark ? color : Color(red: 0.17, green: 0.13, blue: 0.22))
                 .frame(maxWidth: .infinity, minHeight: 34)
-                .background(color.opacity(scheme == .dark ? 0.14 : 0.75), in: RoundedRectangle(cornerRadius: 10))
+                .background(color.opacity(outline ? 0.18 : (scheme == .dark ? 0.14 : 0.75)), in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10)
-                    .stroke(color.opacity(scheme == .dark ? 0.45 : 0), lineWidth: 1))
+                    .stroke(color.opacity(outline ? 0.8 : (scheme == .dark ? 0.45 : 0)), lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
@@ -455,16 +472,20 @@ struct Panel: View {
                 }
             }
             if m.connected {
-                VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Image(systemName: m.bool("on_ac") ? "battery.100.bolt" : "battery.75")
+                        .foregroundStyle(.secondary)
                     ProgressView(value: Double(m.int("battery") ?? 0), total: 100)
                         .tint((m.int("battery") ?? 100) <= 25 ? .pink : .green)
-                    Text(m.batteryText).font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .scaleEffect(y: 0.55)
+                    Text("\(m.int("battery") ?? 0)%").font(.caption.weight(.semibold)).monospacedDigit()
                 }
+                Text(m.batteryText).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 if m.bool("lockdown") {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("🚨 Panic mode is on").font(.callout.weight(.semibold))
+                        Label("Panic mode is on", systemImage: "exclamationmark.octagon.fill").font(.callout.weight(.semibold))
                         Text("Phone approvals are blocked and the Mac isn't kept awake.").font(.caption)
                         BigButton(title: "Turn panic mode off", color: pink) { m.act(["unpanic"]) }
                     }
@@ -474,7 +495,7 @@ struct Panel: View {
 
                 if let ready = m.ready {
                     HStack(alignment: .top, spacing: 6) {
-                        Text(ready ? "✅" : "⚠️")
+                        Image(systemName: ready ? "checkmark.circle.fill" : "exclamationmark.triangle.fill").foregroundStyle(ready ? .green : .orange)
                         Text(ready ? "Ready for your agents"
                                    : "Not ready: " + m.readyProblems.joined(separator: ", "))
                             .font(.caption).fixedSize(horizontal: false, vertical: true)
@@ -486,48 +507,62 @@ struct Panel: View {
 
                 if m.bool("pending_request") {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("🙋 An agent is waiting for your answer").font(.callout.weight(.semibold))
+                        Label("An agent is waiting for your answer", systemImage: "hand.raised.fill").font(.callout.weight(.semibold))
                         HStack {
-                            BigButton(title: "✅ Allow", color: mint) { m.act(["allow"]) }
-                            BigButton(title: "❌ Deny", color: pink) { m.act(["deny"]) }
+                            BigButton(title: "Allow", color: mint, icon: "checkmark") { m.act(["allow"]) }
+                            BigButton(title: "Deny", color: pink, icon: "xmark") { m.act(["deny"]) }
                         }
                     }
                     .padding(8)
                     .background(butter.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
                 }
 
-                Toggle("Keep awake while an agent app is open", isOn: Binding(
-                    get: { m.bool("claude_app_mode") },
-                    set: { v in m.setLocal("claude_app_mode", v); m.act(["claude-app", v ? "on" : "off"]) }))
-                Toggle("Keep screen on (lid open)", isOn: Binding(
-                    get: { m.bool("screen_on") },
-                    set: { v in m.setLocal("screen_on", v); m.act(["screen", v ? "on" : "off"]) }))
+                VStack(spacing: 8) {
+                    Toggle(isOn: Binding(
+                        get: { m.bool("claude_app_mode") },
+                        set: { v in m.setLocal("claude_app_mode", v); m.act(["claude-app", v ? "on" : "off"]) })) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Agent apps keep Mac awake")
+                            Text("Claude, Codex, Grok or Muse").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: Binding(
+                        get: { m.bool("screen_on") },
+                        set: { v in m.setLocal("screen_on", v); m.act(["screen", v ? "on" : "off"]) })) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Keep screen on")
+                            Text("Only while the lid is open").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .toggleStyle(.switch)
+                .controlSize(.small)
 
                 Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                     GridRow {
                         if m.bool("stay_active") {
-                            BigButton(title: "☀️ Stop staying awake", color: butter) { m.act(["stopstay"]) }
+                            BigButton(title: "Stop staying awake", color: butter, icon: "sun.max") { m.act(["stopstay"]) }
                                 .gridCellColumns(2)
                         } else {
-                            BigButton(title: "☀️ Stay awake", color: butter) { m.act(["stay"]) }
-                            BigButton(title: "☀️ 2 hours", color: butter) { m.act(["stay", "2"]) }
+                            BigButton(title: "Stay awake", color: butter, icon: "sun.max.fill") { m.act(["stay"]) }
+                            BigButton(title: "2 hours", color: butter, icon: "timer") { m.act(["stay", "2"]) }
                         }
                     }
                     GridRow {
-                        BigButton(title: "😴 Sleep now", color: blue) { m.act(["sleep"]) }
-                        BigButton(title: "🔒 Lock screen", color: pink) { m.act(["lock"]) }
+                        BigButton(title: "Sleep now", color: blue, icon: "moon.fill") { m.act(["sleep"]) }
+                        BigButton(title: "Lock screen", color: pink, icon: "lock.fill") { m.act(["lock"]) }
                     }
                     GridRow {
                         if m.bool("paused") {
-                            BigButton(title: "▶️ Resume", color: mint) { m.act(["resume"]) }
+                            BigButton(title: "Resume", color: mint, icon: "play.fill") { m.act(["resume"]) }
                         } else {
-                            BigButton(title: "⏸ Pause", color: mint) { m.act(["pause"]) }
+                            BigButton(title: "Pause", color: mint, icon: "pause.fill") { m.act(["pause"]) }
                         }
-                        BigButton(title: "📄 Weekly report", color: mint) { m.act(["weekly-report", "--open"]) }
+                        BigButton(title: "Weekly report", color: mint, icon: "doc.text") { m.act(["weekly-report", "--open"]) }
                     }
                     if !m.bool("lockdown") {
                         GridRow {
-                            BigButton(title: "🚨 Panic: deny all, lock, sleep", color: pink) { m.act(["panic"]) }
+                            BigButton(title: "Panic: deny all, lock, sleep", color: pink, icon: "exclamationmark.octagon", outline: true) { m.act(["panic"]) }
                                 .gridCellColumns(2)
                         }
                     }
@@ -539,41 +574,30 @@ struct Panel: View {
             }
 
             Divider()
-            VStack(spacing: 6) {
-                HStack(spacing: 14) {
-                    Button("⬆️ Update") { m.act(["update"]) }
-                    Button("📱 Pair phone") {
-                        openWindow(id: "pair")
-                        NSApp.activate(ignoringOtherApps: true)
-                    }
-                    Spacer()
-                    Menu("❓ Help") {
-                        Button("📖 Step-by-step guide") { m.act(["guide"]) }
-                        Button("🐞 Report a problem") { m.act(["support"]) }
-                        Button("⭐ Rate it (we're in user testing)") { m.act(["feedback"]) }
-                        Button("🆕 What's new") { m.act(["whats-new"]) }
-                    }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
-                    .help("Guide, problem report and feedback")
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    Button { m.act(["update"]) } label: { Label("Update", systemImage: "arrow.down.circle") }
+                    Button { openWindow(id: "pair"); NSApp.activate(ignoringOtherApps: true) } label: { Label("Pair", systemImage: "iphone") }
+                    Button { openWindow(id: "settings"); NSApp.activate(ignoringOtherApps: true) } label: { Label("Settings", systemImage: "gearshape") }
+                    Spacer(minLength: 0)
+                    Menu {
+                        Button("Step-by-step guide") { m.act(["guide"]) }
+                        Button("Report a problem") { m.act(["support"]) }
+                        Button("Rate it (user testing)") { m.act(["feedback"]) }
+                        Button("What's new") { m.act(["whats-new"]) }
+                    } label: { Label("Help", systemImage: "questionmark.circle") }
+                    .menuStyle(.borderlessButton).fixedSize()
+                    Button { NSApp.terminate(nil) } label: { Label("Quit", systemImage: "power") }
                 }
-                HStack(spacing: 14) {
-                    Text("Reeisawake \(m.str("version"))")
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Settings…") {
-                        openWindow(id: "settings")
-                        NSApp.activate(ignoringOtherApps: true)
-                    }
-                    Button("Quit") { NSApp.terminate(nil) }
-                }
+                Text("Reeisawake \(m.str("version"))\(m.stateStale ? " · last known status" : "")")
+                    .font(.caption2).foregroundStyle(.secondary)
             }
             .buttonStyle(.borderless)
             .font(.callout)
             .lineLimit(1)
         }
-        .padding(14)
-        .frame(width: 330)
+        .padding(16)
+        .frame(width: 360)
         .onAppear { m.refresh() }
     }
 }
@@ -739,7 +763,13 @@ struct SettingsView: View {
             Section("Phone") {
                 Text(m.bool("phone") ? "Phone alerts are set up." : "Phone alerts aren't set up yet. Pair your phone below.")
                 PairView(m: m, compact: true)
-                Button("Send a test alert") { m.act(["test"]) }
+                HStack {
+                    Button("Send a test alert") { m.act(["test"]) }
+                    Button("Open Telegram bot") { NSWorkspace.shared.open(URL(string: "https://t.me/ReeAwakeBot")!) }
+                    Button("Remote help") { m.act(["guide"]) }
+                }
+                Text("If the phone remote cannot reach ntfy, use Telegram for approvals and check the phone internet. The pairing link stays private.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Text("Reeisawake \(m.str("version")) · by Reema A A Awad").font(.caption).foregroundStyle(.secondary)
         }
@@ -750,9 +780,10 @@ struct SettingsView: View {
                 Text(m.lastMessage)
                     .font(.callout)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-                    .shadow(radius: 6)
+                    .shadow(radius: 4)
+                    .frame(maxWidth: 360)
                     .padding(14)
                     .transition(.opacity)
             }

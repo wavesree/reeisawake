@@ -6,6 +6,12 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
+## 1.0.12 - 2026-12-19
+
+- **Cleaner Mac menu and Settings.** Correct holding status, compact battery row, native switches with subtitles, SF Symbol buttons, quieter Panic outline, one-row footer, and a pairing QR that shows loading, failed, hidden-for-privacy and show-again states instead of spinning forever. Status keeps last known facts if a refresh fails.
+- **Remote connection help.** Compact toast, status facts are never blank while waiting, ntfy/Mac timeouts show diagnostics in the status card, and Telegram is offered as the approval fallback. Last known status stays visible during refresh and timeouts.
+- **Site and guide.** Version and phone-remote troubleshooting updated for the cleaner menu, QR states and Telegram fallback.
+
 ## 1.0.11 - 2026-12-19
 
 - **Installer fix.** `curl -fsSL .../install.sh | bash` now works from your home folder: it downloads a clean copy into `~/.reeisawake/source` instead of mistaking `~/reeisawake` (a folder) for the program and failing with "Inappropriate file type or format". Your `~/reeisawake` folder is left untouched, and anything of the wrong type blocking `~/.reeisawake` is moved aside as a dated backup, never deleted.

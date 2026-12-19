@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zkNYnCgemPKZwMOPbJKE+6XxrprEUyK7xMU9LiEAOso='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HhpirUzMz9JAEHXn93w8CTf5/ZdXmn7f8AMH7dlQArI='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reeisawake Remote</title>
@@ -60,7 +60,7 @@ header h1{font-size:22px;flex:1}
   <h1>Reeisawake Remote</h1>
   <button class="icon-btn" id="setupBtn" aria-label="Settings">⚙️</button>
 </header>
-<section class="hero" aria-label="About this remote"><h2>Your Mac, in your pocket 👀</h2><p>Keep it awake lid-closed, answer agent requests, lock or sleep it from anywhere. Works with Claude, Codex, Grok and Muse.</p><div class="chips"><span class="chip">Claude</span><span class="chip">Codex</span><span class="chip">Grok</span><span class="chip">Muse</span><span class="chip">Version 1.0.11</span></div>
+<section class="hero" aria-label="About this remote"><h2>Your Mac, in your pocket 👀</h2><p>Keep it awake lid-closed, answer agent requests, lock or sleep it from anywhere. Works with Claude, Codex, Grok and Muse.</p><div class="chips"><span class="chip">Claude</span><span class="chip">Codex</span><span class="chip">Grok</span><span class="chip">Muse</span><span class="chip">Version 1.0.12</span></div>
 <nav class="links" aria-label="Reeisawake links"><a href="../">Website <span>home</span></a><a href="../guide/">Guide <span>setup steps</span></a><a href="https://github.com/wavesree/reeisawake">GitHub <span>source</span></a><a href="https://t.me/ReeAwakeBot">Telegram <span>open bot</span></a></nav></section>
 
 <style>
@@ -84,10 +84,11 @@ header h1{font-size:22px;flex:1}
   <div class="face"><div class="emo" id="emo">…</div><div><b id="headline">Not connected yet</b><span id="sub">Tap ⚙️ to link your Mac.</span></div></div>
   <div><div class="bar"><i id="battBar"></i></div><div class="small" id="battText">Battery –</div></div>
   <div class="ready" id="ready" hidden></div>
-  <div class="facts" id="facts"></div>
+  <div class="facts" id="facts"><div><span>Mac</span><b>waiting</b></div><div><span>Battery</span><b>—</b></div><div><span>Lid</span><b>—</b></div><div><span>Agent apps</span><b>—</b></div><div><span>Away mode</span><b>—</b></div><div><span>Version</span><b>1.0.12</b></div></div>
   <div class="pending" id="pending"><b>🙋 An agent is waiting for your answer</b><small>Claude, Codex, Grok or Muse</small>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="b mint" data-cmd="/allow">✅ Allow</button><button class="b pink" data-cmd="/deny">❌ Deny</button></div></div>
-  <div class="small" id="queue" role="status"></div><div class="small" id="updated">Example data is not shown: this card fills in from your Mac.</div>
+  <div class="small" id="queue" role="status"></div><div class="small" id="updated">Waiting for your Mac. Facts below fill in when it answers.</div>
+  <div class="ready no" id="diag" hidden><b id="diagTitle">Connection problem</b><div id="diagText" class="small"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="chip" href="https://t.me/ReeAwakeBot">Open Telegram fallback</a><button class="chip" id="diagRetry" type="button">Retry status</button></div></div>
 </section>
 
 <style>
@@ -98,8 +99,7 @@ box-shadow:0 6px 0 rgba(43,33,56,.12);transition:transform .08s}
 .b small{display:block;font-weight:600;font-size:12px;opacity:.75}
 .butter{background:#fff1b8}.blue{background:#d9ecff}.pink{background:#ffd6e4}.mint{background:#d6f5e1}.plain{background:var(--card);color:var(--ink);border:2px solid var(--line)}
 .wide{grid-column:1/-1}
-#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--bg);
-padding:12px 18px;border-radius:999px;font-weight:700;transition:transform .25s;max-width:90vw;text-align:center}
+#toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:16px;font-weight:700;font-size:14px;line-height:1.35;transition:transform .25s;width:max-content;max-width:min(340px,calc(100vw - 32px));text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.18);z-index:20}
 #toast.on{transform:translateX(-50%) translateY(0)}
 </style>
 <section class="group" id="controls" aria-label="Remote controls"><h2>Controls</h2><p class="small">Tap a button. Your Mac answers here and in Telegram.</p><div class="grid">
@@ -162,7 +162,7 @@ input{min-height:46px;border-radius:12px;border:2px solid var(--line);padding:0 
 
 <div id="toast" role="status"></div>
 
-<footer class="small">👀 Reeisawake 1.0.11 · <a href="../">Website</a> · <a href="../guide/">Guide</a> · <a href="https://github.com/wavesree/reeisawake">GitHub</a> · <a href="https://t.me/ReeAwakeBot">Telegram</a><br>Free and open source by Reema A A Awad.</footer>
+<footer class="small">👀 Reeisawake 1.0.12 · <a href="../">Website</a> · <a href="../guide/">Guide</a> · <a href="https://github.com/wavesree/reeisawake">GitHub</a> · <a href="https://t.me/ReeAwakeBot">Telegram</a><br>Free and open source by Reema A A Awad.</footer>
 </main>
 <script>
 {
@@ -177,7 +177,9 @@ if (!okServer(cfg.server)) cfg.server = 'https://ntfy.sh';
  store.set('topic',cfg.topic); store.set('server',cfg.server); try{history.replaceState(null,'',location.pathname)}catch(e){}}}
 let last = null;
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const toast = msg => {const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)};
+const toast = msg => {const t=$('toast');t.textContent=String(msg).slice(0,150);t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3200)};
+const diag = (title,text) => {const d=$('diag'); if(!d)return; d.hidden=false; $('diagTitle').textContent=title; $('diagText').textContent=text;};
+const clearDiag = () => {const d=$('diag'); if(d)d.hidden=true;};
 const base = () => cfg.server.replace(/\/+$/,'') + '/' + encodeURIComponent(cfg.topic);
 const hdrs = () => cfg.token ? {Authorization:'Bearer '+cfg.token} : {};
 
@@ -201,14 +203,15 @@ async function send(cmd){
   let queued=false;
   if(!/HTTP (401|403|429)/.test(e.message)&&cmd!=='/state'&&!sensitive(cmd)&&!queue.some(q=>q.cmd===cmd)){queue.push({cmd,at:Date.now(),topic:cfg.topic});saveQueue();queued=true;}
   const why=/HTTP 429/.test(e.message)?'too many messages, wait a minute':/HTTP 40[13]/.test(e.message)?'the server wants a token (see ⚙️)':/HTTP/.test(e.message)?'server said '+e.message:"can't reach "+cfg.server.replace(/^https?:\/\//,'')+' from this phone. Check internet, then tap Refresh. '+(queued?'Your command is queued for 5 minutes.':sensitive(cmd)?'Answer commands are not queued, send again when online.':'');
-  toast('Could not send: '+why);return false;
+  diag("Can't reach ntfy", why+' Use Telegram @ReeAwakeBot as fallback for approvals. On this phone check internet/VPN, then Retry status. On the Mac keep Reeisawake running and lid-open once to wake it.');
+  toast('Could not send. Telegram fallback is in Status.');return false;
 }
 window.addEventListener('online', flushQueue);
 
 let refreshSeq=0;
 async function refresh(){
   if(!cfg.topic) return; const seq=++refreshSeq;
-  $('headline').textContent='Asking your Mac…'; $('sub').textContent='';
+  if(!last){$('headline').textContent='Asking your Mac…'; $('sub').textContent='Waiting for battery, lid and agent apps.';} $('updated').textContent='Checking now…'+(last?' Showing last known status.':'');
   const since = Math.floor(Date.now()/1000) - 1;
   if(!await send('/state')) return;
   for(let i=0;i<8;i++){
@@ -220,14 +223,15 @@ async function refresh(){
       if(msgs.length){ if(seq===refreshSeq) show(JSON.parse(msgs[msgs.length-1].message)); return; }
     }catch(e){}
   }
-  $('emo').textContent='😴'; $('headline').textContent="Your Mac isn't answering";
-  $('sub').textContent='It may be asleep or offline. Open its lid to wake it.'; $('updated').textContent='Last seen: '+(last?new Date(last._seen||Date.now()).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'not yet')+' · status timed out after 12 seconds';
+  if(!last){$('emo').textContent='😴'; $('headline').textContent="Your Mac isn't answering"; $('sub').textContent='It may be asleep or offline. Open its lid to wake it.';}
+  $('updated').textContent='Last seen: '+(last?new Date(last._seen||Date.now()).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'not yet')+' · timed out after 12 seconds';
+  diag('Mac not answering','Check the Mac is awake and online, Reeisawake is running, and this phone can reach ntfy. Telegram @ReeAwakeBot is the fallback for approvals.');
 }
 
 function show(s){
-  s._seen = Date.now(); last = s;
+  clearDiag(); s._seen = Date.now(); last = s;
   const emo = s.paused ? '⏸' : s.holding ? '👀' : '💤';
-  const why = {claude_app:'because the Claude app is open',stay:'because Stay awake is on',schedule:'because of your schedule',working:'because an agent task is running'}[s.reason] || '';
+  const why = {claude_app:'because an agent app is open',stay:'because Stay awake is on',schedule:'because of your schedule',working:'because an agent task is running'}[s.reason] || '';
   $('emo').textContent = emo;
   $('headline').textContent = s.paused ? 'Paused' : s.holding ? 'Staying awake' : 'Normal sleep';
   $('sub').textContent = s.holding ? why : s.paused ? 'Opening the lid switches it back on.' : 'Your Mac can sleep as usual.';
@@ -277,7 +281,7 @@ document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('click', a
   }
   if(await send(cmd)){ toast('Sent ' + cmd); setTimeout(refresh, 2500); }
 }));
-$('refresh').addEventListener('click', refresh);
+$('refresh').addEventListener('click', refresh); const dr=$('diagRetry'); if(dr)dr.addEventListener('click',refresh);
 $('setupBtn').addEventListener('click', ()=>{ $('topic').value=cfg.topic; $('server').value=cfg.server; $('token').value=cfg.token; $('setup').showModal(); });
 $('cancel').addEventListener('click', ()=>$('setup').close());
 $('save').addEventListener('click', ()=>{
