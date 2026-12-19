@@ -26,6 +26,9 @@ say "👀 Installing Reeisawake"
 mkdir -p "$BASE/bin" "$BASE/logs" "$AGENTS_DIR"
 chmod 700 "$BASE"
 # Tell the running service an install is in progress, so its integrity check doesn't raise a false alarm.
+# The program file can lose its executable bit when edited through the GitHub web/API;
+# restore it so ./reeisawake works from a clone too.
+chmod +x "$SRC/reeisawake" 2>/dev/null || true
 touch "$BASE/.installing"
 trap 'rm -f "$BASE/.installing"' EXIT
 install -m 755 "$SRC/reeisawake" "$BIN"
