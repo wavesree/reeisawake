@@ -135,6 +135,12 @@ The installer will:
 6. connect Claude Code, Codex or Grok Build if you have them (Muse: keep its Mac app open, see below)
 7. set up ntfy and/or Telegram
 
+**Using Claude Code**: run `reeisawake setup-hooks claude`. Tasks keep running with the lid closed, permission questions come to your phone, risky commands are checked before they run.
+
+**Using Codex**: run `reeisawake setup-hooks codex`, then trust the hook with `/hooks` in Codex or Settings → Hooks in the ChatGPT app. Keeping the ChatGPT app open keeps the Mac awake; risky Codex commands are checked and away from the Mac need your phone OK.
+
+**Using Grok**: run `reeisawake setup-hooks grok grokapp`. Keeping the Grok Build app open keeps the Mac awake; risky Grok commands are checked and phone approvals cover risky commands.
+
 **Using Muse** (like the Claude steps):
 1. Install Reeisawake as above and keep the Muse Mac app open. Reeisawake keeps the Mac awake while Muse is open (`reeisawake agent-apps on`, on by default).
 2. Run `reeisawake setup-hooks muse` to see the Muse setup. Muse has no public hook settings file yet, so there is no hook file to install and Reeisawake does not invent one.
@@ -308,4 +314,4 @@ MIT © Reema A A Awad
 
 ## Security toolkit
 
-Reeisawake is checked with [Reeguard](https://reeguard-site-cloud-path.vercel.app/), my private security toolkit and attack knowledge base.
+Reeisawake is checked with [Reeguard](https://wavesree.github.io/reeisawake/reeguard/), my private security toolkit and attack knowledge base.
