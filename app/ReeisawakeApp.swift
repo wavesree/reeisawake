@@ -282,7 +282,7 @@ struct PairView: View {
     var compact = false
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             if !compact {
                 Text("📱 Pair your phone").font(.title2.weight(.semibold))
             }
@@ -292,17 +292,17 @@ struct PairView: View {
                 .fixedSize(horizontal: false, vertical: true)
             if let img = m.pairLink.isEmpty ? nil : QR.image(m.pairLink) {
                 Image(nsImage: img).interpolation(.none).resizable()
-                    .frame(width: 170, height: 170)
+                    .frame(width: 150, height: 150)
                     .padding(10).background(.white, in: RoundedRectangle(cornerRadius: 12))
             } else if m.pairFailed {
                 VStack(spacing: 8) { Image(systemName: "wifi.exclamationmark"); Text("Could not make a pairing code."); Button("Try again") { m.pairFailed = false; m.loadPairLink() } }
-                    .frame(width: 190, height: 150)
+                    .frame(maxWidth: .infinity, minHeight: 84)
             } else if m.pairHidden {
                 VStack(spacing: 8) { Image(systemName: "eye.slash"); Text("Code hidden for privacy."); Button("Show code again") { m.pairHidden = false; m.loadPairLink() } }
-                    .frame(width: 190, height: 150)
+                    .frame(maxWidth: .infinity, minHeight: 84)
             } else {
                 VStack(spacing: 8) { ProgressView(); Text("Making your private code…").font(.caption).foregroundStyle(.secondary) }
-                    .frame(width: 190, height: 150)
+                    .frame(maxWidth: .infinity, minHeight: 84)
             }
             Text("Keep this code private: anyone who scans it can control your Mac's sleep.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -524,7 +524,7 @@ struct Panel: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Agent apps keep Mac awake")
                             Text("Claude, Codex, Grok or Muse").font(.caption).foregroundStyle(.secondary)
-                        }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                     Toggle(isOn: Binding(
                         get: { m.bool("screen_on") },
@@ -532,7 +532,7 @@ struct Panel: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Keep screen on")
                             Text("Only while the lid is open").font(.caption).foregroundStyle(.secondary)
-                        }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .toggleStyle(.switch)
@@ -575,29 +575,30 @@ struct Panel: View {
 
             Divider()
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 10) {
-                    Button { m.act(["update"]) } label: { Label("Update", systemImage: "arrow.down.circle") }
-                    Button { openWindow(id: "pair"); NSApp.activate(ignoringOtherApps: true) } label: { Label("Pair", systemImage: "iphone") }
-                    Button { openWindow(id: "settings"); NSApp.activate(ignoringOtherApps: true) } label: { Label("Settings", systemImage: "gearshape") }
+                HStack(spacing: 4) {
+                    Button { m.act(["update"]) } label: { Image(systemName: "arrow.down.circle") }.help("Update").accessibilityLabel("Update")
+                    Button { openWindow(id: "pair"); NSApp.activate(ignoringOtherApps: true) } label: { Image(systemName: "iphone") }.help("Pair phone").accessibilityLabel("Pair phone")
+                    Button { openWindow(id: "settings"); NSApp.activate(ignoringOtherApps: true) } label: { Image(systemName: "gearshape") }.help("Settings").accessibilityLabel("Settings")
                     Spacer(minLength: 0)
                     Menu {
                         Button("Step-by-step guide") { m.act(["guide"]) }
                         Button("Report a problem") { m.act(["support"]) }
                         Button("Rate it (user testing)") { m.act(["feedback"]) }
                         Button("What's new") { m.act(["whats-new"]) }
-                    } label: { Label("Help", systemImage: "questionmark.circle") }
+                    } label: { Image(systemName: "questionmark.circle") }.help("Help").accessibilityLabel("Help")
                     .menuStyle(.borderlessButton).fixedSize()
-                    Button { NSApp.terminate(nil) } label: { Label("Quit", systemImage: "power") }
+                    Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }.help("Quit").accessibilityLabel("Quit")
                 }
                 Text("Reeisawake \(m.str("version"))\(m.stateStale ? " · last known status" : "")")
                     .font(.caption2).foregroundStyle(.secondary)
             }
             .buttonStyle(.borderless)
-            .font(.callout)
+            .font(.title3)
+            .imageScale(.medium)
             .lineLimit(1)
         }
         .padding(16)
-        .frame(width: 360)
+        .frame(width: 380)
         .onAppear { m.refresh() }
     }
 }

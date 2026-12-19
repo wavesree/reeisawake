@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HhpirUzMz9JAEHXn93w8CTf5/ZdXmn7f8AMH7dlQArI='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DWL7qN7SMQvjzOgPJfy3Ikq2k8EuNkNi5bMHWFcygPU='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reeisawake Remote</title>
@@ -60,7 +60,7 @@ header h1{font-size:22px;flex:1}
   <h1>Reeisawake Remote</h1>
   <button class="icon-btn" id="setupBtn" aria-label="Settings">⚙️</button>
 </header>
-<section class="hero" aria-label="About this remote"><h2>Your Mac, in your pocket 👀</h2><p>Keep it awake lid-closed, answer agent requests, lock or sleep it from anywhere. Works with Claude, Codex, Grok and Muse.</p><div class="chips"><span class="chip">Claude</span><span class="chip">Codex</span><span class="chip">Grok</span><span class="chip">Muse</span><span class="chip">Version 1.0.12</span></div>
+<section class="hero" aria-label="About this remote"><h2>Your Mac, in your pocket 👀</h2><p>Keep it awake lid-closed, answer agent requests, lock or sleep it from anywhere. Works with Claude, Codex, Grok and Muse.</p><div class="chips"><span class="chip">Claude</span><span class="chip">Codex</span><span class="chip">Grok</span><span class="chip">Muse</span><span class="chip">Version 1.0.13</span></div>
 <nav class="links" aria-label="Reeisawake links"><a href="../">Website <span>home</span></a><a href="../guide/">Guide <span>setup steps</span></a><a href="https://github.com/wavesree/reeisawake">GitHub <span>source</span></a><a href="https://t.me/ReeAwakeBot">Telegram <span>open bot</span></a></nav></section>
 
 <style>
@@ -84,7 +84,7 @@ header h1{font-size:22px;flex:1}
   <div class="face"><div class="emo" id="emo">…</div><div><b id="headline">Not connected yet</b><span id="sub">Tap ⚙️ to link your Mac.</span></div></div>
   <div><div class="bar"><i id="battBar"></i></div><div class="small" id="battText">Battery –</div></div>
   <div class="ready" id="ready" hidden></div>
-  <div class="facts" id="facts"><div><span>Mac</span><b>waiting</b></div><div><span>Battery</span><b>—</b></div><div><span>Lid</span><b>—</b></div><div><span>Agent apps</span><b>—</b></div><div><span>Away mode</span><b>—</b></div><div><span>Version</span><b>1.0.12</b></div></div>
+  <div class="facts" id="facts"><div><span>Mac</span><b>waiting</b></div><div><span>Battery</span><b>—</b></div><div><span>Lid</span><b>—</b></div><div><span>Agent apps</span><b>—</b></div><div><span>Away mode</span><b>—</b></div><div><span>Version</span><b>1.0.13</b></div></div>
   <div class="pending" id="pending"><b>🙋 An agent is waiting for your answer</b><small>Claude, Codex, Grok or Muse</small>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="b mint" data-cmd="/allow">✅ Allow</button><button class="b pink" data-cmd="/deny">❌ Deny</button></div></div>
   <div class="small" id="queue" role="status"></div><div class="small" id="updated">Waiting for your Mac. Facts below fill in when it answers.</div>
@@ -162,7 +162,7 @@ input{min-height:46px;border-radius:12px;border:2px solid var(--line);padding:0 
 
 <div id="toast" role="status"></div>
 
-<footer class="small">👀 Reeisawake 1.0.12 · <a href="../">Website</a> · <a href="../guide/">Guide</a> · <a href="https://github.com/wavesree/reeisawake">GitHub</a> · <a href="https://t.me/ReeAwakeBot">Telegram</a><br>Free and open source by Reema A A Awad.</footer>
+<footer class="small">👀 Reeisawake 1.0.13 · <a href="../">Website</a> · <a href="../guide/">Guide</a> · <a href="https://github.com/wavesree/reeisawake">GitHub</a> · <a href="https://t.me/ReeAwakeBot">Telegram</a><br>Free and open source by Reema A A Awad.</footer>
 </main>
 <script>
 {
@@ -180,6 +180,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 const toast = msg => {const t=$('toast');t.textContent=String(msg).slice(0,150);t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3200)};
 const diag = (title,text) => {const d=$('diag'); if(!d)return; d.hidden=false; $('diagTitle').textContent=title; $('diagText').textContent=text;};
 const clearDiag = () => {const d=$('diag'); if(d)d.hidden=true;};
+const publicNtfy = () => /^https:\/\/(www\.)?ntfy\.sh\/?$/.test(cfg.server);
+const blockedDiag = () => diag('Controls need Telegram or your own server','ntfy.sh blocks publishing from web pages since 16 Dec 2026, so this page can read status but cannot send commands through ntfy.sh. Use Telegram @ReeAwakeBot, or host your own ntfy server and set it in \u2699\ufe0f here and on the Mac (reeisawake config ntfy_server https://your-server).');
 const base = () => cfg.server.replace(/\/+$/,'') + '/' + encodeURIComponent(cfg.topic);
 const hdrs = () => cfg.token ? {Authorization:'Bearer '+cfg.token} : {};
 
@@ -197,6 +199,7 @@ async function postCmd(cmd){const r=await fetchT(base()+'-reply',{method:'POST',
 async function flushQueue(){if(!cfg.topic||!queue.length){saveQueue();return;}let sent=0;while(queue.length){try{await postCmd(queue[0].cmd);queue.shift();sent++;}catch(e){break;}}saveQueue();if(sent)toast('Sent '+sent+' queued command(s)');}
 async function send(cmd){
   if(!cfg.topic){$('setup').showModal();return false;}
+  if(publicNtfy()){blockedDiag();toast('ntfy.sh blocks web controls. Use Telegram.');return false;}
   let lastErr=null;
   for(let i=0;i<3;i++){try{await postCmd(cmd);flushQueue();return true;}catch(e){lastErr=e;if(/HTTP (401|403|429)/.test(e.message))break;await sleepMs(800*(i+1));}}
   const e=lastErr||new Error('offline');
@@ -212,20 +215,20 @@ let refreshSeq=0;
 async function refresh(){
   if(!cfg.topic) return; const seq=++refreshSeq;
   if(!last){$('headline').textContent='Asking your Mac…'; $('sub').textContent='Waiting for battery, lid and agent apps.';} $('updated').textContent='Checking now…'+(last?' Showing last known status.':'');
-  const since = Math.floor(Date.now()/1000) - 1;
-  if(!await send('/state')) return;
+  const since = Math.floor(Date.now()/1000) - (publicNtfy()?180:1);
+  if(!publicNtfy() && !await send('/state')) return;
   for(let i=0;i<8;i++){
     await new Promise(r=>setTimeout(r,1500));
     try{
       const r = await fetchT(base()+'-state/json?poll=1&since='+since,{headers:hdrs()},6000); if(seq!==refreshSeq) return; if(!r.ok) throw new Error('HTTP '+r.status);
       const lines = (await r.text()).trim().split('\n').filter(Boolean);
       const msgs = lines.map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(m=>m&&m.event==='message');
-      if(msgs.length){ if(seq===refreshSeq) show(JSON.parse(msgs[msgs.length-1].message)); return; }
+      if(msgs.length){ if(seq===refreshSeq){show(JSON.parse(msgs[msgs.length-1].message)); if(publicNtfy())blockedDiag();} return; }
     }catch(e){}
   }
   if(!last){$('emo').textContent='😴'; $('headline').textContent="Your Mac isn't answering"; $('sub').textContent='It may be asleep or offline. Open its lid to wake it.';}
   $('updated').textContent='Last seen: '+(last?new Date(last._seen||Date.now()).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'not yet')+' · timed out after 12 seconds';
-  diag('Mac not answering','Check the Mac is awake and online, Reeisawake is running, and this phone can reach ntfy. Telegram @ReeAwakeBot is the fallback for approvals.');
+  if(publicNtfy())blockedDiag(); else diag('Mac not answering','Check the Mac is awake and online, Reeisawake is running, and this phone can reach your ntfy server. Telegram @ReeAwakeBot is the fallback for approvals.');
 }
 
 function show(s){

@@ -6,6 +6,11 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
+## 1.0.13 - 2026-12-20
+
+- **Menu footer fixed.** Icons only with tooltips (Update, Pair, Settings, Help, Quit), wider panel, aligned switches, compact pairing QR area with no big empty space.
+- **Remote on ntfy.sh.** ntfy.sh blocks publishing from web pages since 16 Dec 2026, so Remote controls cannot send through ntfy.sh. The Mac now publishes dashboard state every minute and Remote reads it, so status stays live read-only. Controls work in Telegram, or through your own ntfy server set in Remote settings and with `reeisawake config ntfy_server https://your-server` on the Mac.
+
 ## 1.0.12 - 2026-12-19
 
 - **Cleaner Mac menu and Settings.** Correct holding status, compact battery row, native switches with subtitles, SF Symbol buttons, quieter Panic outline, one-row footer, and a pairing QR that shows loading, failed, hidden-for-privacy and show-again states instead of spinning forever. Status keeps last known facts if a refresh fails.
