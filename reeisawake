@@ -40,7 +40,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.6"
+VERSION = "1.0.7"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -4621,6 +4621,11 @@ NEWS_STATE = os.path.join(STATE, "news.json")
 CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
 # Short, plain notes shown once after an update. Newest first. Keep each line short.
 WHATS_NEW = {
+    "1.0.7": [
+        "Muse: stays awake while the Muse Mac app is open",
+        "Guard decisions are now recorded in the audit log",
+        "Website: contents navigation, videos and animated demo",
+    ],
     "1.0.6": [
         "Codex (in ChatGPT) and the Grok Build app are now guarded through hooks",
         "Stays awake while ChatGPT, Grok Build or Muse is open, like the Claude app",
