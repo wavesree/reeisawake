@@ -54,6 +54,7 @@ final class Model: ObservableObject {
     @Published var lastMessage = ""
     @Published var blink = false
     @Published var pairLink = ""
+    @Published var pairFailed = false
     /// Called once, the first time the state loads, so the app can show the welcome guide.
     var onFirstState: ((Model) -> Void)?
     private var loadedOnce = false
@@ -122,6 +123,9 @@ final class Model: ObservableObject {
                let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                let link = obj["link"] as? String {
                 self.pairLink = link
+                self.pairFailed = false
+            } else {
+                self.pairFailed = true
             }
             self.refresh()
         }
@@ -276,13 +280,16 @@ struct PairView: View {
                 Text("📱 Pair your phone").font(.title2.weight(.semibold))
             }
             Text("Point your iPhone camera at this code and open the link. Then tap Share → Add to Home Screen. "
-                 + "You get buttons to keep the Mac awake, lock it, check it's ready for Claude and answer Claude Code.")
+                 + "You get buttons to keep the Mac awake, lock it, check it's ready for your agents and answer Claude, Codex, Grok or Muse.")
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let img = m.pairLink.isEmpty ? nil : QR.image(m.pairLink) {
                 Image(nsImage: img).interpolation(.none).resizable()
                     .frame(width: 190, height: 190)
                     .padding(10).background(.white, in: RoundedRectangle(cornerRadius: 12))
+            } else if m.pairFailed {
+                VStack { Text("Could not make a pairing code."); Button("Try again") { m.pairFailed = false; m.loadPairLink() } }
+                    .frame(width: 190, height: 190)
             } else {
                 ProgressView().frame(width: 190, height: 190)
             }
@@ -305,6 +312,8 @@ struct PairView: View {
         .padding(compact ? 0 : 20)
         .frame(width: compact ? nil : 380)
         .onAppear { if m.pairLink.isEmpty { m.loadPairLink() } }
+        .task(id: m.pairLink) { if !m.pairLink.isEmpty { try? await Task.sleep(nanoseconds: 60_000_000_000); m.pairLink = "" } }
+        .onDisappear { m.pairLink = "" }
     }
 }
 

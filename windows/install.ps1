@@ -14,9 +14,15 @@ $py = (Get-Command python -ErrorAction SilentlyContinue)
 if (-not $py) { $py = (Get-Command py -ErrorAction SilentlyContinue) }
 if (-not $py) { throw "Python 3 is needed. Install it from the Microsoft Store (search 'Python 3.12') and run this again." }
 $Python = $py.Source
+# Reject the Microsoft Store stub (python.exe that only opens the Store)
+$pyCheck = & $Python -c "import sys; print(sys.executable)" 2>$null
+if (-not $pyCheck -or $LASTEXITCODE -ne 0) { throw "That python is the Microsoft Store stub. Install Python 3.12 from python.org or the Store, then run this again." }
 $PythonW = Join-Path (Split-Path $Python) "pythonw.exe"
 if (-not (Test-Path $PythonW)) { $PythonW = $Python }
 
+# Stop an old daemon/tray before replacing files (reinstall/update)
+Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*\.reeisawake\bin\*" } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 New-Item -ItemType Directory -Force -Path $Bin, (Join-Path $Base "state"), (Join-Path $Base "logs") | Out-Null
 Copy-Item (Join-Path $Src "reeisawake") (Join-Path $Bin "reeisawake") -Force
 Copy-Item (Join-Path $PSScriptRoot "tray.ps1") (Join-Path $Bin "tray.ps1") -Force
@@ -48,6 +54,9 @@ if ($userPath -notlike "*\.reeisawake\bin*") {
   Ok "Added the 'reeisawake' command (open a new terminal to use it)"
 }
 
+& $Python (Join-Path $Bin "reeisawake") setup-hooks
+& $Python (Join-Path $Bin "reeisawake") agent-apps on | Out-Null
+Ok "Agent hooks set up (Claude, Codex, Grok, Muse where installed)"
 & $Python (Join-Path $Bin "reeisawake") integrity record | Out-Null
-Say "Done! Open the Claude app, close the lid, and keep using Claude from your phone."
+Say "Done! Open Claude, Codex, Grok or Muse, close the lid, and keep using your agents from your phone."
 Write-Host "Phone alerts: reeisawake pair   (or reeisawake setup telegram)"

@@ -85,3 +85,30 @@ class TestWindowsHoldLogic(Base):
         r.win_release("test")
         self.assertEqual((state["ac"], state["dc"]), (1, 3))
         self.assertFalse(r.holding())
+
+
+class TestWindowsScripts(Base):
+    def test_installer_hooks_agent_apps_stub_and_daemon_stop(self):
+        import pathlib
+        root = pathlib.Path(__file__).resolve().parent.parent
+        inst = (root / "windows/install.ps1").read_text()
+        un = (root / "windows/uninstall.ps1").read_text()
+        tray = (root / "windows/tray.ps1").read_text()
+        for needle in ("setup-hooks", "agent-apps on", "Microsoft Store stub", "Stop-Process"):
+            self.assertIn(needle, inst)
+        self.assertIn("remove-hooks", un)
+        self.assertIn("Ready for agents?", tray)
+        self.assertNotIn("Ready for Claude?", tray)
+
+    def test_ready_all_agents_and_telegram_pairing(self):
+        r = self.r
+        r.is_online = lambda: True
+        r.claude_app_open = lambda: False
+        r.agent_apps_open = lambda: ["Muse"]
+        r.holding = lambda: True
+        self.assertTrue(r.ready_check(r.load_config())["ready"])
+        good = {"message": {"chat": {"id": 5, "type": "private"}, "from": {"id": 9}, "text": "123456"}}
+        self.assertEqual(r.telegram_pair_accept(good, "123456"), ("5", "9"))
+        group = {"message": {"chat": {"id": 5, "type": "group"}, "from": {"id": 9}, "text": "123456"}}
+        self.assertIsNone(r.telegram_pair_accept(group, "123456"))
+        self.assertIsNone(r.telegram_pair_accept(good, "000000"))

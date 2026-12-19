@@ -822,7 +822,7 @@ class TestPhase1(Base):
         r.claude_app_open = lambda: False
         out = r.ready_check(r.load_config())
         self.assertFalse(out["ready"])
-        self.assertIn("the Claude app is closed", out["problems"])
+        self.assertTrue(any("no agent app is open" in x for x in out["problems"]))
         self.assertIn("/ready", r.HELP)
 
     def test_mood(self):
