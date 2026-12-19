@@ -62,6 +62,18 @@ nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);fl
   </div>
 </div></nav>
 
+<style id="contents-nav-css">
+.contents-side{position:fixed;left:14px;top:92px;width:196px;max-height:calc(100vh - 116px);overflow:auto;z-index:60;background:var(--card,#fff);color:var(--ink,#2b2138);border:2px solid var(--ink,#2b2138);border-radius:18px;padding:14px 16px;box-shadow:0 10px 28px rgba(0,0,0,.14);font:600 14px/1.45 "Nunito Sans",system-ui,sans-serif}
+.contents-side h2{font-size:15px;margin:0 0 8px;letter-spacing:.04em;text-transform:uppercase}
+.contents-side a{display:block;padding:4px 0;text-decoration:none;color:inherit;opacity:.86}
+.contents-side a:hover{opacity:1;text-decoration:underline}
+.contents-side .sep{border-top:1px solid var(--line,#eadff0);margin:8px 0}
+.contents-mobile{display:none}
+@media(max-width:1240px){.contents-side{display:none}.contents-mobile{display:block;position:sticky;top:64px;z-index:59;margin:10px 14px;background:var(--card,#fff);color:var(--ink,#2b2138);border:2px solid var(--ink,#2b2138);border-radius:16px;padding:10px 14px;font:700 15px "Nunito Sans",system-ui,sans-serif}.contents-mobile summary{cursor:pointer}.contents-mobile a{display:block;padding:6px 0;text-decoration:none;color:inherit}}
+</style>
+<aside class="contents-side" aria-label="Contents"><h2>Contents</h2><a href="#top">Home</a><a href="#how">How it works</a><a href="#phone">Phone approvals</a><a href="#features">Features</a><a href="#security">Security</a><a href="#guard">Guard mode</a><a href="#safety">Safety guards</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#help">Help</a><div class="sep"></div><a href="guide/">Guide</a><a href="writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a><a href="https://github.com/wavesree/reeisawake">GitHub repo</a></aside><details class="contents-mobile"><summary>Contents</summary><a href="#top">Home</a><a href="#how">How it works</a><a href="#phone">Phone approvals</a><a href="#features">Features</a><a href="#security">Security</a><a href="#guard">Guard mode</a><a href="#safety">Safety guards</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#help">Help</a><div class="sep"></div><a href="guide/">Guide</a><a href="writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a><a href="https://github.com/wavesree/reeisawake">GitHub repo</a></details>
+
+
 <style>
 .hero{background:linear-gradient(160deg,var(--butter) 0%,var(--pink) 55%,var(--blue) 100%)}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:center}

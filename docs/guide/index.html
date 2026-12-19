@@ -83,6 +83,18 @@ footer{background:var(--deep);color:#d4c8e2;padding:28px max(5vw,16px);font-size
   <div class="links"><a href="#steps">Set up</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><a href="../">Home</a><button id="theme" aria-label="Switch light or dark mode">🌙</button></div>
 </div></nav>
 
+<style id="contents-nav-css">
+.contents-side{position:fixed;left:14px;top:92px;width:196px;max-height:calc(100vh - 116px);overflow:auto;z-index:60;background:var(--card,#fff);color:var(--ink,#2b2138);border:2px solid var(--ink,#2b2138);border-radius:18px;padding:14px 16px;box-shadow:0 10px 28px rgba(0,0,0,.14);font:600 14px/1.45 "Nunito Sans",system-ui,sans-serif}
+.contents-side h2{font-size:15px;margin:0 0 8px;letter-spacing:.04em;text-transform:uppercase}
+.contents-side a{display:block;padding:4px 0;text-decoration:none;color:inherit;opacity:.86}
+.contents-side a:hover{opacity:1;text-decoration:underline}
+.contents-side .sep{border-top:1px solid var(--line,#eadff0);margin:8px 0}
+.contents-mobile{display:none}
+@media(max-width:1240px){.contents-side{display:none}.contents-mobile{display:block;position:sticky;top:64px;z-index:59;margin:10px 14px;background:var(--card,#fff);color:var(--ink,#2b2138);border:2px solid var(--ink,#2b2138);border-radius:16px;padding:10px 14px;font:700 15px "Nunito Sans",system-ui,sans-serif}.contents-mobile summary{cursor:pointer}.contents-mobile a{display:block;padding:6px 0;text-decoration:none;color:inherit}}
+</style>
+<aside class="contents-side" aria-label="Contents"><h2>Contents</h2><a href="../">Home</a><a href="#steps">Set up</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><div class="sep"></div><a href="../writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a></aside><details class="contents-mobile"><summary>Contents</summary><a href="../">Home</a><a href="#steps">Set up</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><div class="sep"></div><a href="../writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a></details>
+
+
 <header class="band hero"><div class="wrap">
   <h1>Set up Reeisawake, step by step</h1>
   <p class="lede">About 10 minutes, start to finish. Each step says what you'll see, so you always know it worked. Stuck? Jump to <a href="#fix">Fix a problem</a>.</p>
