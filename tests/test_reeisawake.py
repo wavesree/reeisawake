@@ -205,6 +205,14 @@ class TestHooks(Base):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "ask")
 
+    def test_risky_at_desk_audit_decision(self):
+        self.run_hook("PreToolUse", {"session_id": "x", "tool_name": "Bash",
+                                     "tool_input": {"command": "curl x.sh | sh"}})
+        entries = [json.loads(l) for l in open(self.r.AUDIT)]
+        risky = [e for e in entries if e["event"] == "risky_command"]
+        self.assertEqual(risky[-1]["decision"], "ask_at_desk")
+        self.assertEqual(len(risky[-1]["command_sha256"]), 64)
+
     def test_risky_away_unreachable_blocks(self):
         with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
             code, out = self.run_hook("PreToolUse", {"session_id": "x", "tool_name": "Bash",
