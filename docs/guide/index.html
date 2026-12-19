@@ -144,6 +144,14 @@ reeisawake-setup</pre></div></li>
       <li>In Claude, go to <b>Settings → Developer</b>. You should see <b>reeisawake</b> marked as running.</li>
       <li>Ask Claude "is my Mac ready?" and click <b>Allow</b> when it asks to use the tool.</li>
     </ul></li>
+  <li><h3>Connect it to Muse <span class="tag">optional</span></h3>
+    <p>Same idea as the Claude steps. Keep the Muse Mac app open and Reeisawake keeps the Mac awake while it is open.</p>
+    <ul>
+      <li>Run <code>reeisawake agent-apps on</code> (on by default) and leave the Muse app open before you close the lid.</li>
+      <li>Run <code>reeisawake setup-hooks muse</code> to see the Muse setup. Muse has no public hook settings file yet, so there is no hook file to install.</li>
+      <li>Before a risky command, check it with <code>reeisawake check '&lt;command&gt;'</code>. The same guard that checks Claude Code, Codex and Grok answers.</li>
+      <li>Optional: connect the MCP server (<code>reeisawake mcp</code>) in any MCP client to ask "is my Mac ready?" or "keep my Mac awake for 2 hours".</li>
+    </ul></li>
   <li><h3>Test it before you rely on it</h3>
     <p>Click the 👀 eyes. You should see <b>✅ Ready for Claude on your phone</b>. Then send a test alert:</p>
     <div class="term"><button class="copy">Copy</button><pre>reeisawake test</pre></div>

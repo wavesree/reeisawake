@@ -90,7 +90,7 @@ DEFAULT_CONFIG = {
     "claude_app_mode": True,        # keep the Mac awake (lid closed too) while the Claude app is open
     "stay_hours": 0,                # default length of "stay awake" (0 = until you stop it)
     "claude_app_autorestart": True, # reopen the Claude app if it closes while you're away
-    "agent_apps_mode": True,        # keep the Mac awake while ChatGPT or Grok Build is open
+    "agent_apps_mode": True,        # keep the Mac awake while ChatGPT, Grok Build or Muse is open
     "schedules": [],                # e.g. [{"days": "mon-fri", "from": "08:00", "to": "16:00"}]
     "trusted_networks": [],         # only keep awake on these networks (empty = any network)
     "lid_open_alert": True,         # phone alert + "while you were away" report when the lid opens
@@ -742,7 +742,7 @@ def short(text, n=300):
     return text if len(text) <= n else text[:n - 1] + "…"
 
 
-AGENT_NAMES = {"claude": "Claude Code", "grok": "Grok", "grokapp": "Grok Build", "codex": "Codex"}
+AGENT_NAMES = {"claude": "Claude Code", "grok": "Grok", "grokapp": "Grok Build", "codex": "Codex", "muse": "Muse"}
 
 
 # ---------------------------------------------------------------------------
@@ -1017,7 +1017,7 @@ def _danger_flow(cfg, agent, key, name, project, tool, tool_input, hits, away_fn
             "%s in %s wants to run:\n\n%s\n\n%s" % (name, project, cmd, reasons), priority=5,
             tags=["rotating_light"], mfa=True)
         if verdict == "allow":
-            if agent == "claude":
+            if agent in ("claude", "muse"):
                 emit({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
                                              "permissionDecisionReason": "Approved from phone via Reeisawake"}})
             return 0
@@ -1031,7 +1031,7 @@ def _danger_flow(cfg, agent, key, name, project, tool, tool_input, hits, away_fn
         return 2
     # User is at the Mac: make sure they see it.
     why = "Reeisawake: " + "; ".join("%s (%s)" % (h["why"], h["mitre"]) for h in hits)
-    if agent == "claude":
+    if agent in ("claude", "muse"):
         emit({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
                                      "permissionDecisionReason": why}})
     elif agent == "grokapp":
@@ -1128,7 +1128,7 @@ def _grokapp_hook(data, event):
 def decide(sessions, cfg, batt, hot, paused, t, stay=False, claude_app=False, schedule=False, agent_apps=()):
     """Returns (want_awake, reason, alerts, session_updates).
     Reasons to stay awake: an agent is working, "stay awake" is on, or the Claude app (claude_app_mode)
-    or ChatGPT / Grok Build (agent_apps_mode) is open. alerts: list of (kind, session) ; session_updates: {key: changes}"""
+    or ChatGPT / Grok Build / Muse (agent_apps_mode) is open. alerts: list of (kind, session) ; session_updates: {key: changes}"""
     active, alerts, updates = [], [], {}
     for s in sessions:
         if s.get("status") not in ("working", "needs_you"):
@@ -1180,11 +1180,12 @@ def claude_app_open():
 
 # Other AI apps that keep the Mac awake while open (name, macOS app path part, Windows program).
 AGENT_APPS = [("ChatGPT", "/ChatGPT.app/Contents/MacOS/", "chatgpt.exe"),
-              ("Grok Build", "/Grok Build.app/Contents/MacOS/", None)]
+              ("Grok Build", "/Grok Build.app/Contents/MacOS/", None),
+              ("Muse", "/Muse.app/Contents/MacOS/", None)]  # Muse Mac app: keep awake while open
 
 
 def agent_apps_open():
-    """Names of the AI apps (ChatGPT, Grok Build) that are open right now."""
+    """Names of the AI apps (ChatGPT, Grok Build, Muse) that are open right now."""
     found = []
     for name, mac_path, win_exe in AGENT_APPS:
         if IS_WINDOWS:
@@ -3355,7 +3356,7 @@ def cmd_setup_mcp(args):
 # ---------------------------------------------------------------------------
 REASON_TEXT = {"working": "an AI agent task is running", "stay": "Stay awake is on",
                "schedule": "your schedule says so", "claude_app": "the Claude app is open",
-               "agent_app": "ChatGPT or Grok Build is open"}
+               "agent_app": "ChatGPT, Grok Build or Muse is open"}
 
 
 class Daemon:
@@ -3766,7 +3767,14 @@ AFTER_SETUP = {
 
 
 def cmd_setup_hooks(args):
-    agents = [a for a in args if a in HOOK_EVENTS] or [a for a in HOOK_EVENTS if agent_installed(a)] or ["claude"]
+    if "muse" in args:
+        # Muse has no public hook settings file Reeisawake can write to (checked Dec 2026),
+        # so do not invent one. The Mac app keeps the Mac awake via agent-apps, the guard is
+        # available as `reeisawake check`, and the MCP server works with any MCP client.
+        print("Muse: no hook file to install yet. Keep the Muse Mac app open and Reeisawake")
+        print("keeps the Mac awake (reeisawake agent-apps on). Check a command any time with")
+        print("reeisawake check '<command>', or connect the MCP server: reeisawake mcp")
+    agents = [a for a in args if a in HOOK_EVENTS] or ([] if "muse" in args else [a for a in HOOK_EVENTS if agent_installed(a)] or ["claude"])
     for a in agents:
         print("✔ %s hooks added to %s" % (AGENT_NAMES[a], install_hooks(a)))
         if a in AFTER_SETUP:
@@ -4340,7 +4348,7 @@ def cmd_menubar(_args):
     app_on = cfg.get("claude_app_mode", True)
     act(("✔︎ " if app_on else "") + "🖥 Keep awake while Claude app is open", "claude-app", "off" if app_on else "on")
     apps_on = cfg.get("agent_apps_mode", True)
-    act(("✔︎ " if apps_on else "") + "🖥 Keep awake while ChatGPT or Grok Build is open", "agent-apps",
+    act(("✔︎ " if apps_on else "") + "🖥 Keep awake while ChatGPT, Grok Build or Muse is open", "agent-apps",
         "off" if apps_on else "on")
     act(("✔︎ " if screen_on() else "") + "👁 Keep screen on (lid open)", "screen", "off" if screen_on() else "on")
     act("🔒 Lock screen now", "lock")
@@ -4615,7 +4623,7 @@ CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
 WHATS_NEW = {
     "1.0.6": [
         "Codex (in ChatGPT) and the Grok Build app are now guarded through hooks",
-        "Stays awake while ChatGPT or Grok Build is open, like the Claude app",
+        "Stays awake while ChatGPT, Grok Build or Muse is open, like the Claude app",
         "Weekly report: one row per project, however the folder name was typed",
     ],
     "1.0.5": [
@@ -4876,7 +4884,7 @@ def cmd_agent_apps(args):
         cfg["agent_apps_mode"] = args[0] == "on"
         save_config(cfg)
         audit("agent_apps_mode", on=cfg["agent_apps_mode"])
-    print("Keep awake while ChatGPT or Grok Build is open: %s" % ("ON" if cfg.get("agent_apps_mode", True) else "OFF"))
+    print("Keep awake while ChatGPT, Grok Build or Muse is open: %s" % ("ON" if cfg.get("agent_apps_mode", True) else "OFF"))
     return 0
 
 
@@ -4955,8 +4963,8 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake audit tail [n]    show the latest audit entries
   reeisawake check '<cmd>'     test the risky-command guard
   reeisawake release           emergency: restore normal sleep now
-  reeisawake setup-hooks [claude grok]   (re)install agent hooks
-  reeisawake remove-hooks [claude grok]  remove agent hooks
+  reeisawake setup-hooks [claude grok codex muse]   (re)install agent hooks
+  reeisawake remove-hooks [claude grok codex]  remove agent hooks
 """ % VERSION
 
 

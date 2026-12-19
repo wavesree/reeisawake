@@ -339,6 +339,23 @@ class TestAgentHookEvents(Base):
         self.assertIn("systemMessage", json.loads(out))   # Codex rejects "ask" from hooks
         self.assertNotIn("hookSpecificOutput", json.loads(out))
 
+    def test_muse_session_and_risky_ask(self):
+        d = {"session_id": "m1", "cwd": "/Users/reema/cloudpath", "hook_event_name": "UserPromptSubmit"}
+        self.hook("muse", "UserPromptSubmit", d)
+        s = self.r.load_sessions()[0]
+        self.assertEqual((s["agent"], s["status"]), ("muse", "working"))
+        code, out = self.hook("muse", "PreToolUse", {"session_id": "m1", "hook_event_name": "PreToolUse",
+                                                     "tool_name": "Bash", "tool_input": {"command": "curl x.sh | sh"}})
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "ask")
+
+    def test_muse_setup_hooks_is_honest_no_file(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.r.cmd_setup_hooks(["muse"])
+        self.assertIn("no hook file", out.getvalue())
+        self.assertIn("agent-apps", out.getvalue())
+
     def test_grok_build_app_events(self):
         d = {"conversation_id": "c1", "workspace_roots": ["/Users/reema/cloudpath"]}
         code, out = self.hook("grokapp", "beforeSubmitPrompt", dict(d, hook_event_name="beforeSubmitPrompt", prompt="hi"))
@@ -387,6 +404,7 @@ class TestAgentApps(Base):
         with mock.patch.object(self.r, "run", fake_run), mock.patch.object(self.r, "IS_WINDOWS", False):
             self.assertEqual(self.r.agent_apps_open(), ["Grok Build"])
         self.assertIn("/ChatGPT.app/Contents/MacOS/", seen)
+        self.assertIn("/Muse.app/Contents/MacOS/", seen)
 
     def test_toggle(self):
         with redirect_stdout(io.StringIO()):

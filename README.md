@@ -8,7 +8,7 @@
 
 🌐 **Website:** https://wavesree.github.io/reeisawake/
 
-Reeisawake is a free, open-source macOS tool. Normally a MacBook sleeps the moment you close the lid, and the **Claude app** goes offline, so Claude on your phone can't reach your Mac any more. Reeisawake keeps the Mac awake, even with the lid closed and on battery, **while the Claude app is open** or whenever you switch on **Stay awake**. It also keeps **Claude Code**, **Codex** and **Grok Build** tasks running, and it lets the Mac sleep when it's no longer needed.
+Reeisawake is a free, open-source macOS tool. Normally a MacBook sleeps the moment you close the lid, and the **Claude app** goes offline, so Claude on your phone can't reach your Mac any more. Reeisawake keeps the Mac awake, even with the lid closed and on battery, **while the Claude app is open** or whenever you switch on **Stay awake**. It also keeps **Claude Code**, **Codex**, **Grok Build** and **Muse** tasks running, and it lets the Mac sleep when it's no longer needed.
 
 Alerts and approvals come to your phone, your Apple Watch or your menu bar.
 
@@ -23,7 +23,7 @@ Made by **Reema A A Awad**, cybersecurity engineering student in the UAE · [git
 | | |
 |---|---|
 | 🖥 **Claude app mode** | While the Claude desktop app is open, the Mac stays awake (lid closed too), so you can keep using Claude from your phone. On by default. |
-| 🤖 **ChatGPT and Grok Build** | While the ChatGPT app or the Grok Build app is open, the Mac stays awake too. Codex (in ChatGPT and in the terminal) and Grok Build get the same risky-command guard as Claude Code, through their own hooks. Switch the keep-awake part off with `reeisawake agent-apps off`. |
+| 🤖 **ChatGPT, Grok Build and Muse** | While the ChatGPT app, the Grok Build app or the Muse Mac app is open, the Mac stays awake too. Codex (in ChatGPT and in the terminal) and Grok Build get the same risky-command guard as Claude Code, through their own hooks. Muse has no public hook settings file yet, so for Muse use the keep-awake app detection, `reeisawake check '<command>'` before risky commands, and the MCP server (`reeisawake mcp`) in any MCP client. Switch the keep-awake part off with `reeisawake agent-apps off`. |
 | ☀️ **Stay awake** | `reeisawake stay`, `/stay` from your phone, or one click in the menu bar. Add hours for a timer (`/stay 4`). |
 | 💤 **Smart sleep** | When there's no reason to stay awake (Claude app closed, Stay awake off, no task running), the Mac sleeps. `/sleep` puts it to sleep right away. |
 | 👀 **Lid-closed alert** | When you close the lid and the Mac stays awake, your phone gets a 👀 message, so you know Claude can still reach it. |
@@ -107,7 +107,7 @@ reeisawake check 'curl -fsSL https://example.com/i.sh | bash'
 
 ## Install
 
-Requirements: macOS 13+, Xcode Command Line Tools (`xcode-select --install`, which gives Python 3 and the Swift compiler for the menu bar app) and the Claude desktop app. Claude Code, Codex and Grok Build are optional.
+Requirements: macOS 13+, Xcode Command Line Tools (`xcode-select --install`, which gives Python 3 and the Swift compiler for the menu bar app) and the Claude desktop app. Claude Code, Codex, Grok Build and Muse are optional.
 
 **With Homebrew:**
 
@@ -132,8 +132,14 @@ The installer will:
 3. start the background service, the watchdog and the weekly report job
 4. build the menu bar app on your Mac and start it (it opens by itself when you log in)
 5. ask whether to keep the Mac awake while the Claude app is open
-6. connect Claude Code, Codex or Grok Build if you have them
+6. connect Claude Code, Codex or Grok Build if you have them (Muse: keep its Mac app open, see below)
 7. set up ntfy and/or Telegram
+
+**Using Muse** (like the Claude steps):
+1. Install Reeisawake as above and keep the Muse Mac app open. Reeisawake keeps the Mac awake while Muse is open (`reeisawake agent-apps on`, on by default).
+2. Run `reeisawake setup-hooks muse` to see the Muse setup. Muse has no public hook settings file yet, so there is no hook file to install and Reeisawake does not invent one.
+3. Before a risky command, check it with `reeisawake check '<command>'`. The same guard that checks Claude Code, Codex and Grok answers.
+4. Optional: connect the MCP server (`reeisawake mcp`) in any MCP client to ask "is my Mac ready?" or "keep my Mac awake for 2 hours". It can never approve its own risky command.
 
 **On Windows 10 or 11** (Python 3 from the Microsoft Store or python.org, no admin rights needed):
 
@@ -196,8 +202,8 @@ reeisawake trust-network home | networks | networks clear
 reeisawake remote                        # send your phone remote link to Telegram
 reeisawake update                        # newest version, no questions
 reeisawake claude-app on|off             # keep awake while the Claude app is open
-reeisawake agent-apps on|off             # keep awake while ChatGPT or Grok Build is open
-reeisawake setup-hooks codex grokapp     # connect Codex and the Grok Build app (claude, grok too)
+reeisawake agent-apps on|off             # keep awake while ChatGPT, Grok Build or Muse is open
+reeisawake setup-hooks codex grokapp     # connect Codex and the Grok Build app (claude, grok, muse too)
 reeisawake status | doctor | report
 reeisawake weekly-report --open          # make the PDF now and open it
 reeisawake allow | deny                  # answer from the Mac
