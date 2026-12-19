@@ -39,7 +39,7 @@ A **threat model** lists what we protect, who could attack it, how, and what sto
 | T6 | The admin permission is abused to run other root commands | Elevation | The sudoers rule allows exactly `pmset -a disablesleep 0` and `1`, nothing else. It is checked with `visudo` before it's installed. | Malware on your account could keep the Mac awake (annoying, not dangerous). |
 | T7 | Reeisawake crashes while holding the Mac awake → battery drain / heat | Denial of service | Watchdog (every 60 s) restores normal sleep. launchd restarts the service, and on start it releases any old hold. | If both the service and the watchdog are removed by hand, the setting stays. Fix with `reeisawake release`. |
 | T8 | Overheating or a dead battery (Claude app mode / Stay awake can keep the Mac up for hours) | Denial of service | Heat guard (macOS thermal warnings), 10% battery floor, stuck-run release after 60 min. | macOS heat warnings are coarse. Never run it inside a closed bag. |
-| T9 | A notification service is down, so no approvals arrive | Denial of service | Requests time out after 9 min and fall back to the normal terminal prompt. Risky commands are blocked when away. | The task pauses until you're back. |
+| T9 | A notification service is down, so no approvals arrive | Denial of service | Requests time out after 9 min and fall back to the normal terminal prompt. Risky commands are blocked when away. Since 16 Dec 2026 free ntfy.sh also blocks web-page publishing, so Remote is status only there and Telegram or a self-hosted ntfy server carries controls. | The task pauses until you're back. The planned federated relay is not live in 1.0.13. |
 | T10 | Other local users read your config or log | Info disclosure | `~/.reeisawake` is mode 700, and files are 600 (only you can read them). Bot tokens are hidden in `config` output. | An admin on the same Mac can still read them. |
 | T11 | Hook files are changed to remove Reeisawake | Tampering | `reeisawake doctor` shows whether hooks are installed. | Not prevented: the user owns these files. |
 
@@ -62,8 +62,14 @@ A **threat model** lists what we protect, who could attack it, how, and what sto
 - **Data minimisation.** Code and prompts never leave the Mac. Notifications are short and redacted.
 - **No extra dependencies.** It uses only the Python standard library, so there are fewer third-party packages that could be attacked (this is called a *smaller supply-chain attack surface*).
 
-## 5. Ideas for later
+## 5. Remote today and the planned relay
+
+Since 16 Dec 2026 free ntfy.sh blocks publishing from web pages. In version 1.0.13 the Remote web page therefore shows live status only on free ntfy.sh, because the host sends status out every minute and Remote reads it. Controls and approvals today go through Telegram, or through a self-hosted ntfy server where the Remote buttons can send. Example: tapping Sleep in Remote on free ntfy.sh cannot reach the Mac, and waiting will not fix it. Tapping Sleep in Telegram can.
+
+A federated, signed and encrypted relay is planned and being prototyped. It is not live in 1.0.13. Plain picture: a post office with many branches carries sealed, signed letters. A branch can pass a letter on, but it cannot read it or fake the signature. If one branch is busy or closed, another can carry the letter. When it ships, this threat model must be updated before anyone relies on it: a relay would still see timing, sizes, IP addresses and that a pair is active, even though it could not read or forge commands. Free public relays have limits, so service may degrade honestly at busy times instead of becoming a bill. Mac is the tested host, Windows is experimental until a real Windows machine test, and a Linux host is part of the planned design, not a 1.0.13 promise.
+
+## 6. Ideas for later
 
 - Sign the audit fingerprint with a key stored in the Secure Enclave
-- End-to-end encrypt notifications (ntfy supports this with a self-hosted server)
+- Ship the planned federated signed and encrypted relay, with this threat model updated first
 - Use Claude Code's sandbox mode as a second layer

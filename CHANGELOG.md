@@ -6,6 +6,10 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
+## Unreleased
+
+- **Remote wording.** README, site, guide, Remote, writeup and threat model now explain in plain words what changed on 16 Dec 2026, that Remote is status only on free ntfy.sh, that Telegram carries controls today, that Remote buttons send through a self-hosted ntfy server, and that a federated signed and encrypted relay is planned and being prototyped, not live in 1.0.13.
+
 ## 1.0.13 - 2026-12-20
 
 - **Menu footer fixed.** Icons only with tooltips (Update, Pair, Settings, Help, Quit), wider panel, aligned switches, compact pairing QR area with no big empty space.

@@ -8,6 +8,7 @@ body:
       value: |
         Thank you for testing Reeisawake! It is still in user testing, so every answer helps make it better.
         Please don't include private details such as passwords, tokens, your ntfy topic or your remote link.
+        Note: Remote is status only on free ntfy.sh since 16 Dec 2026. Controls today are in Telegram or through your own ntfy server.
   - type: dropdown
     id: rating
     attributes:
@@ -26,7 +27,7 @@ body:
       label: Your computer
       options:
         - macOS
-        - Windows
+        - Windows (experimental)
     validations:
       required: true
   - type: input
@@ -41,7 +42,8 @@ body:
       options:
         - label: Installing it
         - label: Closing the lid and using Claude from my phone
-        - label: The phone remote
+        - label: The phone remote status page
+        - label: Telegram controls and approvals
         - label: Phone alerts and approvals
         - label: Guard mode, MFA or the panic button
         - label: The Windows version
