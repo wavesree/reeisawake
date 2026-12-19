@@ -1,0 +1,76 @@
+{
+  "note": "Shared Python/JavaScript relay envelope vectors. Fixed test secret, never use it for a real pairing.",
+  "secret_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "hkdf": {
+    "room_id": "oUvXFyBqcTMgQ5_htTLpvA",
+    "relay_auth_hex": "edf6ffaf01573c6a0040d37aee115b55762bc438a570d7b7618ccd2e2e02dad6",
+    "c2h_enc_hex": "94ff18ee579ac744dbbb988f5400d1975f3dc28c29aa4a9adeebcf6336dbf3e1",
+    "c2h_mac_hex": "fdc5f7ff8896cecf8f9163fb8405d52be9ccc25e951f23a3084e444dde99a670",
+    "h2c_enc_hex": "dab02586ffeb863dc7806a13fbbe82fd63edfccccb05d061fba48201122d8d2f",
+    "h2c_mac_hex": "47ed98a66bccf56371593e1218eb773eee433caab233cac03008bf1fcd33fc91",
+    "rfc5869_case1": "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"
+  },
+  "chacha20_rfc8439": "6e2e359a2568f98041ba0728dd0d6981e97e7aec1d4360c20a27afccfd9fae0bf91b65c5524733ab8f593dabcd62b3571639d624e65152ab8f530c359f0861d807ca0dbf500d6a6156a38e088a22b65e52bc514d16ccf806818ce91ab77937365af90bbf74a35be6b40b8eedf2785e42874d",
+  "envelopes": [
+    {
+      "dir": "c2h",
+      "type": "allow",
+      "body": {
+        "request_id": "a1b2c3d4"
+      },
+      "now": 1766188800,
+      "nonce_hex": "000102030405060708090a0b",
+      "id_hex": "101112131415161718191a1b1c1d1e1f",
+      "wire": {
+        "v": 1,
+        "room": "oUvXFyBqcTMgQ5_htTLpvA",
+        "dir": "c2h",
+        "nonce": "AAECAwQFBgcICQoL",
+        "exp": 1766188860,
+        "q": "live",
+        "ct": "DWh9njBRFhZVseCYtxw06rkeVsY7aa2cg5TMONkj7qgUiTr8nhwVdSyqmNzmyNJ96O6NDhCHBllhjwUR-LTmEF5FTMlk2I58nRj-owYancQ9ucI9InQvD-leIy4yt8BzzC3RAMp_9d73pBDlXXYPF6Z4x0txKTkRI7Sg_nC6zH876uQVX0QDr6CiI0HpSlo2ctSlK1SXSYA2ot3gmxGLk1Jgl0AvJrWRGajkIYgU63LsK2u1Hgff6ZaKPJFKsWHe7ju30PrZQdmEcCmqnSV_hGWowR3H7gy3JVI5y9daTAvcNUdBg4BgpHLDiM4nikxisl1UVOmNpNeQZbN35cL9OQ",
+        "tag": "SXqBTtmUKMzrkwTDXfhkSj-6S0XRD62-Wwc_e0_R5WY"
+      }
+    },
+    {
+      "dir": "c2h",
+      "type": "status_request",
+      "body": {},
+      "now": 1766188800,
+      "nonce_hex": "0c0d0e0f1011121314151617",
+      "id_hex": "202122232425262728292a2b2c2d2e2f",
+      "wire": {
+        "v": 1,
+        "room": "oUvXFyBqcTMgQ5_htTLpvA",
+        "dir": "c2h",
+        "nonce": "DA0ODxAREhMUFRYX",
+        "exp": 1766189100,
+        "q": "queue",
+        "ct": "E79N-9fo0vkpZrv7L9Jgulhksr-xf3mruf3cMoClPeSRHq-lmzcIdc0ITRbxnuGsDtV1z9RryyKibRlLnW44APH4-r7kw6XuOZ3GdBplMc_EGjqY4YvhBARRfYm5xYX9ZI1Zj1g7DS7bVffod0xfsNzhsHiWcHYe8se8X2zn-eC7iEx3MjdVzx0tnGWHSoT20BMd2_rKAkt8Xsszb8a7SAINdu9TEuKz-S975oRG7vQicL3Zt_a8LRRekASPq5CfpDjszEZ6mr3MzaTJmyf72CDDZPNdPqjvnsRcW2pdtRsnamrWvNGR4fgKEu3vNJXLNT7yCtpdhhlIUpSiPQ7EYg",
+        "tag": "FV95vRaN1gOSJAtO7gnGylBYx2LgM15KawWfsHNWE-s"
+      }
+    },
+    {
+      "dir": "h2c",
+      "type": "state",
+      "body": {
+        "stay_awake": true,
+        "panic": false,
+        "pending": true
+      },
+      "now": 1766188800,
+      "nonce_hex": "18191a1b1c1d1e1f20212223",
+      "id_hex": "303132333435363738393a3b3c3d3e3f",
+      "wire": {
+        "v": 1,
+        "room": "oUvXFyBqcTMgQ5_htTLpvA",
+        "dir": "h2c",
+        "nonce": "GBkaGxwdHh8gISIj",
+        "exp": 1766189100,
+        "q": "queue",
+        "ct": "47iOlC8iuyomME0hDADrLVB7fmouJEY32q5FNu15eWwkJIWdwh_nhaLz15YmJhc0qdlAe3mYMmxCg2FCdCFsqM9ihVWWeEVe7zwMdwqSlXxkZNPXWjltRVnyn1cIFW23Rdf-rnCqxBMyPpnnHCem9kbEvbFgwU9phaDUJYDBy9VGojp0HATEBNLbdDtChuSMUByG1_O9z5mEkwun9DBqrBp60Uk5XownCMdzbe4onvZMeHWEsJoyDUi59eGC7mtrC7OkjdujY3XaMbvEkY3m6Cw3zm9DHVwWm_st0v2maAxI5L89r5bc8r8J538CHdD5pFbLwD6T42Z2ObMOcSgSuQ",
+        "tag": "lBgZGkOO2rJp-MmGzGySVLgIqX_2VL-rsoPU5qvw2B4"
+      }
+    }
+  ]
+}

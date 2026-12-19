@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-DWL7qN7SMQvjzOgPJfy3Ikq2k8EuNkNi5bMHWFcygPU='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-5GZ4gm8HeKCqgBmPwyQR1GxFXvPPu1zKkjpEhf5H3Hw='; worker-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https: wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reeisawake Remote</title>
@@ -120,6 +120,12 @@ box-shadow:0 6px 0 rgba(43,33,56,.12);transition:transform .08s}
   <button class="b plain" data-cmd="/back">🏠 Back<small>stop away mode</small></button>
   <button class="b pink wide" id="panicBtn" data-cmd="/panic">🚨 Panic<small>deny everything, lock and sleep. Turn off only at the Mac.</small></button>
 </div></section>
+<section class="group" id="reopen" aria-label="Reopen agent app"><h2>Reopen agent app</h2><p class="small" id="reopenNote">Needs a relay pairing and a Reeisawake version with relay support. It is not in version 1.0.13 and no public relay is live yet, so these buttons stay off until you pair through your own or a community relay. Reopen only works while your computer is awake and online, and only for these four known apps. It never opens a random app, file, link or command. Telegram fallback: send <code>/open claude</code> (or codex, grok, muse) to @ReeAwakeBot.</p><div class="grid">
+  <button class="b mint" data-agent="claude" disabled>Open Claude<small>desktop app</small></button>
+  <button class="b blue" data-agent="codex" disabled>Open Codex<small>in ChatGPT</small></button>
+  <button class="b butter" data-agent="grok" disabled>Open Grok<small>Grok Build app</small></button>
+  <button class="b pink" data-agent="muse" disabled>Open Muse<small>Mac app</small></button>
+</div><div class="small" id="relayStatus" role="status">Relay: not paired. Status here is read-only on free ntfy.sh; controls are in Telegram.</div></section>
 <section class="group" id="insights" aria-label="Reports and insights"><h2>Insights</h2><div class="grid">
   <button class="b blue" data-cmd="/status">📡 Status<small>what is running</small></button>
   <button class="b mint" data-cmd="/score">🛡 Security score<small>Mac safety check</small></button>
@@ -136,8 +142,8 @@ box-shadow:0 6px 0 rgba(43,33,56,.12);transition:transform .08s}
 #recent li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding-bottom:5px}
 #recent time{color:var(--mute);white-space:nowrap}
 </style>
-<section class="card" id="commands"><h2>All commands</h2><p class="small">Type these in Telegram <a href="https://t.me/ReeAwakeBot">@ReeAwakeBot</a> for controls and approvals. The buttons above only send if you use your own ntfy server; on free ntfy.sh this page shows status only.</p><table class="cmds"><tr><td><code>/ready</code></td><td>Can my agents reach the Mac?</td></tr><tr><td><code>/panic</code></td><td>Emergency: deny all, lock, sleep</td></tr><tr><td><code>/score</code></td><td>Mac security score</td></tr><tr><td><code>/story</code></td><td>This week as a short story</td></tr><tr><td><code>/stay</code></td><td>Keep awake, lid closed too. Add hours: /stay 2</td></tr><tr><td><code>/stopstay</code></td><td>Stop staying awake</td></tr><tr><td><code>/sleep</code></td><td>Sleep the Mac now</td></tr><tr><td><code>/status</code></td><td>What is running</td></tr><tr><td><code>/lock</code></td><td>Lock the screen now</td></tr><tr><td><code>/screen on|off</code></td><td>Keep screen on or let it turn off</td></tr><tr><td><code>/schedule</code></td><td>Show schedules</td></tr><tr><td><code>/allow</code></td><td>Approve latest request</td></tr><tr><td><code>/deny</code></td><td>Deny latest request</td></tr><tr><td><code>/pause</code></td><td>Let the Mac sleep normally</td></tr><tr><td><code>/resume</code></td><td>Undo pause</td></tr><tr><td><code>/away</code></td><td>Approvals to phone even with lid open</td></tr><tr><td><code>/back</code></td><td>Stop away mode</td></tr><tr><td><code>/report</code></td><td>Today summary</td></tr><tr><td><code>/audit</code></td><td>Check audit log</td></tr></table></section>
-<section class="card" id="plannedRelay"><h2>Planned relay, not live yet</h2><p class="small">Today this page shows live status on free ntfy.sh, and controls are in Telegram @ReeAwakeBot. Buttons here send through your own ntfy server. A federated relay is planned and being prototyped. Think of a post office with many branches: your phone and computer send sealed, signed letters, a branch passes each letter on but cannot read it or fake your signature, and another branch can carry it if one is busy or closed. It is not in version 1.0.13. The plan is to keep it free for all users with no paid plan switched on, with honest limits at busy times. On iPhone, a Home Screen web app notification has no Allow or Deny buttons. Tap it, open Remote, then answer inside. On Android, notification buttons can work. Planned reopen, not live yet: if your computer is awake and online but your agent app closed, you will be able to tap Open Claude, Open Codex, Open Grok, or Open Muse in Remote, or send the same command in Telegram. Example: your Mac is awake at home, Claude closed, you tap Open Claude on your phone, and Reeisawake opens the Claude app on the Mac. If the computer is sleeping, off, or offline, Reeisawake cannot reopen anything until it wakes. Reopen only works for those four known agent apps. It never opens a random app, file, link, or command from the phone. This is not in version 1.0.13.</p></section>
+<section class="card" id="commands"><h2>All commands</h2><p class="small">Type these in Telegram <a href="https://t.me/ReeAwakeBot">@ReeAwakeBot</a> for controls and approvals. The buttons above only send if you use your own ntfy server; on free ntfy.sh this page shows status only.</p><table class="cmds"><tr><td><code>/ready</code></td><td>Can my agents reach the Mac?</td></tr><tr><td><code>/panic</code></td><td>Emergency: deny all, lock, sleep</td></tr><tr><td><code>/score</code></td><td>Mac security score</td></tr><tr><td><code>/story</code></td><td>This week as a short story</td></tr><tr><td><code>/stay</code></td><td>Keep awake, lid closed too. Add hours: /stay 2</td></tr><tr><td><code>/stopstay</code></td><td>Stop staying awake</td></tr><tr><td><code>/sleep</code></td><td>Sleep the Mac now</td></tr><tr><td><code>/status</code></td><td>What is running</td></tr><tr><td><code>/lock</code></td><td>Lock the screen now</td></tr><tr><td><code>/screen on|off</code></td><td>Keep screen on or let it turn off</td></tr><tr><td><code>/schedule</code></td><td>Show schedules</td></tr><tr><td><code>/allow</code></td><td>Approve latest request</td></tr><tr><td><code>/deny</code></td><td>Deny latest request</td></tr><tr><td><code>/pause</code></td><td>Let the Mac sleep normally</td></tr><tr><td><code>/resume</code></td><td>Undo pause</td></tr><tr><td><code>/away</code></td><td>Approvals to phone even with lid open</td></tr><tr><td><code>/back</code></td><td>Stop away mode</td></tr><tr><td><code>/report</code></td><td>Today summary</td></tr><tr><td><code>/audit</code></td><td>Check audit log</td></tr><tr><td><code>/open claude|codex|grok|muse</code></td><td>Reopen that agent app (needs a version with reopen support; not in 1.0.13)</td></tr></table></section>
+<section class="card" id="plannedRelay"><h2>Relay: code ready, no public relay live yet</h2><p class="small">Today this page shows live status on free ntfy.sh, and controls are in Telegram @ReeAwakeBot. Buttons here send through your own ntfy server. A federated relay is built in the repo (daemon, this page, Cloudflare and self-host relay code) but no public relay is deployed yet, and it is not in version 1.0.13. With your own or a community relay address and a newer Reeisawake, this page pairs through the relay and the buttons, approvals and reopen buttons work here. Think of a post office with many branches: your phone and computer send sealed, signed letters, a branch passes each letter on but cannot read it or fake your signature, and another branch can carry it if one is busy or closed. It is not in version 1.0.13. The plan is to keep it free for all users with no paid plan switched on, with honest limits at busy times. On iPhone, a Home Screen web app notification has no Allow or Deny buttons. Tap it, open Remote, then answer inside. On Android, notification buttons can work. Reopen agent: if your computer is awake and online but your agent app closed, tap Open Claude, Open Codex, Open Grok, or Open Muse in Remote, or send the same command in Telegram. Example: your Mac is awake at home, Claude closed, you tap Open Claude on your phone, and Reeisawake opens the Claude app on the Mac. If the computer is sleeping, off, or offline, Reeisawake cannot reopen anything until it wakes. Reopen only works for those four known agent apps. It never opens a random app, file, link, or command from the phone. This is not in version 1.0.13.</p></section>
 <section class="card" id="pairingHelp"><h2>Pairing help</h2><ol class="steps"><li>On your Mac open 👀 Reeisawake → <b>Pair phone</b>.</li><li>Scan the QR with your phone camera, or copy the link into ⚙️ Settings here.</li><li>Tap <b>Refresh status</b>. Battery, lid and agent apps should fill in. Your Mac sends its status every minute.</li><li>For controls and approvals, open <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a>. On free ntfy.sh this page is status only.</li></ol><p class="small">Treat the pairing link like a password. Never share it. Answer commands (/allow, /deny, /panic, MFA codes) are never queued offline. Other commands queue for 5 minutes only.</p></section>
 <section class="card" id="recentCard">
   <h2>Recent activity</h2>
@@ -165,7 +171,8 @@ input{min-height:46px;border-radius:12px;border:2px solid var(--line);padding:0 
 
 <footer class="small">👀 Reeisawake 1.0.13 · <a href="../">Website</a> · <a href="../guide/">Guide</a> · <a href="https://github.com/wavesree/reeisawake">GitHub</a> · <a href="https://t.me/ReeAwakeBot">Telegram</a><br>Free and open source by Reema A A Awad.</footer>
 </main>
-<script>
+<script type="module">
+import { RelayConnection, b64uDec } from "./relay-client.js";
 {
 const $ = id => document.getElementById(id);
 const store = {get(k){try{return localStorage.getItem('rw-'+k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem('rw-'+k,v)}catch(e){}}};
@@ -176,6 +183,16 @@ if (!okServer(cfg.server)) cfg.server = 'https://ntfy.sh';
 // A private link from "reeisawake remote" carries the topic after #, read once, then removed from the address bar.
 {const h=new URLSearchParams(location.hash.slice(1)); if(okTopic(h.get('t')) && (!h.get('s') || okServer(h.get('s')))){cfg.topic=h.get('t'); cfg.server=h.get('s')||'https://ntfy.sh';
  store.set('topic',cfg.topic); store.set('server',cfg.server); try{history.replaceState(null,'',location.pathname)}catch(e){}}}
+let relayCfg = {secret: store.get('relay-secret'), urls: []};
+try{ relayCfg.urls = JSON.parse(store.get('relay-urls') || '[]'); }catch(e){ relayCfg.urls = []; }
+{const h=new URLSearchParams(location.hash.slice(1));
+ if(h.get('r') && h.getAll('relay').length){
+   relayCfg = {secret: h.get('r'), urls: h.getAll('relay')};
+   store.set('relay-secret', relayCfg.secret); store.set('relay-urls', JSON.stringify(relayCfg.urls));
+   store.set('relay-state','{}');
+   try{history.replaceState(null,'',location.pathname)}catch(e){}
+ }}
+let relayConn = null, relayHostOnline = false;
 let last = null;
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast = msg => {const t=$('toast');t.textContent=String(msg).slice(0,150);t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3200)};
@@ -199,6 +216,7 @@ function saveQueue(){queue=queue.filter(q=>Date.now()-q.at<QUEUE_TTL&&q.topic===
 async function postCmd(cmd){const r=await fetchT(base()+'-reply',{method:'POST',body:cmd,headers:hdrs()});if(!r.ok)throw new Error('HTTP '+r.status);}
 async function flushQueue(){if(!cfg.topic||!queue.length){saveQueue();return;}let sent=0;while(queue.length){try{await postCmd(queue[0].cmd);queue.shift();sent++;}catch(e){break;}}saveQueue();if(sent)toast('Sent '+sent+' queued command(s)');}
 async function send(cmd){
+  if(relayConn) return relaySendCmd(cmd);
   if(!cfg.topic){$('setup').showModal();return false;}
   if(publicNtfy()){blockedDiag();toast('ntfy.sh blocks web controls. Use Telegram.');return false;}
   let lastErr=null;
@@ -214,6 +232,12 @@ window.addEventListener('online', flushQueue);
 
 let refreshSeq=0;
 async function refresh(){
+  if(relayConn){
+    if(!relayHostOnline){ $('updated').textContent='Relay paired. Waiting for your computer to come online.'; return; }
+    try{ const ack = await relayConn.send('state_request', {}); if(ack.state) show(ack.state); }
+    catch(e){ $('updated').textContent='No answer from your computer yet.'; }
+    return;
+  }
   if(!cfg.topic) return; const seq=++refreshSeq;
   if(!last){$('headline').textContent='Asking your Mac…'; $('sub').textContent='Waiting for battery, lid and agent apps.';} $('updated').textContent='Checking now…'+(last?' Showing last known status.':'');
   const since = Math.floor(Date.now()/1000) - (publicNtfy()?180:1);
@@ -276,6 +300,90 @@ function show(s){
   $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) + ' · Reeisawake ' + s.version;
 }
 
+// --- Relay transport: sealed envelopes, host ack or honest failure ---
+const relayQueueKey = 'relay-queue';
+function relayQueueLoad(){ try{ const q=JSON.parse(store.get(relayQueueKey)||'[]'); return Array.isArray(q)?q.filter(x=>x&&Date.now()-x.at<QUEUE_TTL):[]; }catch(e){ return []; } }
+function relayQueueSave(q){ store.set(relayQueueKey, JSON.stringify(q.slice(-20))); }
+async function relayFlushQueue(){
+  if(!relayConn || !relayHostOnline) return;
+  let q = relayQueueLoad();
+  while(q.length){
+    try{ await relayConn.send(q[0].type, q[0].body); q.shift(); relayQueueSave(q); }
+    catch(e){ break; }
+  }
+}
+function cmdToRelay(cmd){
+  const parts = cmd.trim().split(/\s+/);
+  const name = parts[0].replace(/^\//,'');
+  if(name==='allow'||name==='deny') return {type:name, body:{request_id:'latest', ...(parts[1]?{code:parts[1]}:{})}};
+  if(name==='panic') return {type:'command', body:{name:'panic'}};
+  if(name==='stay') return {type:'command', body:{name:'stay', ...(parts[1]?{arg:Number(parts[1])}:{})}};
+  if(name==='screen') return {type:'command', body:{name:'screen', arg:parts[1]}};
+  if(['status','ready','score','story','stopstay','sleep','lock','pause','resume','away','back','report','audit','schedule'].includes(name))
+    return {type:'command', body:{name}};
+  return null;
+}
+async function relaySendCmd(cmd){
+  const mapped = cmdToRelay(cmd);
+  if(!mapped){ toast('That command is not available in Remote.'); return false; }
+  const sens = sensitive(cmd) || ['/lock','/sleep'].some(x=>cmd.startsWith(x));
+  if(!relayHostOnline){
+    if(sens){ diag('Computer offline','Your computer is asleep, off or offline, so this was not sent and not queued. Wake it first, or use Telegram @ReeAwakeBot.'); toast('Not sent: computer offline.'); return false; }
+    const q = relayQueueLoad();
+    if(!q.some(x=>x.type===mapped.type && JSON.stringify(x.body)===JSON.stringify(mapped.body))){ q.push({...mapped, at:Date.now()}); relayQueueSave(q); }
+    toast('Computer offline. Queued for 5 minutes.'); return false;
+  }
+  try{
+    const ack = await relayConn.send(mapped.type, mapped.body);
+    if(ack.ok){ toast(ack.text ? ack.text.slice(0,150) : 'Done'); return true; }
+    const why = {panic:'Panic mode is on. Turn it off at the computer.', mfa:'This one needs your 6-digit code.', mfa_locked:'Too many wrong codes. Allowing is locked for 30 minutes.', nothing_waiting:'Nothing is waiting for an answer.'}[ack.reason] || 'The computer refused that.';
+    diag('Not done', why); toast(why); return false;
+  }catch(e){
+    const why = e.message==='host_offline' ? 'Your computer is offline, so nothing was sent.' : 'No answer from your computer. It may have gone to sleep. Nothing was confirmed.';
+    diag('Not confirmed', why+' Use Telegram @ReeAwakeBot as fallback.'); toast(why); return false;
+  }
+}
+function startRelay(){
+  if(!relayCfg.secret || !relayCfg.urls.length) return;
+  let secret;
+  try{ secret = b64uDec(relayCfg.secret); if(secret.length!==32) throw new Error('bad'); }
+  catch(e){ $('relayStatus').textContent = 'Relay: pairing link looks wrong. Pair again on the computer.'; return; }
+  relayConn = new RelayConnection({
+    secret, urls: relayCfg.urls, store,
+    onState: (state)=>{ if(state) show(state); },
+    onAlert: (a)=>{ toast((a.title||'Reeisawake')+': '+(a.message||'')); refresh(); },
+    onPresence: (online)=>{
+      relayHostOnline = online;
+      document.querySelectorAll('[data-agent]').forEach(b=>{ b.disabled = !online; });
+      $('relayStatus').textContent = online
+        ? 'Relay: connected, your computer is online. Buttons, approvals and reopen work here.'
+        : 'Relay: paired, but your computer is offline or asleep. Sensitive commands are not queued.';
+      if(online) relayFlushQueue();
+    },
+    onStatus: (st)=>{
+      if(st==='pairing-revoked') $('relayStatus').textContent = 'Relay: this pairing was revoked on the computer. Pair again to use Remote.';
+      else if(st.startsWith('relay-error')) $('relayStatus').textContent = 'Relay problem ('+st.slice(12)+'). Telegram @ReeAwakeBot still works.';
+    },
+  });
+  relayConn.start().catch(()=>{ $('relayStatus').textContent='Relay: could not start. Telegram @ReeAwakeBot still works.'; });
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+document.querySelectorAll('[data-agent]').forEach(b=>b.addEventListener('click', async()=>{
+  const agent = b.dataset.agent;
+  if(!relayConn || !relayHostOnline){ toast('Computer offline or relay not paired. Nothing was sent.'); return; }
+  b.disabled = true;
+  try{
+    const ack = await relayConn.send('open_agent', {agent});
+    const label = {claude:'Claude',codex:'ChatGPT (Codex)',grok:'Grok Build',muse:'Muse'}[agent];
+    if(ack.result==='opened') toast('Opened '+label+' on your computer.');
+    else if(ack.result==='already_open') toast(label+' is already open.');
+    else if(ack.result==='not_installed') toast(label+' is not installed or not verified on that computer.');
+    else toast('Could not open '+label+(ack.reason==='panic' ? ': panic mode is on.' : ack.reason==='rate_limited' ? ': too many tries this hour.' : '.'));
+  }catch(e){
+    toast(e.message==='host_offline' ? 'Computer offline. Nothing was sent or queued.' : 'No answer from your computer. Nothing was confirmed.');
+  }finally{ b.disabled = !relayHostOnline; }
+}));
+
 document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('click', async()=>{
   let cmd = b.dataset.cmd;
   if(cmd === '/panic' && !confirm('Panic mode denies every waiting request, locks the screen and puts the Mac to sleep. Phone approvals stay blocked until you turn it off at the Mac. Continue?')) return;
@@ -290,6 +398,13 @@ $('setupBtn').addEventListener('click', ()=>{ $('topic').value=cfg.topic; $('ser
 $('cancel').addEventListener('click', ()=>$('setup').close());
 $('save').addEventListener('click', ()=>{
   let tp = $('topic').value.trim(), sv = $('server').value.trim()||'https://ntfy.sh';
+  const hi0 = tp.indexOf('#');
+  if(hi0 >= 0){ const h = new URLSearchParams(tp.slice(hi0+1));
+    if(h.get('r') && h.getAll('relay').length){
+      relayCfg = {secret: h.get('r'), urls: h.getAll('relay')};
+      store.set('relay-secret', relayCfg.secret); store.set('relay-urls', JSON.stringify(relayCfg.urls)); store.set('relay-state','{}');
+      $('setup').close(); toast('Relay pairing saved'); startRelay(); return;
+    } }
   const hi = tp.indexOf('#'); if (hi >= 0) { const h = new URLSearchParams(tp.slice(hi+1)); tp = h.get('t') || tp; if (h.get('s')) sv = h.get('s'); }
   if (!okTopic(tp)) { toast('That topic or link looks wrong'); return; }
   if (!okServer(sv)) { toast('Server must start with https://'); return; }
@@ -297,8 +412,8 @@ $('save').addEventListener('click', ()=>{
   Object.entries(cfg).forEach(([k,v])=>store.set(k,v));
   $('setup').close(); toast('Saved'); refresh();
 });
-saveQueue(); if(!cfg.topic){ $('setup').showModal(); } else { flushQueue(); refresh(); }
-document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && cfg.topic) refresh(); });
+saveQueue(); startRelay(); {const h=new URLSearchParams(location.hash.slice(1)); if(h.get('answer')){ toast('Tap Allow or Deny below to answer.'); try{history.replaceState(null,'',location.pathname)}catch(e){} }} if(!cfg.topic && !relayConn){ $('setup').showModal(); } else if(cfg.topic && !relayConn) { flushQueue(); refresh(); }
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && (cfg.topic || relayConn)) refresh(); });
 }
 </script>
 </body>

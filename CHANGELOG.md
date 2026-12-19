@@ -8,6 +8,8 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 ## Unreleased
 
+- **Relay Remote and reopen-agent (code ready, not live, not released).** Signed and encrypted relay protocol with a standard-library WebSocket client in the daemon, Cloudflare Workers/Durable Objects and self-host relay servers in `relay/`, Remote pairing, controls, approvals and Open Claude/Codex/Grok/Muse buttons, and Telegram `/open claude|codex|grok|muse` with a fixed host allowlist. Off by default with no default relay address, so current behaviour is unchanged. No public relay is deployed yet; Web Push wake is phase 2 and Telegram stays the fallback. Windows reopen only verifies Claude today; Linux reopen is planned.
+
 - **Remote wording.** README, site, guide, Remote, writeup and threat model now explain in plain words what changed on 16 Dec 2026, that Remote is status only on free ntfy.sh, that Telegram carries controls today, that Remote buttons send through a self-hosted ntfy server, and that a federated signed and encrypted relay is planned and being prototyped, not live in 1.0.13.
 
 ## 1.0.13 - 2026-12-20

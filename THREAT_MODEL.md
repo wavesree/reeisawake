@@ -62,14 +62,15 @@ A **threat model** lists what we protect, who could attack it, how, and what sto
 - **Data minimisation.** Code and prompts never leave the Mac. Notifications are short and redacted.
 - **No extra dependencies.** It uses only the Python standard library, so there are fewer third-party packages that could be attacked (this is called a *smaller supply-chain attack surface*).
 
-## 5. Remote today and the planned relay
+## 5. Remote today and the relay (code ready, not live)
 
 Since 16 Dec 2026 free ntfy.sh blocks publishing from web pages. In version 1.0.13 the Remote web page therefore shows live status only on free ntfy.sh, because the host sends status out every minute and Remote reads it. Controls and approvals today go through Telegram, or through a self-hosted ntfy server where the Remote buttons can send. Example: tapping Sleep in Remote on free ntfy.sh cannot reach the Mac, and waiting will not fix it. Tapping Sleep in Telegram can.
 
-A federated, signed and encrypted relay is planned and being prototyped. It is not live in 1.0.13. Plain picture: a post office with many branches carries sealed, signed letters. A branch can pass a letter on, but it cannot read it or fake the signature. If one branch is busy or closed, another can carry the letter. When it ships, this threat model must be updated before anyone relies on it: a relay would still see timing, sizes, IP addresses and that a pair is active, even though it could not read or forge commands. Free public relays have limits, so service may degrade honestly at busy times instead of becoming a bill. Mac is the tested host, Windows is experimental until a real Windows machine test, and a Linux host is part of the planned design, not a 1.0.13 promise.
+A federated, signed and encrypted relay is implemented in this repo (daemon WebSocket client, Remote client, Cloudflare and self-host relay code in `relay/`, protocol in `docs/relay-protocol.md`). It is off by default, ships with no default relay address, is not in 1.0.13, and no public relay is deployed yet. Plain picture: a post office with many branches carries sealed, signed letters. A branch can pass a letter on, but it cannot read it or fake the signature. If one branch is busy or closed, another can carry the letter. A relay still sees room ID, timing, padded sizes, IP addresses, queue class, expiry and that a pair is active, even though it cannot read or forge commands. Envelopes are ChaCha20 plus HMAC-SHA256 encrypt-then-MAC with per-direction keys, persisted counters and seen IDs, exact body shapes, sensitive commands live-only for 60 seconds, and panic blocks approvals and reopen. Reopen-agent only launches four fixed known apps after a bundle identity check on Mac; extra fields, paths and arguments from the phone reject the whole command. The scoped relay-auth key shown to a relay can join or spam one room but cannot read or forge. Sovereign mode blocks relay unless the user marks the server as their own. Free public relays have limits, so service may degrade honestly at busy times instead of becoming a bill. Mac is the tested host, Windows is experimental until a real Windows machine test, and a Linux host is part of the planned design, not a 1.0.13 promise.
 
 ## 6. Ideas for later
 
 - Sign the audit fingerprint with a key stored in the Secure Enclave
-- Ship the planned federated signed and encrypted relay, with this threat model updated first
+- Deploy a public free relay only after device tests, and keep this threat model current
+- Host-direct Web Push wake (phase 2); Telegram is the fallback until then
 - Use Claude Code's sandbox mode as a second layer

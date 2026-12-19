@@ -23,6 +23,7 @@ except ImportError:          # Windows
     fcntl = None
     import msvcrt
 import hashlib
+import hmac
 import io
 import json
 import os
@@ -30,6 +31,8 @@ import re
 import secrets
 import signal
 import socket
+import ssl
+import struct
 import subprocess
 import sys
 import threading
@@ -128,6 +131,8 @@ DEFAULT_CONFIG = {
     "disabled_rules": [],           # built-in rule ids to switch off, e.g. ["sudo"]
     "weekly_report": True,          # send the weekly PDF security report to your phone
     "source_dir": "",               # the downloaded reeisawake folder, used by "update"
+    "open_agent_enabled": True,     # phone may reopen Claude/Codex/Grok/Muse apps (fixed allowlist)
+    "relay": {"enabled": False, "urls": [], "pairings": [], "own_server": False},  # relay Remote, off by default
     "ntfy": {"enabled": False, "server": "https://ntfy.sh", "topic": "", "token": ""},
     "telegram": {"enabled": False, "bot_token": "", "chat_id": "", "user_id": ""},
 }
@@ -283,7 +288,7 @@ DANGER_RULES = [
     ("reeisawake-tamper",
      r"\.reeisawake(?:/(?!bin/reeisawake\b)|(?=$|[\s'\";&|)]))|\bREEISAWAKE_HOME\b"
      r"|\breeisawake(?:\.cmd)?\s+(?:allow|deny|unpanic|config|mfa|honeytoken|remove-hooks|setup-hooks|release|pause"
-     r"|sovereign|claude-app|agent-apps|trust-network|networks|integrity|setup|init|setup-mcp|pair|remote)\b"
+     r"|sovereign|claude-app|agent-apps|relay|trust-network|networks|integrity|setup|init|setup-mcp|pair|remote)\b"
      r"|\bdev\.reeisawake\.|\b(?:pkill|killall|kill)\b[^;&|]*(?i:reeisawake)|\blaunchctl\s+(?:bootout|unload|remove|disable|kill)\b"
      r"|\.claude/settings(?:\.local)?\.json|(?:^|[/\s'\"])\.mcp\.json\b|\.grok/(?:settings|hooks|config\.toml)|claude_desktop_config\.json"
      r"|\.codex/(?:hooks\.json|config\.toml|requirements\.toml)|\bCODEX_HOME\s*=|\bGROK_HOME\s*=|\bGROK_CLAUDE_HOOKS_ENABLED\b"
@@ -674,6 +679,11 @@ def notify(cfg, title, message, priority=3, tags=None, approval_id=None):
             sent = True
         except Exception as e:  # network problems must never break the agent
             log("ntfy send failed: %s" % e)
+    try:
+        if relay_alert(title, message, approval_id):
+            sent = True
+    except Exception:
+        pass
     t = cfg["telegram"]
     if t["enabled"] and t["bot_token"] and t["chat_id"] and channel_allowed(cfg, "telegram"):
         try:
@@ -1315,7 +1325,7 @@ HELP = ("Reeisawake commands:\n/ready - can your agents (Claude, Codex, Grok, Mu
         "/status - what is running\n/pause - let the Mac sleep normally\n"
         "/resume - keep working again\n/sleep - put the Mac to sleep now\n"
         "/away - send approvals to the phone even with the lid open\n/back - stop forcing away mode\n"
-        "/report - today's summary\n/audit - check the audit log is untouched")
+        "/report - today's summary\n/audit - check the audit log is untouched\n/open claude|codex|grok|muse - reopen that agent app on this computer")
 
 
 def status_text(cfg):
@@ -1395,6 +1405,11 @@ def handle_command(cfg, text, via="phone"):
         if verdict == "allow" and lockdown_active():
             return "🚨 Panic mode is on, so nothing can be allowed from the phone."
         return "Nothing to answer: no request is waiting, or more than one is (then use the buttons)."
+    if cmd == "/open":
+        parts = text.split()
+        if len(parts) != 2:
+            return open_agent_text("", via=via)
+        return open_agent_text(parts[1].lower(), via=via)
     if cmd == "/panic":
         return panic(via)
     if cmd == "/score":
@@ -1575,7 +1590,8 @@ TG_COMMANDS = [("ready", "Can my agents reach the Mac? Claude, Codex, Grok, Muse
                ("allow", "Approve the latest request"), ("deny", "Deny the latest request"),
                ("pause", "Let the Mac sleep normally"), ("resume", "Undo pause"),
                ("away", "Send approvals here even with lid open"), ("back", "Stop away mode"),
-               ("report", "Today's summary"), ("audit", "Check the audit log")]
+               ("report", "Today's summary"), ("audit", "Check the audit log"),
+               ("open", "Reopen an agent app: /open claude, codex, grok or muse")]
 
 
 def tg_set_commands(cfg):
@@ -1842,6 +1858,10 @@ def state_dict(cfg):
         "claude_app_autorestart": cfg.get("claude_app_autorestart", True),
         "wifi_watch": cfg.get("wifi_watch", True), "battery_warn": cfg.get("battery_warn", 25),
         "phone": channels_enabled(cfg),
+        "relay": {"enabled": relay_config(cfg)["enabled"],
+                  "configured": bool(relay_config(cfg)["urls"]),
+                  "pairings": len(relay_config(cfg)["pairings"]),
+                  "connected": bool(_relay_sessions)},
         "ready": None, "online": None,
         "battery_eta_minutes": battery_eta_minutes(cfg, b),
         "permission": permission_ok(),
@@ -2991,6 +3011,13 @@ def data_flows(cfg):
               "destination": "api.telegram.org", "operator": "Telegram (third party)",
               "location": "outside your control (third-party cloud)", "controlled": False,
               "data": "alert texts (secrets redacted), button answers, the weekly PDF report"},
+             {"id": "relay", "name": "Relay Remote (off by default)",
+              "enabled": bool((cfg.get("relay") or {}).get("enabled") and (cfg.get("relay") or {}).get("urls")),
+              "destination": ", ".join((cfg.get("relay") or {}).get("urls") or []) or "none set (no public relay is live)",
+              "operator": "your own relay server" if (cfg.get("relay") or {}).get("own_server") else "the relay operator you configured",
+              "location": cfg.get("sovereign_location") or "where that relay is hosted",
+              "controlled": bool((cfg.get("relay") or {}).get("own_server")),
+              "data": "sealed signed envelopes the relay cannot read or forge; it sees room ID, timing, sizes and IP addresses"},
              {"id": "updates", "name": "Updates", "enabled": True,
               "destination": "github.com/wavesree/reeisawake (or Homebrew)", "operator": "GitHub (third party)",
               "location": "outside your control (third-party cloud)", "controlled": False,
@@ -3003,7 +3030,7 @@ def data_flows(cfg):
               "operator": "you", "location": "this Mac", "controlled": True,
               "data": "config, sessions, audit log, reports, battery history"}]
     for f in flows:
-        f["blocked_in_sovereign_mode"] = f["id"] in ("telegram",) or (f["id"] == "ntfy" and public_ntfy)
+        f["blocked_in_sovereign_mode"] = f["id"] in ("telegram",) or (f["id"] == "ntfy" and public_ntfy) or (f["id"] == "relay" and not f["controlled"])
     return flows
 
 
@@ -3015,13 +3042,18 @@ def channel_allowed(cfg, channel):
         return False
     if channel == "ntfy":
         return urllib.parse.urlparse(cfg["ntfy"]["server"]).hostname not in ("ntfy.sh", "www.ntfy.sh")
+    if channel == "relay":
+        # Sovereign mode: only a relay the user marked as their own server.
+        r = cfg.get("relay") or {}
+        hosts = [urllib.parse.urlparse(u).hostname for u in (r.get("urls") or [])]
+        return bool(r.get("own_server")) and not any(h in RELAY_PUBLIC_HOSTS for h in hosts)
     return True
 
 
 def sovereignty_findings(cfg):
     out = []
     for f in data_flows(cfg):
-        if f["enabled"] and not f["controlled"] and f["id"] in ("ntfy", "telegram"):
+        if f["enabled"] and not f["controlled"] and f["id"] in ("ntfy", "telegram", "relay"):
             out.append("%s sends %s to %s, which is %s." % (f["name"], f["data"], f["destination"], f["location"]))
     return out
 
@@ -3646,7 +3678,7 @@ def cmd_daemon(_args):
 
     signal.signal(signal.SIGTERM, shutdown)
     signal.signal(signal.SIGINT, shutdown)
-    for fn in (ntfy_listener, telegram_listener, ntfy_state_publisher):
+    for fn in (ntfy_listener, telegram_listener, ntfy_state_publisher, relay_listener):
         threading.Thread(target=fn, args=(stop,), daemon=True).start()
     log("daemon started (v%s)" % VERSION)
     audit("daemon_start", version=VERSION)
@@ -3977,6 +4009,9 @@ def cmd_config(args):
             shown["telegram"]["bot_token"] = "[hidden]"
         if shown["ntfy"]["token"]:
             shown["ntfy"]["token"] = "[hidden]"
+        for pairing in (shown.get("relay") or {}).get("pairings") or []:
+            if pairing.get("secret"):
+                pairing["secret"] = "[hidden]"
         for k in ("secret", "pending"):
             if (shown.get("mfa") or {}).get(k):
                 shown["mfa"][k] = "[hidden]"
@@ -4955,6 +4990,1079 @@ def cmd_agent_apps(args):
     return 0
 
 
+# ---------------------------------------------------------------------------
+# Relay Remote + reopen-agent (phase 1, default OFF)
+#
+# A signed and encrypted relay replaces web publishing through ntfy.sh for
+# users who configure a relay. Nothing here runs unless relay.enabled is on,
+# at least one relay URL is set, and a pairing exists: with no relay
+# configured, behaviour is exactly as before (ntfy status, Telegram controls,
+# self-hosted ntfy buttons). No public relay is shipped or live yet; the
+# relay list below is empty on purpose. Relay addresses a user configures
+# are their choice (their own, a community relay, or a future default).
+# Protocol: docs/relay-protocol.md. The relay routes sealed envelopes by
+# room ID. It cannot read commands and cannot forge them: encryption and
+# tag keys are derived from the pairing secret and never leave the host
+# and the controller. Only a scoped relay-auth key is shown to the relay.
+# ---------------------------------------------------------------------------
+RELAY_DEFAULT_URLS = []          # no default relay is live; never invent one
+RELAY_PUBLIC_HOSTS = ()          # hosts of any future public default relay
+RELAY_MAX_PAIRINGS = 3
+RELAY_MAX_WIRE = 16384
+RELAY_CLOCK_SKEW = 60
+RELAY_SENSITIVE_TYPES = {"allow", "deny", "panic", "unpanic", "lock", "sleep", "open_agent"}
+RELAY_BUCKETS = [256, 512, 1024, 2048, 4096, 8192, 12288]
+OPEN_AGENTS = ("claude", "codex", "grok", "muse")
+# Fixed host-side allowlist. The phone only picks one of these four names;
+# it can never send an app name, path, bundle ID, URL or command.
+OPEN_AGENT_APPS = {
+    "claude": {"label": "Claude", "mac_app": "Claude.app", "open_name": "Claude"},
+    "codex": {"label": "ChatGPT (Codex)", "mac_app": "ChatGPT.app", "open_name": "ChatGPT"},
+    "grok": {"label": "Grok Build", "mac_app": "Grok Build.app", "open_name": "Grok Build"},
+    "muse": {"label": "Muse", "mac_app": "Muse.app", "open_name": "Muse"},
+}
+
+
+def _b64u(raw):
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def _b64u_dec(text):
+    if not isinstance(text, str) or not re.fullmatch(r"[A-Za-z0-9_-]*", text):
+        raise ValueError("bad base64url")
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def relay_hkdf(ikm, info, length=32, salt=b"reeisawake-relay-v1"):
+    """HKDF-SHA256 (RFC 5869)."""
+    prk = hmac.new(salt, ikm, hashlib.sha256).digest()
+    out, block, i = b"", b"", 1
+    while len(out) < length:
+        block = hmac.new(prk, block + info + bytes([i]), hashlib.sha256).digest()
+        out += block
+        i += 1
+    return out[:length]
+
+
+_RELAY_LABELS = {
+    "room": b"reeisawake/v1/room-id",
+    "relay_auth": b"reeisawake/v1/relay-auth",
+    "c2h_enc": b"reeisawake/v1/c2h/enc",
+    "c2h_mac": b"reeisawake/v1/c2h/mac",
+    "h2c_enc": b"reeisawake/v1/h2c/enc",
+    "h2c_mac": b"reeisawake/v1/h2c/mac",
+    "topic": b"reeisawake/v1/fallback-topic",
+}
+
+
+def relay_derive(secret):
+    if not isinstance(secret, (bytes, bytearray)) or len(secret) != 32:
+        raise ValueError("pairing secret must be 32 bytes")
+    keys = {k: relay_hkdf(bytes(secret), v, 16 if k == "room" else 32)
+            for k, v in _RELAY_LABELS.items()}
+    keys["room_id"] = _b64u(keys["room"])   # 128 bits, unguessable
+    return keys
+
+
+def _rotl32(v, c):
+    return ((v << c) & 0xFFFFFFFF) | (v >> (32 - c))
+
+
+def _chacha_qr(x, a, b, c, d):
+    x[a] = (x[a] + x[b]) & 0xFFFFFFFF; x[d] = _rotl32(x[d] ^ x[a], 16)
+    x[c] = (x[c] + x[d]) & 0xFFFFFFFF; x[b] = _rotl32(x[b] ^ x[c], 12)
+    x[a] = (x[a] + x[b]) & 0xFFFFFFFF; x[d] = _rotl32(x[d] ^ x[a], 8)
+    x[c] = (x[c] + x[d]) & 0xFFFFFFFF; x[b] = _rotl32(x[b] ^ x[c], 7)
+
+
+def relay_chacha20(key, nonce, data, counter=1):
+    """ChaCha20 (RFC 8439, 12-byte nonce, counter from 1). Standard library
+    has no ChaCha or AES and WebCrypto has no ChaCha20-Poly1305, so both
+    sides carry this small tested implementation and use built-in
+    HMAC-SHA256 in encrypt-then-MAC order. See docs/relay-protocol.md."""
+    if len(key) != 32 or len(nonce) != 12:
+        raise ValueError("chacha20 key 32 bytes, nonce 12 bytes")
+    consts = struct.unpack("<4I", b"expand 32-byte k")
+    kw = struct.unpack("<8I", key)
+    nw = struct.unpack("<3I", nonce)
+    out = bytearray()
+    for off in range(0, len(data), 64):
+        state = list(consts + kw + (counter & 0xFFFFFFFF,) + nw)
+        work = state[:]
+        for _ in range(10):
+            _chacha_qr(work, 0, 4, 8, 12); _chacha_qr(work, 1, 5, 9, 13)
+            _chacha_qr(work, 2, 6, 10, 14); _chacha_qr(work, 3, 7, 11, 15)
+            _chacha_qr(work, 0, 5, 10, 15); _chacha_qr(work, 1, 6, 11, 12)
+            _chacha_qr(work, 2, 7, 8, 13); _chacha_qr(work, 3, 4, 9, 14)
+        block = struct.pack("<16I", *[((work[i] + state[i]) & 0xFFFFFFFF) for i in range(16)])
+        chunk = data[off:off + 64]
+        out += bytes(a ^ b for a, b in zip(chunk, block))
+        counter += 1
+    return bytes(out)
+
+
+def _relay_header(room, direction, nonce_b64, exp, queue_class):
+    return ("reeisawake-relay/v1|%s|%s|%s|%s|%s"
+            % (room, direction, nonce_b64, exp, queue_class)).encode()
+
+
+def relay_is_sensitive(msg_type, body):
+    return msg_type in RELAY_SENSITIVE_TYPES or bool((body or {}).get("code"))
+
+
+class RelayReject(Exception):
+    """Envelope refused. The code is safe to log; it never carries secrets."""
+
+
+class RelaySender:
+    """Seals envelopes for one direction. The counter is persisted by the
+    caller through on_counter BEFORE the envelope is sent, so a crash can
+    waste a counter but never reuse one."""
+
+    def __init__(self, secret, direction, counter=0, on_counter=None):
+        if direction not in ("c2h", "h2c"):
+            raise ValueError("bad direction")
+        self.keys = relay_derive(secret)
+        self.direction = direction
+        self.counter = int(counter or 0)
+        self.on_counter = on_counter
+
+    def seal(self, msg_type, body, at=None, nonce=None, msg_id=None, ttl=None):
+        at = int(now()) if at is None else int(at)
+        if not isinstance(body, dict):
+            raise ValueError("body must be an object")
+        sensitive = relay_is_sensitive(msg_type, body)
+        queue_class = "live" if sensitive else "queue"
+        ttl = (60 if sensitive else 300) if ttl is None else int(ttl)
+        if sensitive and not 1 <= ttl <= 60:
+            raise ValueError("sensitive ttl must be 1..60")
+        if not sensitive and not 1 <= ttl <= 300:
+            raise ValueError("non-sensitive ttl must be 1..300")
+        self.counter += 1
+        if self.on_counter:
+            self.on_counter(self.counter)
+        nonce = secrets.token_bytes(12) if nonce is None else nonce
+        msg_id = secrets.token_bytes(16) if msg_id is None else msg_id
+        inner = {"type": msg_type, "id": msg_id.hex(), "ctr": self.counter,
+                 "iat": at, "exp": at + ttl, "body": body, "pad": ""}
+        raw = json.dumps(inner, separators=(",", ":"), sort_keys=True).encode()
+        bucket = next((b for b in RELAY_BUCKETS if b >= len(raw)), None)
+        if bucket is None:
+            raise ValueError("message too large")
+        inner["pad"] = "0" * (bucket - len(raw))
+        plain = json.dumps(inner, separators=(",", ":"), sort_keys=True).encode()
+        ct = relay_chacha20(self.keys[self.direction + "_enc"], nonce, plain)
+        nonce_b64 = _b64u(nonce)
+        tag = hmac.new(self.keys[self.direction + "_mac"],
+                       _relay_header(self.keys["room_id"], self.direction, nonce_b64,
+                                     at + ttl, queue_class) + b"." + ct,
+                       hashlib.sha256).digest()
+        wire = {"v": 1, "room": self.keys["room_id"], "dir": self.direction,
+                "nonce": nonce_b64, "exp": at + ttl, "q": queue_class,
+                "ct": _b64u(ct), "tag": _b64u(tag)}
+        if len(json.dumps(wire).encode()) > RELAY_MAX_WIRE:
+            raise ValueError("wire too large")
+        return wire
+
+
+class RelayReceiver:
+    """Opens envelopes for one direction. last_ctr and seen IDs are
+    persisted by the caller through on_state after every accept, so replay
+    stays refused across restarts."""
+
+    def __init__(self, secret, direction, last_ctr=0, seen=None, on_state=None):
+        if direction not in ("c2h", "h2c"):
+            raise ValueError("bad direction")
+        self.keys = relay_derive(secret)
+        self.direction = direction
+        self.last_ctr = int(last_ctr or 0)
+        self.seen = dict(seen or {})
+        self.on_state = on_state
+
+    def open(self, wire, at=None):
+        at = int(now()) if at is None else int(at)
+        try:
+            if not isinstance(wire, dict) or set(wire) != {"v", "room", "dir", "nonce", "exp", "q", "ct", "tag"}:
+                raise RelayReject("malformed")
+            if wire["v"] != 1:
+                raise RelayReject("bad_version")
+            if wire["room"] != self.keys["room_id"]:
+                raise RelayReject("bad_room")
+            if wire["dir"] != self.direction:
+                raise RelayReject("bad_direction")
+            if wire["q"] not in ("live", "queue"):
+                raise RelayReject("bad_queue_class")
+            if not isinstance(wire["exp"], int) or isinstance(wire["exp"], bool):
+                raise RelayReject("malformed")
+            if len(json.dumps(wire).encode()) > RELAY_MAX_WIRE:
+                raise RelayReject("too_large")
+            ct = _b64u_dec(wire["ct"]); tag = _b64u_dec(wire["tag"]); nonce = _b64u_dec(wire["nonce"])
+            if len(nonce) != 12 or len(tag) != 32 or len(ct) not in RELAY_BUCKETS:
+                raise RelayReject("bad_field_len")
+        except RelayReject:
+            raise
+        except Exception:
+            raise RelayReject("malformed")
+        expect = hmac.new(self.keys[self.direction + "_mac"],
+                          _relay_header(wire["room"], wire["dir"], wire["nonce"],
+                                        wire["exp"], wire["q"]) + b"." + ct,
+                          hashlib.sha256).digest()
+        if not hmac.compare_digest(expect, tag):
+            raise RelayReject("bad_tag")   # relay or stranger: cannot forge
+        try:
+            inner = json.loads(relay_chacha20(self.keys[self.direction + "_enc"], nonce, ct))
+        except Exception:
+            raise RelayReject("bad_plaintext")
+        if not isinstance(inner, dict) or set(inner) != {"type", "id", "ctr", "iat", "exp", "body", "pad"}:
+            raise RelayReject("malformed_inner")
+        if not isinstance(inner["type"], str) or not isinstance(inner["body"], dict):
+            raise RelayReject("malformed_inner")
+        if not re.fullmatch(r"[0-9a-f]{32}", str(inner["id"])):
+            raise RelayReject("malformed_inner")
+        if not all(isinstance(inner[k], int) and not isinstance(inner[k], bool)
+                   for k in ("ctr", "iat", "exp")) or inner["ctr"] < 1:
+            raise RelayReject("malformed_inner")
+        if not isinstance(inner["pad"], str) or set(inner["pad"]) - {"0"}:
+            raise RelayReject("malformed_inner")
+        if inner["exp"] != wire["exp"]:
+            raise RelayReject("exp_mismatch")
+        if inner["exp"] <= at:
+            raise RelayReject("expired")
+        if inner["iat"] > at + RELAY_CLOCK_SKEW:
+            raise RelayReject("future_iat")
+        if inner["iat"] < at - 300 - RELAY_CLOCK_SKEW:
+            raise RelayReject("stale_iat")
+        sensitive = relay_is_sensitive(inner["type"], inner["body"])
+        if sensitive and wire["q"] != "live":
+            raise RelayReject("sensitive_must_be_live")
+        if sensitive and inner["exp"] - inner["iat"] > 60:
+            raise RelayReject("sensitive_ttl")
+        if not sensitive and inner["exp"] - inner["iat"] > 300:
+            raise RelayReject("ttl_too_long")
+        if inner["ctr"] <= self.last_ctr:
+            raise RelayReject("counter_replay")
+        if inner["id"] in self.seen:
+            raise RelayReject("id_replay")
+        self.seen = {k: v for k, v in self.seen.items() if isinstance(v, int) and v > at}
+        self.last_ctr = inner["ctr"]
+        self.seen[inner["id"]] = inner["exp"]
+        if self.on_state:
+            self.on_state(self.last_ctr, dict(self.seen))
+        inner.pop("pad", None)
+        return inner
+
+
+# --- relay URLs, failover order, pairing storage ---------------------------
+def relay_url_ok(url):
+    """https relay base URL, no credentials, no query. Plain http is allowed
+    only on loopback, for local self-host testing."""
+    if not isinstance(url, str) or any(c in url for c in " \r\n\t"):
+        return False
+    p = urllib.parse.urlparse(url)
+    if p.username or p.password or p.query or p.fragment or not p.hostname:
+        return False
+    if p.scheme == "https":
+        return True
+    return p.scheme == "http" and p.hostname in ("127.0.0.1", "localhost", "::1")
+
+
+def relay_order(urls, room_id):
+    """Failover order: the configured list rotated by room hash, so pairs
+    spread across relays and each pair has a predictable order. The list
+    itself ships with the app or is set by the user on the host; a relay
+    can never inject new relay addresses (no remote list updates)."""
+    urls = [u.rstrip("/") for u in (urls or []) if relay_url_ok(u)]
+    if not urls:
+        return []
+    start = int(hashlib.sha256(room_id.encode()).hexdigest()[:8], 16) % len(urls)
+    return urls[start:] + urls[:start]
+
+
+def relay_config(cfg):
+    r = cfg.get("relay") or {}
+    return {"enabled": bool(r.get("enabled")), "urls": list(r.get("urls") or []),
+            "pairings": list(r.get("pairings") or []),
+            "own_server": bool(r.get("own_server"))}
+
+
+def relay_active(cfg):
+    """True only when the user turned relay on, set a URL, and paired a
+    controller. Otherwise relay code stays completely idle."""
+    r = relay_config(cfg)
+    return bool(r["enabled"] and relay_order(r["urls"], "x") and r["pairings"]
+                and channel_allowed(cfg, "relay"))
+
+
+def relay_pairing_secret(pairing):
+    try:
+        secret = _b64u_dec((pairing or {}).get("secret") or "")
+    except Exception:
+        return None
+    return secret if len(secret) == 32 else None
+
+
+def _relay_state_path(pairing_id):
+    safe = re.sub(r"[^A-Za-z0-9_-]", "", str(pairing_id))[:64]
+    return os.path.join(STATE, "relay-%s.json" % safe)
+
+
+def relay_load_state(pairing_id):
+    data = read_json(_relay_state_path(pairing_id), {}) or {}
+    return {"send_ctr": int(data.get("send_ctr") or 0),
+            "recv_ctr": int(data.get("recv_ctr") or 0),
+            "seen": data.get("seen") if isinstance(data.get("seen"), dict) else {}}
+
+
+def relay_save_state(pairing_id, state):
+    ensure_dirs()
+    write_json(_relay_state_path(pairing_id), state)
+
+
+# --- WebSocket client, standard library only --------------------------------
+_WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+
+def ws_encode_frame(payload, opcode=1, mask_key=None):
+    """One client frame. Client frames are always masked (RFC 6455)."""
+    if isinstance(payload, str):
+        payload = payload.encode()
+    mask_key = mask_key or secrets.token_bytes(4)
+    header = bytearray([0x80 | opcode])
+    n = len(payload)
+    if n < 126:
+        header.append(0x80 | n)
+    elif n < 65536:
+        header.append(0x80 | 126); header += struct.pack(">H", n)
+    else:
+        header.append(0x80 | 127); header += struct.pack(">Q", n)
+    masked = bytes(c ^ mask_key[i % 4] for i, c in enumerate(payload))
+    return bytes(header) + mask_key + masked
+
+
+class WSClient:
+    """Small RFC 6455 client: TLS, upgrade check, masked send, fragmented
+    receive, ping/pong, close, size caps. Malformed frames raise, they are
+    never acted on."""
+
+    MAX_PAYLOAD = 65536
+
+    def __init__(self, url, timeout=15):
+        p = urllib.parse.urlparse(url)
+        if p.scheme not in ("wss", "ws") or not p.hostname:
+            raise ValueError("bad websocket url")
+        if p.scheme == "ws" and p.hostname not in ("127.0.0.1", "localhost", "::1"):
+            raise ValueError("plain ws only on loopback")
+        self.host, self.port = p.hostname, p.port or (443 if p.scheme == "wss" else 80)
+        self.path = p.path or "/"
+        if p.query:
+            self.path += "?" + p.query
+        self.secure = p.scheme == "wss"
+        self.timeout = timeout
+        self.sock = None
+        self._buf = b""
+        self._frag = None
+        self._send_lock = threading.Lock()
+
+    def connect(self):
+        raw = socket.create_connection((self.host, self.port), timeout=self.timeout)
+        if self.secure:
+            ctx = ssl.create_default_context()
+            raw = ctx.wrap_socket(raw, server_hostname=self.host)
+        self.sock = raw
+        self.sock.settimeout(self.timeout)
+        key = base64.b64encode(secrets.token_bytes(16)).decode()
+        host_hdr = self.host if (self.secure and self.port == 443) or \
+            (not self.secure and self.port == 80) else "%s:%d" % (self.host, self.port)
+        req = ("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\n"
+               "Connection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
+               "Sec-WebSocket-Version: 13\r\n\r\n" % (self.path, host_hdr, key))
+        self.sock.sendall(req.encode())
+        head = b""
+        while b"\r\n\r\n" not in head:
+            chunk = self.sock.recv(4096)
+            if not chunk:
+                raise ConnectionError("relay closed during upgrade")
+            head += chunk
+            if len(head) > 16384:
+                raise ConnectionError("relay upgrade response too large")
+        head, self._buf = head.split(b"\r\n\r\n", 1)
+        lines = head.decode("latin1").split("\r\n")
+        if " 101" not in lines[0]:
+            raise ConnectionError("relay refused upgrade: %s" % lines[0][:80])
+        expect = base64.b64encode(hashlib.sha1((key + _WS_GUID).encode()).digest()).decode()
+        accept = ""
+        for line in lines[1:]:
+            if line.lower().startswith("sec-websocket-accept:"):
+                accept = line.split(":", 1)[1].strip()
+        if not hmac.compare_digest(accept, expect):
+            raise ConnectionError("relay upgrade accept mismatch")
+        return self
+
+    def _read_exact(self, n):
+        while len(self._buf) < n:
+            chunk = self.sock.recv(max(4096, n - len(self._buf)))
+            if not chunk:
+                raise ConnectionError("relay connection closed")
+            self._buf += chunk
+        out, self._buf = self._buf[:n], self._buf[n:]
+        return out
+
+    def send_text(self, text):
+        with self._send_lock:
+            self.sock.sendall(ws_encode_frame(text, opcode=1))
+
+    def send_ping(self):
+        with self._send_lock:
+            self.sock.sendall(ws_encode_frame(b"", opcode=9))
+
+    def _send_pong(self, payload):
+        with self._send_lock:
+            self.sock.sendall(ws_encode_frame(payload, opcode=10))
+
+    def recv_text(self):
+        """Next complete text message, or None on a clean close. Protocol
+        pings are answered here and never reach the caller."""
+        while True:
+            b1, b2 = self._read_exact(2)
+            fin, rsv, opcode = bool(b1 & 0x80), b1 & 0x70, b1 & 0x0F
+            masked, n = bool(b2 & 0x80), b2 & 0x7F
+            if rsv:
+                raise ConnectionError("relay frame with reserved bits")
+            if masked:
+                raise ConnectionError("server frame must not be masked")
+            if n == 126:
+                n = struct.unpack(">H", self._read_exact(2))[0]
+            elif n == 127:
+                n = struct.unpack(">Q", self._read_exact(8))[0]
+            if n > self.MAX_PAYLOAD:
+                raise ConnectionError("relay frame too large")
+            payload = self._read_exact(n) if n else b""
+            if opcode == 9:
+                self._send_pong(payload)
+                continue
+            if opcode == 10:
+                continue
+            if opcode == 8:
+                return None
+            if opcode == 1:
+                if self._frag is not None:
+                    raise ConnectionError("new message inside fragmented message")
+                if fin:
+                    return payload.decode("utf-8")
+                self._frag = bytearray(payload)
+                continue
+            if opcode == 0:
+                if self._frag is None:
+                    raise ConnectionError("continuation without start")
+                self._frag += payload
+                if len(self._frag) > self.MAX_PAYLOAD:
+                    raise ConnectionError("relay message too large")
+                if fin:
+                    out = bytes(self._frag).decode("utf-8")
+                    self._frag = None
+                    return out
+                continue
+            raise ConnectionError("unsupported relay frame opcode %d" % opcode)
+
+    def close(self):
+        try:
+            if self.sock:
+                with self._send_lock:
+                    self.sock.sendall(ws_encode_frame(b"", opcode=8))
+        except OSError:
+            pass
+        try:
+            if self.sock:
+                self.sock.close()
+        except OSError:
+            pass
+        self.sock = None
+
+
+def relay_ws_url(base, room_id):
+    p = urllib.parse.urlparse(base)
+    scheme = "wss" if p.scheme == "https" else "ws"
+    return "%s://%s%s/v1/rooms/%s/ws" % (scheme, p.netloc, p.path.rstrip("/"), room_id)
+
+
+def relay_register_room(base, keys, timeout=10):
+    """Host registers the room before the QR link is shown, so a stranger
+    cannot register it first. Only sha256(relay-auth key) is sent."""
+    url = base.rstrip("/") + "/v1/rooms/" + keys["room_id"] + "/register"
+    verifier = hashlib.sha256(keys["relay_auth"]).hexdigest()
+    if url.startswith("https://"):
+        return http(url, {"verifier": verifier}, timeout=timeout, method="POST")
+    # Loopback self-host test relay only; http() refuses plain http by design.
+    req = urllib.request.Request(url, data=json.dumps({"verifier": verifier}).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode(errors="replace")
+
+
+# --- reopen-agent: fixed allowlist only --------------------------------------
+def _agent_already_open(agent):
+    if agent == "claude":
+        return claude_app_open()
+    return OPEN_AGENT_APPS[agent]["open_name"] in agent_apps_open()
+
+
+def _mac_agent_app_path(agent):
+    """Resolve one fixed app from the two normal app folders and check the
+    bundle really is that app. A fake app with a trusted name somewhere
+    else (Downloads, a mounted image) is never launched."""
+    import plistlib
+    app = OPEN_AGENT_APPS[agent]["mac_app"]
+    for folder in ("/Applications", os.path.join(HOME, "Applications")):
+        path = os.path.join(folder, app)
+        plist_path = os.path.join(path, "Contents", "Info.plist")
+        if not os.path.isdir(path) or not os.path.isfile(plist_path):
+            continue
+        try:
+            with open(plist_path, "rb") as f:
+                info = plistlib.load(f)
+        except Exception:
+            return None, "identity_mismatch"
+        exe = info.get("CFBundleExecutable") or ""
+        bundle_name = info.get("CFBundleName") or info.get("CFBundleDisplayName") or ""
+        expected = OPEN_AGENT_APPS[agent]["open_name"]
+        if exe != expected and bundle_name != expected:
+            return None, "identity_mismatch"
+        if "/" in exe or not os.path.isfile(os.path.join(path, "Contents", "MacOS", exe)):
+            return None, "identity_mismatch"
+        return path, None
+    return None, None
+
+
+def _open_agent_rate_ok(agent, at=None):
+    """Max 3 launches per agent per hour and 6 total per hour, persisted.
+    Already-open answers do not count. Returns True and records the launch,
+    or False when over the limit."""
+    at = now() if at is None else at
+    path = os.path.join(STATE, "open_agent.json")
+    with state_lock():
+        data = read_json(path, {}) or {}
+        events = [e for e in data.get("launches", [])
+                  if isinstance(e, dict) and at - (e.get("at") or 0) < 3600]
+        if len(events) >= 6 or sum(1 for e in events if e.get("agent") == agent) >= 3:
+            write_json(path, {"launches": events})
+            return False
+        events.append({"agent": agent, "at": at})
+        write_json(path, {"launches": events})
+        return True
+
+
+def open_agent(agent, via="relay", msg_id=None):
+    """Open one known agent app on this host. Returns (result, reason):
+    opened, already_open, not_installed, or failed with a fixed reason
+    code. Never a shell string, never a phone-supplied path or argument,
+    never a restart, never an unlock. Panic mode blocks it."""
+    label = OPEN_AGENT_APPS.get(agent, {}).get("label", "agent")
+    id_hash = hashlib.sha256(str(msg_id).encode()).hexdigest()[:16] if msg_id else ""
+    def done(result, reason=None):
+        audit("open_agent", agent=agent, result=result, reason=reason or "",
+              via=via, id_hash=id_hash)
+        return result, reason
+    if agent not in OPEN_AGENTS:
+        return done("failed", "unknown_agent")
+    cfg = load_config()
+    if not cfg.get("open_agent_enabled", True):
+        return done("failed", "disabled")
+    if lockdown_active():
+        return done("failed", "panic")
+    if _agent_already_open(agent):
+        return done("already_open")
+    # Resolve the fixed target first, so not_installed never burns rate limit.
+    mac_path = win_exe = None
+    if IS_MAC:
+        mac_path, err = _mac_agent_app_path(agent)
+        if err:
+            return done("failed", err)
+        if not mac_path:
+            return done("not_installed")
+    elif IS_WINDOWS:
+        if agent != "claude":
+            # Only Claude has a verified fixed install path today. Codex,
+            # Grok and Muse on Windows stay honest not_installed until a
+            # real Windows machine verifies each app identity.
+            return done("not_installed", "unsupported_on_windows")
+        win_exe = os.path.join(os.environ.get("LOCALAPPDATA", ""),
+                               "AnthropicClaude", "claude.exe")
+        if not os.path.isfile(win_exe):
+            return done("not_installed")
+    else:
+        # Linux host support is planned; no verified desktop entries yet.
+        return done("not_installed", "unsupported_platform")
+    if not _open_agent_rate_ok(agent):
+        return done("failed", "rate_limited")
+    try:
+        if IS_MAC:
+            code, _out = run(["/usr/bin/open", "-g", mac_path], timeout=15)
+            if code != 0:
+                return done("failed", "launch_failed")
+        else:
+            subprocess.Popen([win_exe], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return done("failed", "launch_failed")
+    for _ in range(25):           # wait briefly, then tell the truth
+        if _agent_already_open(agent):
+            return done("opened")
+        time.sleep(0.2)
+    return done("failed", "launch_timeout")
+
+
+def open_agent_text(agent, via="telegram"):
+    if agent not in OPEN_AGENTS:
+        return ("Use /open claude, /open codex, /open grok or /open muse. "
+                "Reopen only works for those four known agent apps.")
+    label = OPEN_AGENT_APPS[agent]["label"]
+    result, reason = open_agent(agent, via=via)
+    if result == "opened":
+        return "✅ Opened %s on this computer." % label
+    if result == "already_open":
+        return "✅ %s is already open." % label
+    if result == "not_installed":
+        return ("❌ %s is not installed here, or not verified on this system yet, "
+                "so nothing was opened." % label)
+    why = {"panic": "panic mode is on, so reopen is blocked until you turn it off at the computer",
+           "rate_limited": "too many reopen tries this hour, wait a bit",
+           "disabled": "reopen is switched off in Reeisawake settings",
+           "identity_mismatch": "the app found here did not pass the identity check, so nothing was opened",
+           "launch_timeout": "the app did not start in time"}.get(reason, "it could not be opened")
+    return "❌ Could not open %s: %s." % (label, why)
+
+
+# --- relay command dispatch: exact shapes, nothing free-form ------------------
+RELAY_COMMANDS = {"status", "ready", "score", "story", "stay", "stopstay",
+                  "sleep", "lock", "screen", "pause", "resume", "away",
+                  "back", "report", "audit", "schedule", "panic"}
+RELAY_PANIC_BLOCKED_COMMANDS = {"sleep", "lock", "stay", "resume", "screen",
+                                "away", "pause", "stopstay", "back"}
+
+
+def _exact_body(body, required, optional=()):
+    keys = set(body)
+    return set(required) <= keys <= set(required) | set(optional)
+
+
+def relay_dispatch(cfg, inner, via="relay"):
+    """Act on one verified envelope. Returns the ack body. Every body shape
+    is exact: extra fields reject the whole command, so a path, argument,
+    URL or shell text can never ride along."""
+    msg_type, body = inner.get("type"), inner.get("body") or {}
+    ack = {"ack_id": inner.get("id"), "ok": False}
+    if msg_type == "state_request":
+        if not _exact_body(body, []):
+            ack["reason"] = "bad_body"; return ack
+        ack.update(ok=True, result="state", state=full_state(cfg))
+        return ack
+    if msg_type == "open_agent":
+        if not _exact_body(body, ["agent"]) or body.get("agent") not in OPEN_AGENTS:
+            ack["reason"] = "bad_body"; return ack
+        result, reason = open_agent(body["agent"], via=via, msg_id=inner.get("id"))
+        ack.update(ok=result in ("opened", "already_open"), result=result,
+                   agent=body["agent"])
+        if reason:
+            ack["reason"] = reason
+        return ack
+    if msg_type in ("allow", "deny"):
+        if not _exact_body(body, ["request_id"], ["code"]):
+            ack["reason"] = "bad_body"; return ack
+        rid = body.get("request_id")
+        code = body.get("code")
+        if rid != "latest" and not re.fullmatch(r"[0-9a-f]{8}", str(rid)):
+            ack["reason"] = "bad_body"; return ack
+        if code is not None and not re.fullmatch(r"\d{6}", str(code)):
+            ack["reason"] = "bad_body"; return ack
+        res = submit_answer(rid, msg_type, via, code=str(code) if code else None)
+        if res is True:
+            ack.update(ok=True, result=msg_type)
+        elif res in ("mfa", "mfa_locked"):
+            ack["reason"] = res
+        elif msg_type == "allow" and lockdown_active():
+            ack["reason"] = "panic"
+        else:
+            ack["reason"] = "nothing_waiting"
+        return ack
+    if msg_type == "push_subscription":
+        # Stored for the phase-2 host-direct Web Push doorbell. Sending is
+        # not implemented yet (VAPID signing and payload encryption need a
+        # reviewed pure-Python path); Telegram stays the wake fallback.
+        sub = body.get("subscription") if _exact_body(body, ["subscription"]) else None
+        if not isinstance(sub, dict) or set(sub) != {"endpoint", "keys"} \
+                or not isinstance(sub.get("keys"), dict) \
+                or set(sub["keys"]) != {"p256dh", "auth"} \
+                or not relay_url_ok(sub.get("endpoint") or "") \
+                or len(str(sub["endpoint"])) > 1024 \
+                or not all(isinstance(sub["keys"][k], str) and len(sub["keys"][k]) <= 256
+                           for k in ("p256dh", "auth")):
+            ack["reason"] = "bad_body"; return ack
+        ensure_dirs()
+        write_json(os.path.join(STATE, "push_subscription.json"),
+                   {"endpoint": sub["endpoint"], "keys": sub["keys"], "at": now()})
+        audit("push_subscription_stored", via=via)
+        ack.update(ok=True, result="stored_phase2")
+        return ack
+    if msg_type == "command":
+        if not _exact_body(body, ["name"], ["arg"]):
+            ack["reason"] = "bad_body"; return ack
+        name, arg = body.get("name"), body.get("arg")
+        if name not in RELAY_COMMANDS:
+            ack["reason"] = "unknown_command"; return ack
+        if lockdown_active() and name in RELAY_PANIC_BLOCKED_COMMANDS:
+            ack["reason"] = "panic"; return ack
+        if name == "stay":
+            if arg is not None and not valid_hours(arg):
+                ack["reason"] = "bad_body"; return ack
+            text = "/stay" + (" %s" % arg if arg else "")
+        elif name == "screen":
+            if arg not in ("on", "off"):
+                ack["reason"] = "bad_body"; return ack
+            text = "/screen " + arg
+        else:
+            if arg is not None:
+                ack["reason"] = "bad_body"; return ack
+            text = "/" + name
+        reply = handle_command(cfg, text, via)
+        ack.update(ok=True, result="done", text=redact(reply)[:1500])
+        return ack
+    ack["reason"] = "unknown_type"
+    return ack
+
+
+# --- host relay sessions -------------------------------------------------------
+_relay_sessions = {}            # pairing_id -> RelayHostSession (live only)
+_relay_sessions_lock = threading.Lock()
+
+
+class RelayHostSession:
+    """One pairing, one room, failover across the configured relays."""
+
+    def __init__(self, pairing, urls):
+        self.pairing = pairing
+        self.id = str(pairing.get("id") or "")
+        self.label = str(pairing.get("label") or "phone")[:40]
+        self.secret = relay_pairing_secret(pairing)
+        self.keys = relay_derive(self.secret)
+        self.urls = relay_order(urls, self.keys["room_id"])
+        state = relay_load_state(self.id)
+        self._state = state
+        self._state_lock = threading.Lock()
+        self.sender = RelaySender(self.secret, "h2c", state["send_ctr"],
+                                  on_counter=self._save_send_ctr)
+        self.receiver = RelayReceiver(self.secret, "c2h", state["recv_ctr"],
+                                      state["seen"], on_state=self._save_recv)
+        self.ws = None
+        self.controllers = 0
+        self.connected = False
+        self._rate = []
+        self._send_lock = threading.Lock()
+
+    def _save_send_ctr(self, ctr):
+        with self._state_lock:
+            self._state["send_ctr"] = ctr
+            relay_save_state(self.id, self._state)
+
+    def _save_recv(self, ctr, seen):
+        with self._state_lock:
+            self._state["recv_ctr"] = ctr
+            self._state["seen"] = seen
+            relay_save_state(self.id, self._state)
+
+    def send_envelope(self, msg_type, body):
+        with self._send_lock:
+            if not self.ws or not self.connected:
+                return False
+            wire = self.sender.seal(msg_type, body)
+            self.ws.send_text(json.dumps({"kind": "envelope", "wire": wire}))
+            return True
+
+    def send_state(self, cfg):
+        try:
+            return self.send_envelope("state", {"state": full_state(cfg)})
+        except Exception as e:
+            log("relay state send failed: %s" % type(e).__name__)
+            return False
+
+    def _rate_ok(self):
+        at = now()
+        self._rate = [t for t in self._rate if at - t < 60]
+        if len(self._rate) >= 60:
+            return False
+        self._rate.append(at)
+        return True
+
+    def run_once(self, base, stop):
+        """Register, connect, auth, then serve until the socket drops."""
+        relay_register_room(base, self.keys)
+        ws = WSClient(relay_ws_url(base, self.keys["room_id"])).connect()
+        self.ws = ws
+        try:
+            ws.send_text(json.dumps({"kind": "auth", "room": self.keys["room_id"],
+                                     "role": "host",
+                                     "key": self.keys["relay_auth"].hex()}))
+            ws.sock.settimeout(30)
+            last_ping = last_state = now()
+            while not stop.is_set():
+                try:
+                    text = ws.recv_text()
+                except socket.timeout:
+                    text = ""
+                if text is None:
+                    raise ConnectionError("relay closed the socket")
+                if now() - last_ping >= 240:
+                    ws.send_ping()          # protocol ping only, no app heartbeat
+                    last_ping = now()
+                if not text:
+                    if self.controllers and now() - last_state >= 60:
+                        self.send_state(load_config())
+                        last_state = now()
+                    continue
+                try:
+                    msg = json.loads(text)
+                except ValueError:
+                    continue
+                kind = msg.get("kind") if isinstance(msg, dict) else None
+                if kind == "auth_ok":
+                    self.connected = True
+                    self.controllers = int(msg.get("controllers") or 0)
+                    with _relay_sessions_lock:
+                        _relay_sessions[self.id] = self
+                    log("relay connected (%s)" % self.label)
+                    if self.controllers:
+                        self.send_state(load_config())
+                        last_state = now()
+                elif kind == "presence":
+                    self.controllers = int(msg.get("controllers") or 0)
+                    if self.controllers:
+                        self.send_state(load_config())
+                        last_state = now()
+                elif kind == "envelope":
+                    self._handle_envelope(msg.get("wire"))
+                    last_state = now()
+                elif kind == "room_deleted":
+                    raise ConnectionError("room deleted")
+                elif kind == "error":
+                    log("relay error: %s" % str(msg.get("code"))[:40])
+                    if msg.get("code") in ("bad_auth", "no_room", "host_present"):
+                        raise ConnectionError("relay auth refused")
+                # relay "ack" only means delivered or queued; host acks are
+                # the signed envelopes sent from _handle_envelope.
+        finally:
+            self.connected = False
+            self.controllers = 0
+            with _relay_sessions_lock:
+                if _relay_sessions.get(self.id) is self:
+                    del _relay_sessions[self.id]
+            ws.close()
+            self.ws = None
+
+    def _handle_envelope(self, wire):
+        if not self._rate_ok():
+            audit("relay_reject", reason="rate_limited", pairing=self.label)
+            return
+        try:
+            inner = self.receiver.open(wire)
+        except RelayReject as e:
+            audit("relay_reject", reason=str(e), pairing=self.label)
+            return
+        cfg = load_config()
+        try:
+            ack = relay_dispatch(cfg, inner, via="relay")
+        except Exception as e:
+            log("relay dispatch failed: %s" % type(e).__name__)
+            ack = {"ack_id": inner.get("id"), "ok": False, "reason": "host_error"}
+        audit("relay_command", type=inner.get("type"), ok=bool(ack.get("ok")),
+              pairing=self.label)
+        try:
+            self.send_envelope("ack", ack)
+            if inner.get("type") != "state_request":
+                self.send_state(cfg)
+        except Exception as e:
+            log("relay ack send failed: %s" % type(e).__name__)
+
+
+def relay_alert(title, message, approval_id=None):
+    """Generic doorbell over the relay for connected controllers. Approval
+    detail never rides the relay; Remote shows pending state and the user
+    answers there, in Telegram, or at the host. Returns True if sent."""
+    sent = False
+    with _relay_sessions_lock:
+        sessions = list(_relay_sessions.values())
+    for session in sessions:
+        if not session.controllers:
+            continue
+        try:
+            body = {"title": redact(str(title))[:120],
+                    "message": "Approval needed. Open Remote or Telegram to answer."
+                    if approval_id else redact(str(message))[:300]}
+            if approval_id:
+                body["approval_id"] = str(approval_id)
+            sent = session.send_envelope("alert", body) or sent
+        except Exception:
+            pass
+    return sent
+
+
+def relay_pairing_thread(pairing, urls, stop):
+    secret = relay_pairing_secret(pairing)
+    if not secret:
+        log("relay pairing has a bad secret; skipping (re-pair on the host)")
+        return
+    session = RelayHostSession(pairing, urls)
+    backoff = 5
+    index = 0
+    while not stop.is_set():
+        base = session.urls[index % len(session.urls)]
+        try:
+            session.run_once(base, stop)
+            backoff = 5
+        except Exception as e:
+            # Never log URLs with secrets; relay URLs carry none by design.
+            log("relay connection failed (%s); will retry" % type(e).__name__)
+        index += 1                       # fail over to the next relay
+        wait = min(backoff, 120) * (0.5 + secrets.randbelow(100) / 100.0)
+        backoff = min(backoff * 2, 120)
+        stop.wait(wait)
+
+
+def relay_listener(stop):
+    """Supervisor: starts one thread per pairing while relay is active,
+    stops them when it is turned off. Idle and silent when not configured."""
+    threads = {}
+    while not stop.is_set():
+        cfg = load_config()
+        wanted = {}
+        if relay_active(cfg):
+            r = relay_config(cfg)
+            for pairing in r["pairings"][:RELAY_MAX_PAIRINGS]:
+                pid = str(pairing.get("id") or "")
+                if pid and relay_pairing_secret(pairing):
+                    wanted[pid] = (pairing, tuple(r["urls"]))
+        for pid in list(threads):
+            if pid not in wanted or threads[pid][1] != wanted[pid]:
+                threads[pid][2].set()
+                del threads[pid]
+        for pid, spec in wanted.items():
+            if pid not in threads:
+                pair_stop = threading.Event()
+                t = threading.Thread(target=relay_pairing_thread,
+                                     args=(spec[0], list(spec[1]), pair_stop),
+                                     daemon=True)
+                t.start()
+                threads[pid] = (t, spec, pair_stop)
+        stop.wait(10)
+
+
+# --- relay CLI -----------------------------------------------------------------
+def relay_pairing_link(secret, urls):
+    link = REMOTE_URL + "#r=" + _b64u(secret)
+    for url in urls:
+        link += "&relay=" + urllib.parse.quote(url, safe="")
+    return link
+
+
+def cmd_relay(args):
+    cfg = load_config()
+    r = relay_config(cfg)
+    sub = args[0] if args else "status"
+    if sub == "status":
+        print("Relay Remote: %s" % ("on" if r["enabled"] else "off (default)"))
+        print("Relay addresses: %s" % (", ".join(r["urls"]) or "none set"))
+        print("Paired controllers: %d of %d" % (len(r["pairings"]), RELAY_MAX_PAIRINGS))
+        for p in r["pairings"]:
+            print("  %s  %s" % (p.get("id"), p.get("label") or "phone"))
+        if not r["urls"]:
+            print("No public relay is live yet. Set your own relay address with:\n"
+                  "  reeisawake relay enable https://your-relay.example\n"
+                  "See relay/README.md in the repo to deploy or self-host one.")
+        return 0
+    if sub == "enable":
+        urls = [a.rstrip("/") for a in args[1:] if a != "--own"]
+        if not urls or not all(relay_url_ok(u) for u in urls):
+            print("Use: reeisawake relay enable https://your-relay.example [more addresses] [--own]")
+            print("Addresses must be https with no password in them. --own marks it as your own server for sovereign mode.")
+            return 1
+        r["enabled"], r["urls"] = True, urls
+        r["own_server"] = "--own" in args[1:]
+        cfg["relay"] = r
+        save_config(cfg)
+        audit("relay_enabled", relays=len(urls))
+        print("Relay on with %d address(es). Now pair a phone: reeisawake relay pair" % len(urls))
+        return 0
+    if sub == "disable":
+        r["enabled"] = False
+        cfg["relay"] = r
+        save_config(cfg)
+        audit("relay_disabled")
+        print("Relay off. Telegram and ntfy behaviour is unchanged.")
+        return 0
+    if sub == "pair":
+        if not r["enabled"] or not r["urls"]:
+            print("Set a relay address first: reeisawake relay enable https://your-relay.example")
+            return 1
+        if len(r["pairings"]) >= RELAY_MAX_PAIRINGS:
+            print("Already %d controllers paired. Revoke one first: reeisawake relay revoke <id>"
+                  % RELAY_MAX_PAIRINGS)
+            return 1
+        label = re.sub(r"[^A-Za-z0-9 _-]", "", " ".join(args[1:]))[:40] or "phone"
+        secret = secrets.token_bytes(32)
+        keys = relay_derive(secret)
+        registered = False
+        for base in relay_order(r["urls"], keys["room_id"]):
+            try:
+                relay_register_room(base, keys)
+                registered = True
+                break
+            except Exception:
+                continue
+        pairing = {"id": secrets.token_hex(4), "label": label,
+                   "secret": _b64u(secret), "created": int(now())}
+        r["pairings"].append(pairing)
+        cfg["relay"] = r
+        save_config(cfg)
+        audit("relay_pairing_created", pairing=label)
+        print("Pairing link for %s (keep it secret, it works like a password):\n\n  %s\n"
+              % (label, relay_pairing_link(secret, r["urls"])))
+        print("Open it on the phone, then Add to Home Screen. The secret leaves the address bar at once.")
+        if not registered:
+            print("Note: the relay could not be reached to register the room yet. "
+                  "The daemon retries and registers before connecting.")
+        return 0
+    if sub in ("revoke", "reset"):
+        targets = r["pairings"] if sub == "reset" else \
+            [p for p in r["pairings"] if str(p.get("id")) == (args[1] if len(args) > 1 else "")]
+        if not targets:
+            print("Use: reeisawake relay revoke <id>   (ids: reeisawake relay status)")
+            return 1
+        for p in targets:
+            secret = relay_pairing_secret(p)
+            if secret:
+                keys = relay_derive(secret)
+                for base in relay_order(r["urls"], keys["room_id"]):
+                    try:
+                        ws = WSClient(relay_ws_url(base, keys["room_id"]), timeout=5).connect()
+                        ws.send_text(json.dumps({"kind": "delete_room",
+                                                 "room": keys["room_id"],
+                                                 "key": keys["relay_auth"].hex()}))
+                        ws.close()
+                        break
+                    except Exception:
+                        continue
+            try:
+                os.remove(_relay_state_path(p.get("id")))
+            except OSError:
+                pass
+        r["pairings"] = [p for p in r["pairings"] if p not in targets]
+        cfg["relay"] = r
+        save_config(cfg)
+        audit("relay_pairing_revoked", count=len(targets))
+        print("Revoked %d pairing(s). Old links no longer work." % len(targets))
+        return 0
+    print("Usage: reeisawake relay status | enable <https address...> [--own] | disable | pair [label] | revoke <id> | reset")
+    return 1
+
+
 def cmd_answer(verdict):
     def f(_args):
         print(handle_command(load_config(), "/" + verdict, "mac"))
@@ -4970,7 +6078,7 @@ COMMANDS = {
     "check": cmd_check, "rules": cmd_rules, "shortcut": cmd_shortcut, "menubar": cmd_menubar,
     "weekly-report": cmd_weekly_report, "allow": cmd_answer("allow"), "deny": cmd_answer("deny"),
     "update": cmd_update, "stay": cmd_stay, "lock": cmd_lock, "screen": cmd_screen, "schedule": cmd_schedule,
-    "remote": cmd_remote, "pair": cmd_pair, "permission": cmd_permission, "ready": cmd_ready,
+    "remote": cmd_remote, "pair": cmd_pair, "relay": cmd_relay, "permission": cmd_permission, "ready": cmd_ready,
     "welcome-done": cmd_welcome_done, "panic": cmd_panic, "unpanic": cmd_unpanic,
     "honeytoken": cmd_honeytoken, "mfa": cmd_mfa, "integrity": cmd_integrity,
     "compliance": cmd_compliance, "score": cmd_score, "export": cmd_export, "attack-layer": cmd_attack_layer,
@@ -5017,6 +6125,9 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake doctor            check that everything is set up
   reeisawake setup ntfy        link the ntfy phone app
   reeisawake setup telegram    link a Telegram bot
+  reeisawake relay status      relay Remote (off by default, no public relay yet)
+  reeisawake relay enable <https address>  use your own or a community relay
+  reeisawake relay pair [label]  pair a phone with the relay
   reeisawake test              send a test alert
   reeisawake report            today's summary
   reeisawake weekly-report [--open] [--send] [--days 7]   PDF security report
