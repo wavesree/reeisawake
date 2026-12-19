@@ -6,8 +6,8 @@
 class Reeisawake < Formula
   desc "Keep your Mac awake, lid closed too, so you can use your AI agents from your phone"
   homepage "https://wavesree.github.io/reeisawake/"
-  url "https://github.com/wavesree/reeisawake.git", revision: "5e995d0200006b480f0038f3784579a8dbcf8257"
-  version "1.0.12"
+  url "https://github.com/wavesree/reeisawake.git", revision: "b84258e7fb858989d234b31e439fb94563650e02"
+  version "1.0.13"
   license "MIT"
   head "https://github.com/wavesree/reeisawake.git", branch: "main"
 
