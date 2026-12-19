@@ -40,7 +40,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.8"
+VERSION = "1.0.9"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -4639,6 +4639,10 @@ NEWS_STATE = os.path.join(STATE, "news.json")
 CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
 # Short, plain notes shown once after an update. Newest first. Keep each line short.
 WHATS_NEW = {
+    "1.0.9": [
+        "Remote redesign: every command, contents, pairing help and links",
+        "Status shows battery, lid, agent apps, away mode and last seen",
+    ],
     "1.0.8": [
         "Remote: safer offline queue and Telegram pairing with a Mac code",
         "Ready check covers Claude, Codex, Grok and Muse",

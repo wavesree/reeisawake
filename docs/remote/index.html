@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tI2/wuTLShOXInF/F+OEwdAjGXiAz+iSWFp6MhwUwr0='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zkNYnCgemPKZwMOPbJKE+6XxrprEUyK7xMU9LiEAOso='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reeisawake Remote</title>
@@ -29,6 +29,20 @@ main{max-width:520px;margin:0 auto;display:grid;gap:14px}
 h1,h2{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;margin:0}
 button,input{font:inherit}
 button:focus-visible,input:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+
+.hero{background:linear-gradient(135deg,var(--butter),var(--pink) 55%,var(--blue));border-radius:28px;padding:20px;display:grid;gap:10px}
+.hero p{margin:0;color:var(--mute);font-weight:600}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.1));border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:8px}.links a{display:flex;justify-content:space-between;gap:8px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px;color:var(--ink);text-decoration:none;font-weight:800}
+.links a span{color:var(--mute);font-weight:600;font-size:13px}
+.contents{position:sticky;top:8px;z-index:5;display:flex;gap:8px;overflow-x:auto;padding:8px;background:light-dark(rgba(255,250,240,.92),rgba(28,23,38,.92));border:1px solid var(--line);border-radius:999px;backdrop-filter:blur(8px)}
+.contents a{white-space:nowrap;color:var(--ink);text-decoration:none;font-weight:800;font-size:14px;padding:6px 10px;border-radius:999px;background:var(--card)}
+.group{display:grid;gap:10px}.group h2{font-size:19px}.group p{margin:0}
+.cmds{width:100%;border-collapse:collapse;font-size:14px}.cmds td{padding:8px 6px;border-bottom:1px dashed var(--line);vertical-align:top}.cmds code{font-weight:800;white-space:nowrap}
+.steps{margin:8px 0 0;padding-left:22px;display:grid;gap:6px}
+footer{text-align:center}
+@media(min-width:700px){main{max-width:760px}.links{grid-template-columns:repeat(4,1fr)}.facts{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:380px){.grid{grid-template-columns:1fr}.facts{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -46,6 +60,8 @@ header h1{font-size:22px;flex:1}
   <h1>Reeisawake Remote</h1>
   <button class="icon-btn" id="setupBtn" aria-label="Settings">⚙️</button>
 </header>
+<section class="hero" aria-label="About this remote"><h2>Your Mac, in your pocket 👀</h2><p>Keep it awake lid-closed, answer agent requests, lock or sleep it from anywhere. Works with Claude, Codex, Grok and Muse.</p><div class="chips"><span class="chip">Claude</span><span class="chip">Codex</span><span class="chip">Grok</span><span class="chip">Muse</span><span class="chip">Version 1.0.9</span></div>
+<nav class="links" aria-label="Reeisawake links"><a href="../">Website <span>home</span></a><a href="../guide/">Guide <span>setup steps</span></a><a href="https://github.com/wavesree/reeisawake">GitHub <span>source</span></a><a href="https://t.me/ReeAwakeBot">Telegram <span>open bot</span></a></nav></section>
 
 <style>
 .screen{background:linear-gradient(150deg,var(--pink),var(--blue));border-radius:28px;padding:22px;display:grid;gap:12px;box-shadow:0 14px 30px rgba(60,40,90,.12)}
@@ -63,7 +79,7 @@ header h1{font-size:22px;flex:1}
 .pending{display:none;background:var(--butter);border-radius:16px;padding:12px;gap:10px}
 .pending.on{display:grid}
 </style>
-<nav class="small" aria-label="Contents" style="display:flex;gap:8px;flex-wrap:wrap"><a href="#status">Status</a><a href="#controls">Controls</a><a href="#recentCard">Recent activity</a><a href="#pairingHelp">Pairing help</a></nav>
+<nav class="contents" aria-label="Contents"><a href="#status">Status</a><a href="#controls">Controls</a><a href="#answers">Answers</a><a href="#insights">Insights</a><a href="#commands">All commands</a><a href="#pairingHelp">Pairing</a><a href="#recentCard">Recent</a></nav>
 <section class="screen" id="status" aria-live="polite">
   <div class="face"><div class="emo" id="emo">…</div><div><b id="headline">Not connected yet</b><span id="sub">Tap ⚙️ to link your Mac.</span></div></div>
   <div><div class="bar"><i id="battBar"></i></div><div class="small" id="battText">Battery –</div></div>
@@ -86,19 +102,32 @@ box-shadow:0 6px 0 rgba(43,33,56,.12);transition:transform .08s}
 padding:12px 18px;border-radius:999px;font-weight:700;transition:transform .25s;max-width:90vw;text-align:center}
 #toast.on{transform:translateX(-50%) translateY(0)}
 </style>
-<section class="grid" id="controls" aria-label="Remote buttons">
+<section class="group" id="controls" aria-label="Remote controls"><h2>Controls</h2><p class="small">Tap a button. Your Mac answers here and in Telegram.</p><div class="grid">
   <button class="b butter" data-cmd="/stay">☀️ Stay awake<small>until I stop it</small></button>
   <button class="b butter" data-cmd="/stay 2">☀️ 2 hours<small>then sleeps</small></button>
-  <button class="b plain" data-cmd="/stopstay">Stop staying awake</button>
-  <button class="b blue" data-cmd="/sleep">😴 Sleep now</button>
-  <button class="b pink" data-cmd="/lock">🔒 Lock screen</button>
-  <button class="b mint" id="screenBtn" data-cmd="/screen on">👁 Screen on</button>
-  <button class="b plain" id="pauseBtn" data-cmd="/pause">⏸ Pause</button>
-  <button class="b plain" data-cmd="/report">📋 Report<small>sent as a message</small></button>
+  <button class="b plain" data-cmd="/stopstay">Stop staying awake<small>back to normal</small></button>
+  <button class="b blue" data-cmd="/sleep">😴 Sleep now<small>put the Mac to sleep</small></button>
+  <button class="b pink" data-cmd="/lock">🔒 Lock screen<small>lock it right now</small></button>
+  <button class="b mint" id="screenBtn" data-cmd="/screen on">👁 Screen on<small>keep display awake</small></button>
+  <button class="b plain" id="pauseBtn" data-cmd="/pause">⏸ Pause<small>let it sleep normally</small></button>
   <button class="b mint" data-cmd="/ready">✅ Ready check<small>can your agents reach it?</small></button>
-  <button class="b pink" id="panicBtn" data-cmd="/panic" style="grid-column:1/-1">🚨 Panic<small>deny everything, lock and sleep the Mac</small></button>
-  <button class="b plain wide" id="refresh">🔄 Refresh status</button>
-</section>
+  <button class="b plain wide" id="refresh">🔄 Refresh status<small>battery, lid, agents, last seen</small></button>
+</div></section>
+<section class="group" id="answers" aria-label="Answer requests"><h2>Answers &amp; away mode</h2><div class="grid">
+  <button class="b mint" data-cmd="/allow">✅ Allow<small>approve latest request</small></button>
+  <button class="b pink" data-cmd="/deny">❌ Deny<small>deny latest request</small></button>
+  <button class="b butter" data-cmd="/away">🌙 Away mode<small>approvals to phone, lid open too</small></button>
+  <button class="b plain" data-cmd="/back">🏠 Back<small>stop away mode</small></button>
+  <button class="b pink wide" id="panicBtn" data-cmd="/panic">🚨 Panic<small>deny everything, lock and sleep. Turn off only at the Mac.</small></button>
+</div></section>
+<section class="group" id="insights" aria-label="Reports and insights"><h2>Insights</h2><div class="grid">
+  <button class="b blue" data-cmd="/status">📡 Status<small>what is running</small></button>
+  <button class="b mint" data-cmd="/score">🛡 Security score<small>Mac safety check</small></button>
+  <button class="b butter" data-cmd="/story">📖 Week story<small>this week, short</small></button>
+  <button class="b plain" data-cmd="/schedule">🗓 Schedules<small>stay-awake times</small></button>
+  <button class="b plain" data-cmd="/report">📋 Report<small>today summary message</small></button>
+  <button class="b plain" data-cmd="/audit">🧾 Audit log<small>check it is untouched</small></button>
+</div></section>
 
 <style>
 .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px}
@@ -107,7 +136,8 @@ padding:12px 18px;border-radius:999px;font-weight:700;transition:transform .25s;
 #recent li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding-bottom:5px}
 #recent time{color:var(--mute);white-space:nowrap}
 </style>
-<section class="card" id="pairingHelp"><h2>Pairing help</h2><p class="small">On your Mac open 👀 → Pair phone, scan the QR or copy the link into ⚙️ Settings. Treat the link like a password. Commands that answer requests are never queued offline.</p></section>
+<section class="card" id="commands"><h2>All commands</h2><p class="small">Same commands in Telegram <a href="https://t.me/ReeAwakeBot">@ReeAwakeBot</a>. Tap buttons above, or type these in Telegram.</p><table class="cmds"><tr><td><code>/ready</code></td><td>Can my agents reach the Mac?</td></tr><tr><td><code>/panic</code></td><td>Emergency: deny all, lock, sleep</td></tr><tr><td><code>/score</code></td><td>Mac security score</td></tr><tr><td><code>/story</code></td><td>This week as a short story</td></tr><tr><td><code>/stay</code></td><td>Keep awake, lid closed too. Add hours: /stay 2</td></tr><tr><td><code>/stopstay</code></td><td>Stop staying awake</td></tr><tr><td><code>/sleep</code></td><td>Sleep the Mac now</td></tr><tr><td><code>/status</code></td><td>What is running</td></tr><tr><td><code>/lock</code></td><td>Lock the screen now</td></tr><tr><td><code>/screen on|off</code></td><td>Keep screen on or let it turn off</td></tr><tr><td><code>/schedule</code></td><td>Show schedules</td></tr><tr><td><code>/allow</code></td><td>Approve latest request</td></tr><tr><td><code>/deny</code></td><td>Deny latest request</td></tr><tr><td><code>/pause</code></td><td>Let the Mac sleep normally</td></tr><tr><td><code>/resume</code></td><td>Undo pause</td></tr><tr><td><code>/away</code></td><td>Approvals to phone even with lid open</td></tr><tr><td><code>/back</code></td><td>Stop away mode</td></tr><tr><td><code>/report</code></td><td>Today summary</td></tr><tr><td><code>/audit</code></td><td>Check audit log</td></tr></table></section>
+<section class="card" id="pairingHelp"><h2>Pairing help</h2><ol class="steps"><li>On your Mac open 👀 Reeisawake → <b>Pair phone</b>.</li><li>Scan the QR with your phone camera, or copy the link into ⚙️ Settings here.</li><li>Tap <b>Refresh status</b>. Battery, lid and agent apps should fill in.</li><li>Optional: open <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> for approvals and reports.</li></ol><p class="small">Treat the pairing link like a password. Never share it. Answer commands (/allow, /deny, /panic, MFA codes) are never queued offline. Other commands queue for 5 minutes only.</p></section>
 <section class="card" id="recentCard">
   <h2>Recent activity</h2>
   <ul id="recent"><li><span class="small">Nothing yet.</span></li></ul>
@@ -132,6 +162,7 @@ input{min-height:46px;border-radius:12px;border:2px solid var(--line);padding:0 
 
 <div id="toast" role="status"></div>
 
+<footer class="small">👀 Reeisawake 1.0.9 · <a href="../">Website</a> · <a href="../guide/">Guide</a> · <a href="https://github.com/wavesree/reeisawake">GitHub</a> · <a href="https://t.me/ReeAwakeBot">Telegram</a><br>Free and open source by Reema A A Awad.</footer>
 </main>
 <script>
 {
@@ -214,7 +245,7 @@ function show(s){
   } else rd.hidden = true;
   const facts = [['Lid', s.lid_closed ? 'closed' : 'open'], ['Agent apps', [s.claude_app_open?'Claude':null,...(s.agent_apps_open||[])].filter(Boolean).join(', ')||'closed'],
     ['Stay awake', String(s.stay||'off').replace(/,? until you stop it/,'')], ['Screen on', s.screen_on ? 'yes' : 'no'], ['Heat', s.heat ? 'hot!' : 'fine'],
-    ['Network', s.trusted_networks ? (s.network_trusted ? 'trusted' : 'unknown') : 'any']];
+    ['Away mode', s.away_mode ? 'on' : 'off'], ['Panic', s.lockdown ? 'ON' : 'off'], ['Version', s.version||''], ['Network', s.trusted_networks ? (s.network_trusted ? 'trusted' : 'unknown') : 'any']];
   if (s.schedules && s.schedules.length) facts.push(['Schedule', s.schedule_active ? 'active' : 'not now']);
   $('facts').innerHTML = facts.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
   $('pending').classList.toggle('on', !!s.pending_request);
