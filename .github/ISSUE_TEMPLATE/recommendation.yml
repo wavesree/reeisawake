@@ -19,7 +19,7 @@ body:
     id: role
     attributes:
       label: Who you are (optional)
-      description: For example "Student, Al Ain University" or "Security analyst".
+      description: For example "Cybersecurity student" or "Security analyst".
   - type: dropdown
     id: used
     attributes:
