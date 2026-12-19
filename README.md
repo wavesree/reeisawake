@@ -314,4 +314,4 @@ MIT © Reema A A Awad
 
 ## Security toolkit
 
-Reeisawake is checked with [Reeguard](https://wavesree.github.io/reeisawake/reeguard/), my private security toolkit and attack knowledge base.
+Reeisawake is checked with Reeguard, my private security toolkit and attack knowledge base.
