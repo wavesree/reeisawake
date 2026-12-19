@@ -99,8 +99,41 @@ html{scroll-padding-top:150px}
 .contents-mobile summary::after,.contents-mobile[open] summary::after{content:""!important;color:inherit}.contents-mobile summary::marker{content:""}
 .contents-mobile a{display:block;padding:6px 0;text-decoration:none;color:inherit}
 }
+
+.contents-toggle{position:fixed;left:14px;top:92px;z-index:62;border:2px solid light-dark(#2b2138,#c6bbd4);background:light-dark(#ffffff,#2a2337);color:light-dark(#2b2138,#f6effa);border-radius:999px;padding:8px 14px;font:800 14px "Nunito Sans",system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.16)}
+.contents-toggle:focus-visible,.contents-close:focus-visible{outline:3px solid #7c4dff;outline-offset:2px}
+.contents-close{float:right;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer;padding:2px 4px}
+@media(min-width:1600px){
+ body:not(.contents-closed){padding-left:238px}
+ body:not(.contents-closed) .contents-toggle{display:none}
+ body.contents-closed .contents-side{display:none}
+}
+@media(min-width:1241px) and (max-width:1599px){
+ .contents-side{display:none;top:140px}
+ body.contents-open .contents-side{display:block}
+}
+@media(max-width:1240px){.contents-toggle{display:none}}
 </style>
-<aside class="contents-side" aria-label="Contents"><h2>Contents</h2><a href="../">Home</a><a href="#steps">Set up</a><a href="#selfhost">Self-host ntfy</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><div class="sep"></div><a href="../writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a></aside><details class="contents-mobile"><summary>Contents</summary><a href="../">Home</a><a href="#steps">Set up</a><a href="#selfhost">Self-host ntfy</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><div class="sep"></div><a href="../writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a></details>
+<aside class="contents-side" aria-label="Contents"><h2>Contents</h2><a href="../">Home</a><a href="#steps">Set up</a><a href="#selfhost">Self-host ntfy</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><div class="sep"></div><a href="../writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a></aside>
+<script>
+(()=>{const side=document.querySelector('.contents-side');if(!side)return;side.id='contentsSide';
+const btn=document.createElement('button');btn.className='contents-toggle';btn.type='button';btn.textContent='Contents';btn.setAttribute('aria-controls','contentsSide');
+const close=document.createElement('button');close.className='contents-close';close.type='button';close.textContent='\u00d7';close.setAttribute('aria-label','Close contents');
+side.prepend(close);side.before(btn);
+const wide=()=>matchMedia('(min-width:1600px)').matches;
+let saved=null;try{saved=localStorage.getItem('rw-contents')}catch(e){}
+const apply=()=>{const open=wide()?saved!=='closed':saved==='open';
+ document.body.classList.toggle('contents-closed',wide()&&!open);
+ document.body.classList.toggle('contents-open',!wide()&&open);
+ btn.setAttribute('aria-expanded',String(open));};
+const set=v=>{saved=v;try{localStorage.setItem('rw-contents',v)}catch(e){}apply()};
+btn.addEventListener('click',()=>set((wide()?saved!=='closed':saved==='open')?'closed':'open'));
+close.addEventListener('click',()=>{set('closed');btn.focus()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('contents-open')){set('closed');btn.focus()}});
+side.addEventListener('click',e=>{if(e.target.closest('a')&&!wide())set('closed')});
+matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
+</script>
+<details class="contents-mobile"><summary>Contents</summary><a href="../">Home</a><a href="#steps">Set up</a><a href="#selfhost">Self-host ntfy</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><div class="sep"></div><a href="../writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a></details>
 
 
 <header class="band hero"><div class="wrap">
