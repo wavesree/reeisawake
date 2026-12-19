@@ -247,15 +247,42 @@ powershell -ExecutionPolicy Bypass -File windows\install.ps1</pre></div>
 </div></section>
 
 <section class="band steps" id="selfhost"><div class="wrap">
-  <div class="note"><b>Relay code ready, no public relay live yet.</b> Think of a post office with many branches. Your phone and computer each put messages in sealed, signed letters. A branch passes the letter on, but it cannot read it or fake your signature. If one branch is busy or closed, another branch can carry the letter. The daemon, Remote, Cloudflare relay and self-host relay code are in the repo for Mac and Windows hosts (Linux planned), with iPhone, Android and desktop controllers, off by default with no default relay address. It is not in version 1.0.13 and no public relay is deployed yet, so today use Telegram, or your own ntfy server below. If you self-host a relay and run a version with relay support: <code>reeisawake relay enable https://your-relay</code> then <code>reeisawake relay pair phone</code>, and open the pairing link on your phone. The plan is to keep it free for all users with no paid plan switched on. Free public branches have limits, so at busy times service may slow down, pause new pairings, or ask you to use Telegram or your own server. It will not quietly become a bill. On iPhone, a Home Screen web app notification has no Allow or Deny buttons. You tap it, open Remote, then answer inside. On Android, notification buttons can work. Reopen agent, in the code but not in 1.0.13: if your computer is awake and online but your agent app closed, tap Open Claude, Open Codex, Open Grok, or Open Muse in Remote, or send the same command in Telegram. Example: your Mac is awake at home, Claude closed, you tap Open Claude on your phone, and Reeisawake opens the Claude app on the Mac. If the computer is sleeping, off, or offline, Reeisawake cannot reopen anything until it wakes. Reopen only works for those four known agent apps. It never opens a random app, file, link, or command from the phone. This is not in version 1.0.13.</div>
+<style>
+.relayhead{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.statuspill{display:inline-block;background:var(--butter,#fff1b8);border:2px solid var(--ink,#2b2138);border-radius:999px;padding:7px 14px;font-weight:800;font-size:14px}
+.relaygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:20px 0}
+.relaycard{background:var(--card,#fff);border-radius:20px;padding:20px;border:2px solid transparent}
+.relaycard i{font-style:normal;font-size:28px}
+.relaycard b{display:block;font-family:Fredoka,"Nunito Sans",system-ui,sans-serif;font-size:20px;margin:8px 0 6px}
+.relaycard p{margin:0;color:var(--mute,#6b5f7a)}
+.relaycard ul{margin:8px 0 0;padding-left:18px;color:var(--mute,#6b5f7a)}
+.cmdstrip{background:var(--card,#fff);border-radius:20px;padding:18px 20px;margin:0 0 34px}
+.cmdstrip p{margin:0 0 10px}
+</style>
+<div class="relayhead"><h2 style="margin:0">The relay, in short</h2><span class="statuspill">Code ready &middot; no public relay live yet</span></div>
+<p class="lede">A post office with many branches, carrying sealed, signed letters.</p>
+<div class="relaygrid">
+<div class="relaycard"><i aria-hidden="true">&#9993;</i><b>Sealed and signed</b><p>Your phone and computer seal each message. A branch passes it on. It cannot read it, and it cannot fake your signature.</p></div>
+<div class="relaycard"><i aria-hidden="true">&#128241;</i><b>Today, use Telegram</b><p>Relay is off by default and not in 1.0.13. Controls and approvals work in Telegram today, or with your own ntfy server below.</p></div>
+<div class="relaycard"><i aria-hidden="true">&#128064;</i><b>Reopen your agent</b><p>Computer awake, agent closed? Tap Open Claude, Codex, Grok, or Muse. Sleeping or off computer: nothing can reopen until it wakes.</p></div>
+</div>
+<div class="cmdstrip"><p><b>Self-hosting a relay?</b> With a version that has relay support:</p>
+<div class="term"><button class="copy">Copy</button><pre>reeisawake relay enable https://your-relay
+reeisawake relay pair phone</pre></div>
+<ul>
+<li>Free for all users, no paid plan switched on. It will not quietly become a bill.</li>
+<li>Busy free branches may slow down or pause new pairings. Telegram stays the backup.</li>
+<li>iPhone notifications have no Allow or Deny buttons. Tap, open Remote, answer inside. Android buttons can work.</li>
+<li>Mac and Windows hosts, Linux planned. iPhone, Android, and desktop controllers.</li>
+</ul></div>
 <h2>Want the Remote buttons back? Self-host ntfy (advanced, optional)</h2>
   <p class="lede"><b>Easiest free option: Telegram.</b> Use <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> for controls and approvals. No server, no cost, nothing to maintain. The Remote page still shows your Mac status for free.</p>
-  <p>Self-hosting is only for people who want the Remote web buttons themselves to work. The ntfy server software is free and open source, but it needs a computer that stays on all the time, with a public HTTPS name that your phone and Mac can reach. There is no easy, reliable, completely free public host we can promise you. The honest free routes are:</p>
-  <ul>
-    <li><b>Oracle Cloud Always Free VM.</b> A small Linux server that can stay free if you stay inside the Always Free limits. Signup needs a phone number and, for most people, a credit or debit card for identity checks. Always Free machines only run in the home region you pick at signup, and you cannot change it later. Free capacity is sometimes full, Oracle can change free terms, and idle machines can be reclaimed. Read the <a href="https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm?Highlight=always">Oracle Free Tier page</a> before you sign up, and only pick shapes marked Always Free.</li>
-    <li><b>A computer you already own</b>, like a Raspberry Pi or an old laptop at home. The software is free, but the machine uses electricity, must stay on, and your home internet must let your phone reach it. That usually means opening ports 80 and 443 on your router, which exposes that machine to the internet. Many home connections use CGNAT, which blocks this completely. Only do this if you understand your router.</li>
-    <li><b>A name for your server.</b> Use a domain you own, or a free subdomain such as DuckDNS, and point it at your server. In the steps below, replace <code>ntfy.example.com</code> with your real name everywhere.</li>
-  </ul>
+  <p>Self-hosting is only for people who want the Remote web buttons themselves to work. The software is free. The server is the hard part: it must stay on, with a public HTTPS name your phone and Mac can reach.</p>
+<div class="relaygrid">
+<div class="relaycard"><i aria-hidden="true">&#9729;</i><b>Oracle Always Free</b><p>Free if you stay inside the limits. Signup needs phone and usually a card for identity checks. Home region is fixed, free capacity can be full, idle machines can be reclaimed.</p><p style="margin-top:8px"><a href="https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm?Highlight=always">Read the Free Tier page first</a></p></div>
+<div class="relaycard"><i aria-hidden="true">&#127968;</i><b>Your own machine</b><p>Raspberry Pi or old laptop. Free software, but it uses electricity, must stay on, and your router must let your phone reach it. CGNAT can block this completely.</p></div>
+<div class="relaycard"><i aria-hidden="true">&#127760;</i><b>A name for it</b><p>Your domain, or a free subdomain like DuckDNS. In the steps below, replace <code>ntfy.example.com</code> with your real name everywhere.</p></div>
+</div>
   <p class="warn"><b>Never run a public ntfy server with no password.</b> A fresh ntfy server lets anyone read and send on every topic. Anyone who finds your topic could send commands to your Mac. The steps below turn access control on before the server is used. Keep your topic, pairing link, password and token private, like passwords.</p>
 
   <details><summary>🛠 Advanced: full self-host steps (about 30 to 60 minutes)</summary>
