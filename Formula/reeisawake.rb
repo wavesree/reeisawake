@@ -6,8 +6,8 @@
 class Reeisawake < Formula
   desc "Keep your Mac awake, lid closed too, so you can use Claude from your phone"
   homepage "https://wavesree.github.io/reeisawake/"
-  url "https://github.com/wavesree/reeisawake.git", revision: "22229d6f1bf8be65b37b0977dae3c958348865e2"
-  version "1.0.10"
+  url "https://github.com/wavesree/reeisawake.git", revision: "3dafeb4c677e4d1de231a5297a881d97d15e72a4"
+  version "1.0.11"
   license "MIT"
   head "https://github.com/wavesree/reeisawake.git", branch: "main"
 
