@@ -236,7 +236,7 @@ powershell -ExecutionPolicy Bypass -File windows\install.ps1</pre></div>
     <li>The message under the button says why it failed. "Can't reach host" means your phone has no internet.</li>
   </ol></details>
 
-  <details><summary>📱 Remote says it cannot reach ntfy</summary><p>Check this phone internet/VPN, tap <b>Retry status</b> in the Remote status card, and wake the Mac once with the lid open. Use <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> as the fallback for approvals. Never share your pairing link or topic.</p></details>
+  <details><summary>📱 Remote says it cannot reach ntfy</summary><p>Since 16 Dec 2026 ntfy.sh blocks publishing from web pages, so Remote controls cannot send through ntfy.sh. Status still updates read-only from your Mac. Use <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> for controls and approvals, or host your own ntfy server and set it in Remote settings and on the Mac with <code>reeisawake config ntfy_server https://your-server</code>. Never share your pairing link or topic.</p></details>
   <details><summary>🍎 No Allow and Deny buttons on my iPhone</summary><p>The ntfy iPhone app may not show buttons. Use Telegram instead (<code>reeisawake setup telegram</code>), or set up the Apple Shortcut with <code>reeisawake shortcut</code>. The Shortcut also works on Apple Watch.</p></details>
 
   <details><summary>🤖 Claude doesn't see Reeisawake</summary><ol>
@@ -278,7 +278,7 @@ powershell -ExecutionPolicy Bypass -File windows\install.ps1</pre></div>
   <p class="warn" style="margin-top:20px">Never send anyone your passwords, your ntfy topic, your Telegram token or your phone remote link, not even me. I will never ask for them.</p>
 </div></section>
 
-<footer><div class="wrap">👀 Reeisawake 1.0.12 · MIT licence · © Reema A A Awad · <a href="../">Home</a></div></footer>
+<footer><div class="wrap">👀 Reeisawake 1.0.13 · MIT licence · © Reema A A Awad · <a href="../">Home</a></div></footer>
 
 <script>
 {

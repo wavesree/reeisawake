@@ -40,7 +40,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.12"
+VERSION = "1.0.13"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -1495,6 +1495,25 @@ def _ntfy_message(cfg, n, text):
         send_ntfy(cfg, "Reeisawake", redact(handle_command(cfg, text, "ntfy")), priority=2)
     elif text and not text.startswith("{"):
         send_ntfy(cfg, "Reeisawake", redact(answer_plain(cfg, text, "ntfy")), priority=2)
+
+
+def publish_state(cfg):
+    n = cfg["ntfy"]
+    if not (n["enabled"] and n["topic"] and channel_allowed(cfg, "ntfy")):
+        return
+    http("%s/%s-state" % (n["server"].rstrip("/"), n["topic"]), json.dumps(full_state(cfg)),
+         headers=dict(ntfy_auth(cfg), Title="state"), method="POST")
+
+
+def ntfy_state_publisher(stop):
+    """Publish dashboard state every minute. Subscribing still works on ntfy.sh even
+    though it blocks publishing from web pages, so Remote status stays live read-only."""
+    while not stop.is_set():
+        try:
+            publish_state(load_config())
+        except Exception as e:
+            log("ntfy state publish error: %s" % e)
+        stop.wait(60)
 
 
 def ntfy_listener(stop):
@@ -3627,7 +3646,7 @@ def cmd_daemon(_args):
 
     signal.signal(signal.SIGTERM, shutdown)
     signal.signal(signal.SIGINT, shutdown)
-    for fn in (ntfy_listener, telegram_listener):
+    for fn in (ntfy_listener, telegram_listener, ntfy_state_publisher):
         threading.Thread(target=fn, args=(stop,), daemon=True).start()
     log("daemon started (v%s)" % VERSION)
     audit("daemon_start", version=VERSION)
@@ -4639,6 +4658,10 @@ NEWS_STATE = os.path.join(STATE, "news.json")
 CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
 # Short, plain notes shown once after an update. Newest first. Keep each line short.
 WHATS_NEW = {
+    "1.0.13": [
+        "Menu footer is icons only with tooltips, no cut-off words",
+        "Remote status read-only on ntfy.sh; controls via Telegram or own server",
+    ],
     "1.0.12": [
         "Cleaner menu and Settings, with a pairing code that can be shown again",
         "Remote: compact messages, connection help and Telegram fallback",
