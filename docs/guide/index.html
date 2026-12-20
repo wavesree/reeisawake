@@ -90,10 +90,10 @@ footer{background:var(--deep);color:#d4c8e2;padding:28px max(5vw,16px);font-size
 .contents-side a:hover{opacity:1;text-decoration:underline}
 .contents-side .sep,.contents-mobile .sep{border-top:1px solid light-dark(#eadff0,#3d3450);margin:8px 0}
 .contents-mobile{display:none}
-@media(max-width:1240px){
+@media(max-width:1599px){
 html{scroll-padding-top:150px}
 .contents-side{display:none}
-.contents-mobile{display:block;position:sticky;top:72px;z-index:4;margin:12px 14px 0;background:light-dark(#ffffff,#2a2337);color:light-dark(#2b2138,#f6effa);border:2px solid light-dark(#2b2138,#c6bbd4);border-radius:16px;padding:10px 14px;font:700 15px/1.45 "Nunito Sans",system-ui,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,.16)}
+.contents-mobile{display:block;position:static;z-index:4;margin:12px 14px 0;background:light-dark(#ffffff,#2a2337);color:light-dark(#2b2138,#f6effa);border:2px solid light-dark(#2b2138,#c6bbd4);border-radius:16px;padding:10px 14px;font:700 15px/1.45 "Nunito Sans",system-ui,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,.16)}
 .contents-mobile--top{top:8px}
 .contents-mobile summary{cursor:pointer;color:inherit;min-height:0;display:list-item}
 .contents-mobile summary::after,.contents-mobile[open] summary::after{content:""!important;color:inherit}.contents-mobile summary::marker{content:""}
@@ -108,10 +108,7 @@ html{scroll-padding-top:150px}
  body:not(.contents-closed) .contents-toggle{display:none}
  body.contents-closed .contents-side{display:none}
 }
-@media(min-width:1241px) and (max-width:1599px){
- .contents-side{display:none;top:140px}
- body.contents-open .contents-side{display:block}
-}
+@media(max-width:1599px){.contents-toggle{display:none}}
 @media(max-width:1240px){.contents-toggle{display:none}}
 </style>
 <aside class="contents-side" aria-label="Contents"><h2>Contents</h2><a href="../">Home</a><a href="#steps">Set up</a><a href="#selfhost">Self-host ntfy</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><div class="sep"></div><a href="../writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a></aside>
@@ -131,6 +128,7 @@ btn.addEventListener('click',()=>set((wide()?saved!=='closed':saved==='open')?'c
 close.addEventListener('click',()=>{set('closed');btn.focus()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('contents-open')){set('closed');btn.focus()}});
 side.addEventListener('click',e=>{if(e.target.closest('a')&&!wide())set('closed')});
+const mob=document.querySelector('.contents-mobile');if(mob)mob.addEventListener('click',e=>{if(e.target.closest('a'))mob.removeAttribute('open')});
 matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
 </script>
 <details class="contents-mobile"><summary>Contents</summary><a href="../">Home</a><a href="#steps">Set up</a><a href="#selfhost">Self-host ntfy</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><div class="sep"></div><a href="../writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a></details>

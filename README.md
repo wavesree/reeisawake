@@ -26,7 +26,7 @@ Made by **Reema A A Awad**, cybersecurity engineering student in the UAE · [git
 
 **Relay code ready, no public relay live yet:** a federated relay. Think of a post office with many branches. Your phone and computer each put messages in sealed, signed letters. A branch passes the letter on, but it cannot read it or fake your signature. If one branch is busy or closed, another branch can carry the letter. The daemon, Remote page, Cloudflare relay and self-host relay code are in this repo, off by default, with no default relay address. It is not in version 1.0.13 and no public relay is deployed yet, so do not rely on it today. Self-host steps: [relay/README.md](relay/README.md). Protocol: [docs/relay-protocol.md](docs/relay-protocol.md).
 
-**Reopen agent, in the code but not in 1.0.13: if your computer is awake and online but your agent app closed, tap Open Claude, Open Codex, Open Grok, or Open Muse in Remote, or send the same command in Telegram. Example: your Mac is awake at home, Claude closed, you tap Open Claude on your phone, and Reeisawake opens the Claude app on the Mac. If the computer is sleeping, off, or offline, Reeisawake cannot reopen anything until it wakes. Reopen only works for those four known agent apps. It never opens a random app, file, link, or command from the phone. This is not in version 1.0.13.**
+**Reopen agent, in the code but not in 1.0.13:** if your computer is awake and online but your agent app closed, tap Open Claude, Open Codex, Open Grok, or Open Muse in Remote, or send the same command in Telegram. Example: your Mac is awake at home, Claude closed, you tap Open Claude on your phone, and Reeisawake opens the Claude app on the Mac. If the computer is sleeping, off, or offline, Reeisawake cannot reopen anything until it wakes. Reopen only works for those four known agent apps. It never opens a random app, file, link, or command from the phone. This is not in version 1.0.13.
 
 **Free promise and honest limit:** Reeisawake stays free, and the plan is to keep Remote free for all users with no paid plan switched on. Free public branches have limits, so at busy times service may slow down, pause new pairings, or ask you to use Telegram or your own server. It will not quietly become a bill, and Remote must say clearly if a command did not reach your computer.
 
@@ -330,4 +330,4 @@ MIT © Reema A A Awad
 
 ## Security toolkit
 
-Reeisawake is checked with Reeguard, my private security toolkit and attack knowledge base.
+Reeisawake is checked with Reeguard, my private security toolkit and attack knowledge base. Safe overview: [reeguard.vercel.app](https://reeguard.vercel.app/) (no payloads, no knowledge base; the repo stays private).
