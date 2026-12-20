@@ -4,7 +4,7 @@ BotFather paste pack for @ReeAwakeBot
 Reeisawake keeps your Mac awake with the lid closed and guards your AI agents (Claude, Codex, Grok and Muse). Get phone approvals for risky commands, check if your Mac is reachable, lock or sleep it from anywhere. Free and open source by Reema A A Awad. https://wavesree.github.io/reeisawake/
 
 2) /setabouttext then paste:
-Telegram controls and guard for your Mac and AI agents: Claude, Codex, Grok, Muse. Approvals, ready check, lock, sleep, panic. Remote web page shows status on free ntfy.sh.
+Telegram fallback controls and guard for your Mac and AI agents: Claude, Codex, Grok, Muse. Approvals, ready check, lock, sleep, panic, reopen. Remote works through the free relay.
 
 3) /setcommands then paste:
 ready - Can my agents reach the Mac? Claude, Codex, Grok, Muse
@@ -26,3 +26,4 @@ away - Send approvals here even with lid open
 back - Stop away mode
 report - Today's summary
 audit - Check the audit log
+open - Reopen an agent app: /open claude, codex, grok or muse

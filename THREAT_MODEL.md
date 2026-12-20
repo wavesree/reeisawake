@@ -18,7 +18,7 @@ A **threat model** lists what we protect, who could attack it, how, and what sto
 ## 2. Trust boundaries (where data crosses from one "zone" to another)
 
 ```
- [AI agent] --hook JSON--> [reeisawake hook] --files--> [daemon] --HTTPS--> [ntfy.sh / Telegram] --> [your phone]
+ [AI agent] --hook JSON--> [reeisawake hook] --files--> [daemon] --HTTPS/WSS--> [relay / ntfy.sh / Telegram] --> [your phone]
                                    |                        |
                               audit.log               sudo pmset (root)
 ```
@@ -39,7 +39,7 @@ A **threat model** lists what we protect, who could attack it, how, and what sto
 | T6 | The admin permission is abused to run other root commands | Elevation | The sudoers rule allows exactly `pmset -a disablesleep 0` and `1`, nothing else. It is checked with `visudo` before it's installed. | Malware on your account could keep the Mac awake (annoying, not dangerous). |
 | T7 | Reeisawake crashes while holding the Mac awake → battery drain / heat | Denial of service | Watchdog (every 60 s) restores normal sleep. launchd restarts the service, and on start it releases any old hold. | If both the service and the watchdog are removed by hand, the setting stays. Fix with `reeisawake release`. |
 | T8 | Overheating or a dead battery (Claude app mode / Stay awake can keep the Mac up for hours) | Denial of service | Heat guard (macOS thermal warnings), 10% battery floor, stuck-run release after 60 min. | macOS heat warnings are coarse. Never run it inside a closed bag. |
-| T9 | A notification service is down, so no approvals arrive | Denial of service | Requests time out after 9 min and fall back to the normal terminal prompt. Risky commands are blocked when away. Since 16 Dec 2026 free ntfy.sh also blocks web-page publishing, so Remote is status only there and Telegram or a self-hosted ntfy server carries controls. | The task pauses until you're back. The planned federated relay is not live in 1.0.13. |
+| T9 | A notification service is down, so no approvals arrive | Denial of service | Requests time out after 9 min and fall back to the normal terminal prompt. Risky commands are blocked when away. Since 16 Dec 2026 free ntfy.sh also blocks web-page publishing, so free ntfy.sh is status only. In 1.0.14 Remote controls and approvals go through the free relay by default, with Telegram as fallback. | The task pauses until you're back if the relay and Telegram are both unreachable. Free relay caps fail closed, with no bill. |
 | T10 | Other local users read your config or log | Info disclosure | `~/.reeisawake` is mode 700, and files are 600 (only you can read them). Bot tokens are hidden in `config` output. | An admin on the same Mac can still read them. |
 | T11 | Hook files are changed to remove Reeisawake | Tampering | `reeisawake doctor` shows whether hooks are installed. | Not prevented: the user owns these files. |
 
@@ -62,15 +62,19 @@ A **threat model** lists what we protect, who could attack it, how, and what sto
 - **Data minimisation.** Code and prompts never leave the Mac. Notifications are short and redacted.
 - **No extra dependencies.** It uses only the Python standard library, so there are fewer third-party packages that could be attacked (this is called a *smaller supply-chain attack surface*).
 
-## 5. Remote today and the relay (code ready, not live)
+## 5. Remote and the relay in 1.0.14
 
-Since 16 Dec 2026 free ntfy.sh blocks publishing from web pages. In version 1.0.13 the Remote web page therefore shows live status only on free ntfy.sh, because the host sends status out every minute and Remote reads it. Controls and approvals today go through Telegram, or through a self-hosted ntfy server where the Remote buttons can send. Example: tapping Sleep in Remote on free ntfy.sh cannot reach the Mac, and waiting will not fix it. Tapping Sleep in Telegram can.
+- **Default path.** The free public relay at `https://reeisawake-relay.rreemaaawad.workers.dev` is live for all users. Pair phone QR pairing uses it by default, so Remote controls, approvals and reopen work in Remote.
+- **Your choice wins.** A custom relay you set replaces the default. Sovereign mode blocks the default relay; only a relay marked as your own can run.
+- **What the relay can see.** Room ID, timing, padded sizes, IP addresses, queue class, expiry and that a pair is active. It cannot read envelopes or forge commands. Envelopes are ChaCha20 plus HMAC-SHA256 encrypt-then-MAC, with per-direction keys, persisted counters and seen IDs, exact body shapes, and sensitive commands live-only for 60 seconds. Panic blocks approvals and reopen. The scoped relay-auth key shown to a relay can join or spam one room, but cannot read or forge.
+- **Reopen.** Only four fixed known apps, after a bundle identity check on Mac. Extra fields, paths and arguments from the phone reject the whole command.
+- **Fallbacks and limits.** Telegram is the fallback. Free ntfy.sh is status only since 16 Dec 2026. Free relay limits fail closed: at the cap, service stops or pauses and Remote says so, with no bill. Web Push wake is phase 2. Mac is the tested host, Windows is experimental until a real Windows machine test, and Linux host support is planned.
 
-A federated, signed and encrypted relay is implemented in this repo (daemon WebSocket client, Remote client, Cloudflare and self-host relay code in `relay/`, protocol in `docs/relay-protocol.md`). It is off by default, ships with no default relay address, is not in 1.0.13, and no public relay is deployed yet. Plain picture: a post office with many branches carries sealed, signed letters. A branch can pass a letter on, but it cannot read it or fake the signature. If one branch is busy or closed, another can carry the letter. A relay still sees room ID, timing, padded sizes, IP addresses, queue class, expiry and that a pair is active, even though it cannot read or forge commands. Envelopes are ChaCha20 plus HMAC-SHA256 encrypt-then-MAC with per-direction keys, persisted counters and seen IDs, exact body shapes, sensitive commands live-only for 60 seconds, and panic blocks approvals and reopen. Reopen-agent only launches four fixed known apps after a bundle identity check on Mac; extra fields, paths and arguments from the phone reject the whole command. The scoped relay-auth key shown to a relay can join or spam one room but cannot read or forge. Sovereign mode blocks relay unless the user marks the server as their own. Free public relays have limits, so service may degrade honestly at busy times instead of becoming a bill. Mac is the tested host, Windows is experimental until a real Windows machine test, and a Linux host is part of the planned design, not a 1.0.13 promise.
+Plain picture: a post office carries sealed, signed letters. It can pass a letter on, but it cannot read it or fake the signature.
 
 ## 6. Ideas for later
 
 - Sign the audit fingerprint with a key stored in the Secure Enclave
-- Deploy a public free relay only after device tests, and keep this threat model current
-- Host-direct Web Push wake (phase 2); Telegram is the fallback until then
+- Keep this threat model current as relay use grows
+- Host-direct Web Push wake (phase 2, not in 1.0.14); Telegram is the fallback until then
 - Use Claude Code's sandbox mode as a second layer

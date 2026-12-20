@@ -150,7 +150,7 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
     <div class="ctas">
       <a class="btn main" href="https://github.com/wavesree/reeisawake">⬇ Get it on GitHub</a>
       <a class="btn" href="#how">See how it works</a>
-    </div><p class="small">Status in Remote, controls in Telegram today · Your code never leaves your Mac · MIT licence · Version 1.0.13</p>
+    </div><p class="small">Remote controls through the free relay · Telegram fallback · Your code never leaves your Mac · MIT licence · Version 1.0.14</p>
   </div>
   <svg class="art" viewBox="0 0 560 440" role="img" aria-label="A closed MacBook with a pair of wide-awake cartoon eyes on top, and a phone showing an approval request with Allow and Deny buttons">
     <ellipse cx="270" cy="392" rx="250" ry="26" fill="#2b2138" opacity=".10"/>
@@ -227,7 +227,7 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
 <section class="band phone" id="phone"><div class="wrap split">
   <div>
     <h2>Answer from anywhere</h2>
-    <p class="lede">At the café, in class, or in bed: check on your Mac in Remote, and control it in Telegram today.</p><div class="need" style="margin:0 0 18px"><span>Remote: live status on free ntfy.sh</span><span>Buttons: your own ntfy server</span><span>Relay code ready, not live, not in 1.0.13</span></div><p class="small">Free ntfy.sh has blocked web-page sending since 16 Dec 2026. <a href="#faq">Why, in the FAQ</a>.</p>
+    <p class="lede">At the café, in class, or in bed: check and control your Mac in Remote. Pair phone pairs it through the free relay in 1.0.14.</p><div class="need" style="margin:0 0 18px"><span>Remote: controls, approvals, reopen</span><span>Free relay by default</span><span>Telegram fallback</span><span>Free ntfy.sh: status only</span></div><p class="small">Your own relay wins over the default. Sovereign mode blocks the default relay. <a href="#faq">More in the FAQ</a>.</p>
     <div class="cmds">
       <code>/stay</code><span>Keep the Mac awake until you stop it (<code>/stay 4</code> = 4 hours)</span>
       <code>/sleep</code><span>Put the Mac to sleep right now</span>
@@ -321,7 +321,7 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
   <h2>Small things that keep it reachable</h2>
   <p class="lede">Most of the time you won't notice any of this. That's the point.</p>
   <div class="g4b">
-    <div class="f"><div class="e">📲</div><h3>Phone remote</h3><p>A home-screen status page with a live status card. Buttons send only through your own ntfy server; on free ntfy.sh use Telegram for controls. <code>reeisawake remote</code> sends you your private link.</p></div>
+    <div class="f"><div class="e">📲</div><h3>Phone remote</h3><p>A home-screen page with live status and big buttons. Scan the Pair phone QR code and controls, approvals and reopen work through the free relay.</p></div>
     <div class="f"><div class="e">🔁</div><h3>Claude app reopens</h3><p>If the Claude app closes while you're away, it opens again by itself.</p></div>
     <div class="f"><div class="e">📶</div><h3>Wi-Fi watch</h3><p>Notices when the Mac drops offline, reconnects Wi-Fi, and tells you when it's back.</p></div>
     <div class="f"><div class="e">👁</div><h3>Keep screen on</h3><p>For websites that only work while they're showing on screen. Lid open, screen stays on.</p></div>
@@ -380,7 +380,7 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
     <div class="f"><div class="e">🛡</div><h3>Mac security score</h3><p>FileVault, firewall, SIP, Gatekeeper and screen lock, checked in seconds with exact steps to fix each one.</p></div>
     <div class="f"><div class="e">📋</div><h3>UAE + ISO + NIST mapping</h3><p>24 controls mapped to the UAE IA Standard, Dubai ISR, the UAE PDPL, ISO/IEC 27001:2022 and NIST CSF 2.0.</p></div>
     <div class="f"><div class="e">📡</div><h3>SIEM export</h3><p>The audit log as CEF, LEEF or JSON for Microsoft Sentinel, IBM QRadar or Splunk, plus a MITRE ATT&amp;CK Navigator layer.</p></div>
-    <div class="f"><div class="e">🏛</div><h3>Data sovereignty</h3><p>A data map of every place data goes. Sovereign mode keeps alerts on a server you control, in the UAE if you like.</p></div>
+    <div class="f"><div class="e">🏛</div><h3>Data sovereignty</h3><p>A data map of every place data goes. Sovereign mode blocks the default relay and keeps alerts on a server you control, in the UAE if you like.</p></div>
     <div class="f"><div class="e">🤖</div><h3>Works with the Claude app</h3><p>Ask Claude "is my Mac ready?" or "keep it awake for 2 hours" (MCP). It can never approve its own risky command.</p></div>
     <div class="f"><div class="e">💬</div><h3>Plain English</h3><p>Text "keep it awake for 3 hours" or "lock it" to your bot. No commands to remember.</p></div>
     <div class="f"><div class="e">🪟</div><h3>Windows too (experimental)</h3><p>The same guards on Windows laptops, with a tray icon. Windows is experimental until it is tested on a real Windows machine. No admin rights needed, and the lid setting is put back when it stops.</p></div>
@@ -459,7 +459,7 @@ tr:last-child td{border-bottom:0}td.y{color:#1f9d57;font-weight:800}td.n{color:v
     <tbody>
       <tr><td>Works with the lid closed on battery</td><td class="n">No</td><td class="y">Yes</td></tr>
       <tr><td>Awake only when needed</td><td class="n">No, you set a timer</td><td class="y">Claude app open, Stay awake on, or a task running</td></tr>
-      <tr><td>Phone approvals</td><td class="n">No</td><td class="y">Telegram today; Remote status only on free ntfy.sh</td></tr>
+      <tr><td>Phone approvals</td><td class="n">No</td><td class="y">Remote through the free relay, or Telegram fallback</td></tr>
       <tr><td>Battery floor and heat guard</td><td class="n">No</td><td class="y">Yes</td></tr>
       <tr><td>Risky-command guard (MITRE ATT&amp;CK)</td><td class="n">No</td><td class="y">19 rules</td></tr>
       <tr><td>Tamper-evident audit log</td><td class="n">No</td><td class="y">SHA-256 chain</td></tr>
@@ -479,22 +479,21 @@ details p{color:var(--mute)}
 <section class="band faq" id="faq"><div class="wrap">
   <h2>Questions</h2>
   <details><summary>Is it safe to close the lid while it works?</summary><p>On a desk or a sofa, yes. The heat guard and battery floor protect your Mac. Please don't put a running laptop in a closed bag, though: it needs air.</p></details>
-  <details><summary>Does my code go to any server?</summary><p>No. Your code and prompts stay on your Mac. Only short alert messages go to your phone, and secrets are removed from them first. If you want full control, you can run your own ntfy server.</p></details>
+  <details><summary>Does my code go to any server?</summary><p>No. Your code and prompts stay on your Mac. Only short alert messages go to your phone, and secrets are removed from them first. Remote messages are sealed and signed, so the relay cannot read them. If you want full control, run your own relay or ntfy server.</p></details>
   <details><summary>Won't it drain my battery?</summary><p>It only stays awake when there's a reason, the screen stays off, and it always lets the Mac sleep at 10% battery or if it gets too hot. Plug in if you'll be away for a long time.</p></details>
   <details><summary>Why does the installer need my password?</summary><p>Only macOS administrators can stop lid-close sleep. Reeisawake adds a rule that allows exactly two commands, <code>pmset -a disablesleep 1</code> and <code>0</code>, and nothing else.</p></details>
   <details><summary>Can I wake my Mac from my phone if it's already asleep?</summary><p>No, and no app can: a sleeping Mac turns its Wi-Fi off, so nothing reaches it. The trick is to never let it fall asleep: leave the Claude app open (or turn on Stay awake) before you close the lid, and Reeisawake keeps it reachable.</p></details>
   <details><summary>Does it work with Claude Code?</summary><p>Yes. Claude Code tasks keep running with the lid closed, permission questions come to your phone, and risky commands are checked. Codex, Grok and Muse work too, see AI agents above.</p></details>
   <details><summary>Does it work with Codex, Grok Build and Muse?</summary><p>Yes. Codex (in the ChatGPT app and the terminal) and the Grok Build app get the same risky-command guard through their own hooks, and their tasks keep the Mac awake. The Mac also stays awake while the ChatGPT, Grok Build or Muse app is open, like the Claude app. Muse has no public hook settings file yet, so for Muse: keep the Muse Mac app open, check risky commands with reeisawake check, and use the MCP server (reeisawake mcp) in any MCP client. Run reeisawake setup-hooks muse for the steps.</p></details>
-  <details><summary>Why do Remote buttons not send on free ntfy.sh?</summary><p>On 16 Dec 2026, free ntfy.sh stopped letting web pages send messages through it. Example: you tap Sleep in Remote on your iPhone, and the tap cannot reach your Mac. Waiting will not fix it.</p><ul>
-<li>Remote still shows live status. Your Mac sends it out every minute.</li>
-<li>Controls and Allow or Deny today: Telegram @ReeAwakeBot.</li>
-<li>Your own ntfy server: Remote buttons can send through it. See the <a href="guide/#selfhost">guide</a>.</li>
-<li><b>Relay code ready, no public relay live yet.</b> Sealed, signed letters through many branches. A branch cannot read or fake them.</li>
-<li>Not in 1.0.13. Free plan, no paid plan switched on. Busy branches may slow down. It will not become a bill.</li>
-<li>Mac tested. Windows experimental. Linux planned.</li>
+  <details><summary>How do Remote buttons work in 1.0.14?</summary><p>Scan the <b>Pair phone</b> QR code. It pairs Remote through the free relay, so controls, Allow or Deny approvals, and reopen work in Remote. Messages are sealed and signed: the relay passes them on, but cannot read or fake them.</p><ul>
+<li>Your own relay wins over the default. Sovereign mode blocks the default relay.</li>
+<li>Telegram @ReeAwakeBot stays the fallback.</li>
+<li>Free ntfy.sh is status only since 16 Dec 2026. Your own ntfy server can still carry buttons. See the <a href="guide/#selfhost">guide</a>.</li>
+<li>Free limits fail closed. At the cap, requests stop or pause. No bill starts.</li>
+<li>Web Push wake is phase 2. Mac tested. Windows experimental. Linux planned.</li>
 <li>iPhone notifications have no Allow or Deny buttons. Tap, open Remote, answer inside. Android buttons can work.</li>
 </ul></details>
-<details><summary>I have an iPhone. Which app should I use?</summary><p>Use the Telegram bot: its Allow and Deny buttons work on iPhone. The ntfy iPhone app shows alerts but may not show buttons, so with ntfy, answer with the Apple Shortcut (it works on Apple Watch too). Run <code>reeisawake shortcut</code> to set it up.</p></details>
+<details><summary>I have an iPhone. Which app should I use?</summary><p>Use Remote: scan Pair phone and add it to your Home Screen. Allow, Deny, controls and reopen work there through the free relay. Telegram is the fallback, and the Apple Shortcut works on Apple Watch too. Run <code>reeisawake shortcut</code> to set that up.</p></details>
   <details><summary>What if someone opens my laptop while I'm away?</summary><p>Your phone gets an alert with the time and a short "while you were away" report. In Settings you can make it lock the screen the moment the lid opens, and you can send /lock from your phone at any time.</p></details>
   <details><summary>How do I update it?</summary><p>Click the menu bar icon and choose ⬆️ Update. It downloads the newest version and installs it with no questions, keeping your settings.</p></details>
   <details><summary>How do I remove it?</summary><p>Run <code>./uninstall.sh</code>. It restores normal sleep and removes the hooks, the service and the permission rule.</p></details>
@@ -646,7 +645,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <div class="hcards">
 <div><i aria-hidden="true">&#128737;</i><b>Guard bypass checks</b><span>Can a risky command slip past the 19 guard rules by hiding, splitting, or encoding it? Reeguard tries the tricks first, in private.</span></div>
 <div><i aria-hidden="true">&#128241;</i><b>Approval and pairing</b><span>Approval replay, old links, wrong codes, and pairing mix-ups are tested so only your paired phone can answer.</span></div>
-<div><i aria-hidden="true">&#128274;</i><b>Remote and relay</b><span>Remote buttons, Telegram commands, and the planned relay are checked for forged, repeated, or expired commands.</span></div>
+<div><i aria-hidden="true">&#128274;</i><b>Remote and relay</b><span>Remote buttons, Telegram commands, and the live relay are checked for forged, repeated, or expired commands.</span></div>
 <div><i aria-hidden="true">&#128230;</i><b>Install and updates</b><span>Installer, update path, and downloads are checked so what you run is really Reeisawake, with nothing extra inside.</span></div>
 <div><i aria-hidden="true">&#128203;</i><b>Audit log</b><span>The tamper-evident log is checked for gaps and edits, so a missing or changed entry is easy to spot.</span></div>
 <div><i aria-hidden="true">&#128269;</i><b>Daily intel</b><span>New agent attacks and bypass ideas are reviewed daily, added to Reeguard, then tested against Reeisawake.</span></div>

@@ -8,7 +8,7 @@ body:
       value: |
         Sorry it's not working! First, the [step-by-step guide](https://wavesree.github.io/reeisawake/guide/#fix) has fixes for the most common problems.
         Please **don't** include passwords, tokens, your ntfy topic or your phone remote link. Anyone can read this page.
-        Note: since 16 Dec 2026 Remote buttons cannot send through free ntfy.sh. Remote shows status there, and controls today are in Telegram or through your own ntfy server. A federated relay is planned, not live yet.
+        Note: Remote buttons work through the free relay in 1.0.14. Pair again with Pair phone if your pairing is old. Free ntfy.sh is status only; Telegram is the fallback.
   - type: dropdown
     id: os
     attributes:

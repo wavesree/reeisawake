@@ -221,6 +221,8 @@ class TestRemoteLinkReset(Base):
         R = self.r
         R.cmd_init([])
         old = R.load_config()["ntfy"]["topic"]
+        R.relay_register_room = lambda base, keys, timeout=10: "{}"
+        R._relay_delete_room = lambda pairing, urls: None
         with redirect_stdout(io.StringIO()):
             R.cmd_pair(["--new", "--json"])
         new = R.load_config()["ntfy"]["topic"]

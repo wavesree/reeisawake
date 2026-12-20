@@ -2,11 +2,12 @@
 
 Author: Reema A A Awad
 
-Status: code ready, **no public relay is live yet**. Nothing is deployed.
-Reeisawake 1.0.13 does not include relay support; relay is off by default
-in the code and stays off until a user sets a relay address and pairs a
-phone. Today Remote status is read-only live through free ntfy.sh, and
-controls go through Telegram or a self-hosted ntfy server.
+Status: **live and free for all users in Reeisawake 1.0.14**. The
+public relay is `https://reeisawake-relay.rreemaaawad.workers.dev`.
+Pair phone QR pairing uses it by default, so Remote controls,
+approvals and reopen work in Remote. A custom relay you set wins over
+the default. Sovereign mode blocks the default relay. Telegram stays
+the fallback, and free ntfy.sh is status only.
 
 The relay is a dumb pipe with a small mailbox. Your phone and computer
 send sealed, signed letters. A relay branch passes each letter on, but it
@@ -23,7 +24,7 @@ What is here:
   TLS, and for local testing.
 - `test-vectors.json` shared Python/JavaScript envelope vectors.
 
-## Deploy on Cloudflare Free (exact steps, no card, never paid)
+## Deploy your own on Cloudflare Free (exact steps, no card, never paid)
 
 Workers Free is $0 and needs no credit card to start. Workers Paid is a
 separate $5/month plan: never click upgrade, never add a payment method.
@@ -58,9 +59,13 @@ UTC. It does not become a bill.
 If any screen asks for a card or a paid plan, that is the wrong path.
 Stop, screenshot it, and ask before clicking anything.
 
-## Use a relay (once you run a Reeisawake version with relay support)
+## Use a relay
 
-On the computer:
+Most users need no setup: update to 1.0.14, open **Pair phone**, scan
+the QR code, and Remote is paired through the free default relay.
+
+To use your own relay instead, it wins over the default. On the
+computer:
 
     reeisawake relay enable https://reeisawake-relay.<subdomain>.workers.dev
     reeisawake relay pair phone
@@ -74,8 +79,9 @@ can pair, each with its own secret, so revoking one phone does not revoke
 the others. You can pass several relay addresses to `relay enable`; host
 and phone try them in the same failover order.
 
-Sovereign mode: relay stays blocked unless you mark the server as your
-own: `reeisawake relay enable https://your-relay.example --own`.
+Sovereign mode blocks the default relay. Your own relay can run only
+when you mark it as your own:
+`reeisawake relay enable https://your-relay.example --own`.
 
 ## Self-host the plain relay
 
@@ -92,18 +98,18 @@ auth must only travel over TLS.
 
 ## Limits, honestly
 
-- Free relays have caps. At busy times service may slow down, pause new
-  pairings, or ask you to use Telegram or your own server. It will not
-  quietly become a bill, and Remote says clearly if a command did not
-  reach your computer.
+- Free relays have caps and fail closed at the cap. At busy times
+  service may slow down or pause, and Remote says clearly if a command
+  did not reach your computer. Use Telegram or your own server then.
+  It will not quietly become a bill.
 - A relay sees room ID, IP addresses, connection times, message timing,
   queue class, expiry and padded size. It cannot read commands or fake
   them. Encryption hides content, not that a pair is active.
 - A sleeping, off or offline computer is offline. Sensitive commands
   (allow, deny, panic, lock, sleep, reopen agent) are live-only and are
   never queued.
-- Closed-phone wake (host-direct Web Push) is phase 2. Telegram stays
-  the wake and approval fallback. On iPhone, a Home Screen web app
+- Closed-phone wake (host-direct Web Push) is phase 2, not in 1.0.14.
+  Telegram stays the wake and approval fallback. On iPhone, a Home Screen web app
   notification has no Allow or Deny buttons: tap it, open Remote, answer
   inside. On Android, notification buttons can work.
 - Mac is the tested host. Windows is experimental until a real Windows

@@ -2,12 +2,12 @@
 
 Author: Reema A A Awad
 
-Status: implemented in this repo, **not live as a public service**. No
-public relay is deployed, no default relay address ships in the app, and
-relay support is not in Reeisawake 1.0.13. Relay is off by default; it
-runs only when a user sets a relay address and pairs a controller. Today
-Remote status is read-only live through free ntfy.sh, and controls go
-through Telegram or a self-hosted ntfy server.
+Status: **live in Reeisawake 1.0.14**. The free public relay at
+`https://reeisawake-relay.rreemaaawad.workers.dev` is the default when
+you pair with Pair phone, so Remote controls, approvals and reopen
+work in Remote. A custom relay you set wins over the default.
+Sovereign mode blocks the default relay; only a relay marked as your
+own can run. Telegram stays the fallback. Free ntfy.sh is status only.
 
 Words: host is the computer being controlled (Mac, Windows, Linux
 planned). Controller is the phone or browser. Relay is a dumb pipe with a
@@ -17,7 +17,10 @@ not revoke the others (max 3 controllers).
 
 ## Pairing
 
-1. On the host: `reeisawake relay enable https://<relay>` then
+1. Normal pairing: use **Pair phone** on the host and scan the QR
+   code. It pairs Remote through the default free relay, or through
+   your custom relay if you set one. Manual pairing still works:
+   `reeisawake relay enable https://<relay>` then
    `reeisawake relay pair [label]`.
 2. The host makes a fresh 32-byte secret, registers the room with the
    relay first (only `sha256(relay-auth key)` is sent), then shows a
@@ -135,12 +138,13 @@ The relay list ships with the app or is set by the user on the host; a
 relay can never inject new relay addresses, and there are no remote list
 updates in phase 1. Host and controller rotate the list by room hash, so
 they try relays in the same order, reconnect with backoff and jitter, and
-fail over to the next relay. No default relay address ships yet
-(`RELAY_DEFAULT_URLS` is empty), so nothing connects until a user
-configures one. Free relays fail closed at their caps instead of
+fail over to the next relay. In 1.0.14 the default list holds the free
+public relay above, used when you pair. A custom relay set by the user
+wins over the default. Free relays fail closed at their caps instead of
 billing; Remote says plainly when a command did not reach the host.
-Telegram and self-hosted ntfy remain fallbacks. Sovereign mode blocks
-relay unless the user marks the server as their own (`--own`).
+Telegram stays the fallback, free ntfy.sh is status only, and a
+self-hosted ntfy server can still carry Remote buttons. Sovereign mode
+blocks the default relay and any relay not marked as your own (`--own`).
 
 Metadata honesty: a relay sees room ID, IP addresses, connection times,
 message timing, queue class, expiry and padded size bucket. Encryption
@@ -148,7 +152,7 @@ hides content and command type, not that a pair is active.
 
 ## Web Push (phase 2)
 
-Push is a doorbell, not a control channel. Phase 1 ships the Remote
+Push is a doorbell, not a control channel, and it is not in 1.0.14. Phase 1 ships the Remote
 service worker (generic notification, tap opens Remote; Android action
 buttons, no buttons on iPhone) and stores a controller push subscription
 sent inside the encrypted channel. Host-direct sending with per-pair

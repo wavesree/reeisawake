@@ -160,13 +160,13 @@ reeisawake-setup</pre></div></li>
     <ul>
       <li><b>Your Mac password, once.</b> Only an administrator can stop lid-close sleep. Reeisawake uses it to allow exactly that and nothing else. Nothing is typed on screen while you type it; that's normal.</li>
       <li><b>"Keep the Mac awake while the Claude app is open?"</b> Say yes. This is the main feature.</li>
-      <li><b>Phone alerts.</b> On iPhone, pick <b>Telegram</b> (its Allow and Deny buttons work best). On Android, ntfy or Telegram both work for alerts. For controls and approvals, use Telegram, unless you host your own ntfy server (see Pair your phone).</li>
+      <li><b>Phone alerts.</b> Pair phone pairs Remote for controls and approvals through the free relay. Telegram is a good fallback for alerts and answers on iPhone and Android.</li>
     </ul>
     <p class="tip">You'll know it worked when the 👀 eyes appear at the top right of your screen.</p></li>
   <li><h3>Pair your phone</h3>
-    <p>Click the 👀 eyes → <b>📱 Pair phone</b>. Point your phone's camera at the QR code and open the link. That page shows your Mac status. Your Mac sends its status every minute, so on free ntfy.sh the page is read-only: since 16 Dec 2026 ntfy.sh blocks publishing from web pages, so its buttons cannot send commands through free ntfy.sh. This affects every user. For controls and approvals, use <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a>. The buttons work again if you <a href="#selfhost">host your own ntfy server</a> and set it in Remote settings and on the Mac with <code>reeisawake config ntfy_server https://your-server</code>.</p>
+    <p>Click the 👀 eyes → <b>📱 Pair phone</b>. Point your phone's camera at the QR code and open the link. In 1.0.14 that pairs Remote through the free relay, so status, controls, Allow or Deny approvals, and reopen work there. Your own relay wins if you set one. Sovereign mode blocks the default relay. <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> stays the fallback. Free ntfy.sh is status only.</p>
     <p>On iPhone, tap <b>Share → Add to Home Screen</b> so it opens like an app. You only do this once; you never need to scan again.</p>
-    <p class="warn">Keep the remote link private. Anyone with it can see your Mac status, and can control your Mac if you use your own ntfy server.</p></li>
+    <p class="warn">Keep the pairing link private, like a password. Anyone with it can see your Mac status and control your Mac.</p></li>
   <li><h3>Connect it to the Claude app <span class="tag">optional</span></h3>
     <p>This lets you ask Claude things like "is my Mac ready?" or "keep my Mac awake for 2 hours".</p>
     <ul>
@@ -230,8 +230,8 @@ powershell -ExecutionPolicy Bypass -File windows\install.ps1</pre></div>
   <li><h3>Pair your phone</h3>
     <p>In PowerShell, run this and follow the steps it prints:</p>
     <div class="term"><button class="copy">Copy</button><pre>reeisawake pair</pre></div>
-    <p>The link opens a page that shows your laptop status. On free ntfy.sh it is read-only: since 16 Dec 2026 ntfy.sh blocks publishing from web pages, so its buttons cannot send commands through free ntfy.sh. This affects every user. For controls and approvals, use <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a>. The buttons work again if you <a href="#selfhost">host your own ntfy server</a> and set it in Remote settings and with <code>reeisawake config ntfy_server https://your-server</code>.</p>
-    <p class="warn">Keep the remote link private. Anyone with it can see your laptop status, and can control your laptop if you use your own ntfy server.</p></li>
+    <p>The link opens Remote. In 1.0.14 pairing uses the free relay by default, so status, controls, approvals and reopen work there. Windows is experimental. <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> stays the fallback. Free ntfy.sh is status only.</p>
+    <p class="warn">Keep the pairing link private, like a password. Anyone with it can see your laptop status and control your laptop.</p></li>
   <li><h3>Connect it to the Claude app <span class="tag">optional</span></h3>
     <div class="term"><button class="copy">Copy</button><pre>reeisawake setup-mcp</pre></div>
     <p>Then quit Claude fully (right-click its tray icon → Quit), open it again and ask "is my laptop ready?".</p></li>
@@ -257,25 +257,26 @@ powershell -ExecutionPolicy Bypass -File windows\install.ps1</pre></div>
 .cmdstrip{background:var(--card,#fff);border-radius:20px;padding:18px 20px;margin:0 0 34px}
 .cmdstrip p{margin:0 0 10px}
 </style>
-<div class="relayhead"><h2 style="margin:0">The relay, in short</h2><span class="statuspill">Code ready &middot; no public relay live yet</span></div>
+<div class="relayhead"><h2 style="margin:0">The relay, in short</h2><span class="statuspill">Live in 1.0.14 &middot; free for all users</span></div>
 <p class="lede">A post office with many branches, carrying sealed, signed letters.</p>
 <div class="relaygrid">
 <div class="relaycard"><i aria-hidden="true">&#9993;</i><b>Sealed and signed</b><p>Your phone and computer seal each message. A branch passes it on. It cannot read it, and it cannot fake your signature.</p></div>
-<div class="relaycard"><i aria-hidden="true">&#128241;</i><b>Today, use Telegram</b><p>Relay is off by default and not in 1.0.13. Controls and approvals work in Telegram today, or with your own ntfy server below.</p></div>
+<div class="relaycard"><i aria-hidden="true">&#128241;</i><b>Pair phone and go</b><p>Scan the Pair phone QR code. Remote controls, approvals and reopen work through the free relay. Telegram is the fallback.</p></div>
 <div class="relaycard"><i aria-hidden="true">&#128064;</i><b>Reopen your agent</b><p>Computer awake, agent closed? Tap Open Claude, Codex, Grok, or Muse. Sleeping or off computer: nothing can reopen until it wakes.</p></div>
 </div>
-<div class="cmdstrip"><p><b>Self-hosting a relay?</b> With a version that has relay support:</p>
+<div class="cmdstrip"><p><b>Self-hosting a relay?</b> Your relay wins over the default:</p>
 <div class="term"><button class="copy">Copy</button><pre>reeisawake relay enable https://your-relay
 reeisawake relay pair phone</pre></div>
 <ul>
-<li>Free for all users, no paid plan switched on. It will not quietly become a bill.</li>
-<li>Busy free branches may slow down or pause new pairings. Telegram stays the backup.</li>
-<li>iPhone notifications have no Allow or Deny buttons. Tap, open Remote, answer inside. Android buttons can work.</li>
-<li>Mac and Windows hosts, Linux planned. iPhone, Android, and desktop controllers.</li>
+<li>Free for all users, no paid plan switched on. Free limits fail closed, so no bill starts.</li>
+<li>At a busy cap, requests stop or pause and Remote says so. Telegram stays the backup.</li>
+<li>Sovereign mode blocks the default relay. Only your own relay, marked as yours, can run.</li>
+<li>Web Push wake is phase 2. iPhone notifications have no Allow or Deny buttons. Tap, open Remote, answer inside.</li>
+<li>Mac tested, Windows experimental, Linux planned. iPhone, Android, and desktop controllers.</li>
 </ul></div>
-<h2>Want the Remote buttons back? Self-host ntfy (advanced, optional)</h2>
-  <p class="lede"><b>Easiest free option: Telegram.</b> Use <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> for controls and approvals. No server, no cost, nothing to maintain. The Remote page still shows your Mac status for free.</p>
-  <p>Self-hosting is only for people who want the Remote web buttons themselves to work. The software is free. The server is the hard part: it must stay on, with a public HTTPS name your phone and Mac can reach.</p>
+<h2>Want your own server? Self-host ntfy (advanced, optional)</h2>
+  <p class="lede"><b>Easiest free option: the default relay.</b> Pair phone already pairs Remote for controls and approvals. No server, no cost, nothing to maintain.</p>
+  <p>Self-hosting is for people who want alerts on a server they control, for example with sovereign mode. The software is free. The server is the hard part: it must stay on, with a public HTTPS name your phone and Mac can reach.</p>
 <div class="relaygrid">
 <div class="relaycard"><i aria-hidden="true">&#9729;</i><b>Oracle Always Free</b><p>Free if you stay inside the limits. Signup needs phone and usually a card for identity checks. Home region is fixed, free capacity can be full, idle machines can be reclaimed.</p><p style="margin-top:8px"><a href="https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm?Highlight=always">Read the Free Tier page first</a></p></div>
 <div class="relaycard"><i aria-hidden="true">&#127968;</i><b>Your own machine</b><p>Raspberry Pi or old laptop. Free software, but it uses electricity, must stay on, and your router must let your phone reach it. CGNAT can block this completely.</p></div>
@@ -369,7 +370,7 @@ curl -H "Authorization: Bearer tk_your_token_here" -d "self-host test" https://n
 reeisawake setup ntfy
 reeisawake test</pre></div>
     <p><b>Phone.</b> Pair again: click the 👀 eyes, then <b>📱 Pair phone</b>, and scan the new QR code. The QR code carries the topic and server, but not the token. So in Remote, tap ⚙️ Settings, check the server is your server, paste the token into <b>Access token</b>, and save. Then tap <b>Refresh status</b> and test one harmless button, like <b>Ready check</b>.</p>
-    <p><b>Phone, optional ntfy app alerts.</b> In the ntfy app, add your server and the <code>reeisawake</code> user with its password, then subscribe to your topic. Alerts in the ntfy app also worked on free ntfy.sh; self-hosting is about the Remote buttons and control.</p></li>
+    <p><b>Phone, optional ntfy app alerts.</b> In the ntfy app, add your server and the <code>reeisawake</code> user with its password, then subscribe to your topic. Alerts in the ntfy app also worked on free ntfy.sh; self-hosting is about keeping alerts on a server you control.</p></li>
 
   <li><h3>If it does not work</h3>
     <ul>
@@ -406,12 +407,12 @@ sudo docker compose up -d</pre></div></li>
     <li>On the phone, check Settings → Notifications allows Telegram or ntfy, and Focus mode isn't hiding them.</li>
   </ol></details>
 
-  <details><summary>📱 Remote buttons say "Could not send", "too many messages", or cannot reach ntfy</summary>
-    <p>If your server is free ntfy.sh, this is expected for every user, and waiting or retrying will not fix it. Since 16 Dec 2026 ntfy.sh blocks publishing from web pages, so Remote buttons cannot send commands through free ntfy.sh. Status still updates read-only, because your Mac sends its status every minute. Alerts in the ntfy app still work; only sending from the web page is blocked.</p>
-    <p>For controls and approvals, use <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a>. The buttons work again if you <a href="#selfhost">host your own ntfy server</a> and set it in Remote settings and on the Mac with <code>reeisawake config ntfy_server https://your-server</code>. Never share your pairing link or topic.</p>
+  <details><summary>📱 Remote buttons say "Could not send" or "too many messages"</summary>
+    <p>First, pair again: 👀 eyes → <b>Pair phone</b>, scan the new QR code. In 1.0.14 that pairs Remote through the free relay. Old free ntfy.sh links are status only, because ntfy.sh blocks web pages from sending since 16 Dec 2026.</p>
+    <p>Still stuck? Check the computer is awake and online, then use <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> as the fallback. Free relay limits fail closed at the cap, so a busy relay may pause instead of sending. Never share your pairing link.</p>
     <p>Already using your own ntfy server? If it says "too many messages", wait one minute and try again. "Can't reach host" means your phone has no internet.</p>
   </details>
-  <details><summary>🍎 No Allow and Deny buttons on my iPhone</summary><p>The ntfy iPhone app may not show buttons. Use Telegram instead (<code>reeisawake setup telegram</code>), or set up the Apple Shortcut with <code>reeisawake shortcut</code>. The Shortcut also works on Apple Watch.</p></details>
+  <details><summary>🍎 No Allow and Deny buttons on my iPhone</summary><p>iPhone notifications have no Allow or Deny buttons. Tap the notification, open Remote, and answer inside. Or use Telegram, or the Apple Shortcut with <code>reeisawake shortcut</code>. The Shortcut also works on Apple Watch.</p></details>
 
   <details><summary>🤖 Claude doesn't see Reeisawake</summary><ol>
     <li>Quit Claude with <kbd>⌘</kbd> + <kbd>Q</kbd>, not just the red close button, then open it again.</li>
@@ -452,7 +453,7 @@ sudo docker compose up -d</pre></div></li>
   <p class="warn" style="margin-top:20px">Never send anyone your passwords, your ntfy topic, your Telegram token or your phone remote link, not even me. I will never ask for them.</p>
 </div></section>
 
-<footer><div class="wrap">👀 Reeisawake 1.0.13 · MIT licence · © Reema A A Awad · <a href="../">Home</a></div></footer>
+<footer><div class="wrap">👀 Reeisawake 1.0.14 · MIT licence · © Reema A A Awad · <a href="../">Home</a></div></footer>
 
 <script>
 {

@@ -6,11 +6,11 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
-## Unreleased
+## 1.0.14 - 2026-12-20
 
-- **Relay Remote and reopen-agent (code ready, not live, not released).** Signed and encrypted relay protocol with a standard-library WebSocket client in the daemon, Cloudflare Workers/Durable Objects and self-host relay servers in `relay/`, Remote pairing, controls, approvals and Open Claude/Codex/Grok/Muse buttons, and Telegram `/open claude|codex|grok|muse` with a fixed host allowlist. Off by default with no default relay address, so current behaviour is unchanged. No public relay is deployed yet; Web Push wake is phase 2 and Telegram stays the fallback. Windows reopen only verifies Claude today; Linux reopen is planned.
-
-- **Remote wording.** README, site, guide, Remote, writeup and threat model now explain in plain words what changed on 16 Dec 2026, that Remote is status only on free ntfy.sh, that Telegram carries controls today, that Remote buttons send through a self-hosted ntfy server, and that a federated signed and encrypted relay is planned and being prototyped, not live in 1.0.13.
+- **Remote controls are back, free for everyone.** A free relay is live at `https://reeisawake-relay.rreemaaawad.workers.dev` on Cloudflare Workers Free, with no paid plan switched on, so hitting a free limit fails closed and never becomes a bill. Pair phone now pairs Remote through the relay in the same QR, so buttons, approvals and Open Claude/Codex/Grok/Muse work in Remote with no account and no setup. A custom relay address you set always wins; sovereign mode blocks the free default relay and only allows your own relay. `reeisawake relay enable` with no address uses the free default.
+- **Signed and encrypted relay.** Sealed envelopes the relay cannot read or forge, persisted counters and message IDs against replay, sensitive commands live-only for 60 seconds and never queued, panic blocks approvals and reopen, abuse caps and rate limits. Telegram `/open claude|codex|grok|muse` and Telegram approvals stay as fallback. Web Push wake is phase 2. Windows is experimental until a real Windows machine test; Linux host is planned.
+- **Cloudflare fix.** Relay register and WebSocket upgrade now send a Reeisawake user agent, because Cloudflare blocks the default Python user agent. Relay config keeps `preview_urls` at the top level of `wrangler.toml`.
 
 ## 1.0.13 - 2026-12-20
 
