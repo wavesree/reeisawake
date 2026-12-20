@@ -330,4 +330,4 @@ MIT © Reema A A Awad
 
 ## Security toolkit
 
-Reeisawake is checked with a private security toolkit. The toolkit stays private; this repo explains what it checks, without publishing payloads, secrets, or attack details.
+Reeisawake is checked with Reeguard, my private security toolkit and attack knowledge base. Safe overview: https://reeguard-site.vercel.app/ (no payloads, no knowledge base; the repo stays private).

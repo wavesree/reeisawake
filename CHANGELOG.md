@@ -47,7 +47,7 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 - **Muse.** The Muse Mac app keeps the Mac awake while it is open, like ChatGPT and Grok Build (`reeisawake agent-apps on|off`). Muse has no public hook settings file yet, so `reeisawake setup-hooks muse` explains the honest path instead of inventing a file: app detection for keep-awake, `reeisawake check` for the risky-command guard, and the MCP server (`reeisawake mcp`) for MCP clients. The hook handler also understands Muse sessions (`reeisawake hook muse`, Claude-style JSON) so phone approvals work the day Muse exposes hooks.
 
 - **Guard audit.** At-desk risky commands now record the final decision and a command hash in the audit log, so no risky command is left without a logged outcome.
-- **Website.** Contents navigation on every page, a Videos section with QR codes, an animated demo, and a mention of the private security toolkit behind the guard.
+- **Website.** Contents navigation on every page, a Videos section with QR codes, an animated demo, and a mention of Reeguard, the private security toolkit behind the guard.
 
 ## 1.0.6
 
@@ -73,7 +73,7 @@ A security review of every way data gets into Reeisawake. Each fix has a regress
 - **MFA brute-force lock (T1110).** 5 wrong codes in 15 minutes lock allowing from the phone for 30 minutes and alert you. Deny still works.
 - **Cancel a leaked phone link (T1078).** `reeisawake remote reset`, or 🔁 New link in the pairing window, makes a new secret link. The old one stops working within a minute.
 - **Indirect command execution (T1202).** A new rule, `indirect-exec`, catches programs hidden in another tool's options (`rg --pre`, `tar --checkpoint-action=exec`, `git -c core.sshCommand`, ssh `ProxyCommand`, `zip -TT`) and code that downloads and runs itself (`exec(urlopen(…))`). Planting a project `.mcp.json` is now covered by self-protection, after CVE-2025-59536.
-- **Found by fuzzing.** The private toolkit's mutation fuzzer turned the known bypasses into 482 new variants and found 63 that got through, using 6 tricks: hex-encoded names (`$'\x63url'`), reversed text piped into a shell (`| rev | sh`), `xargs`, `$(printf rm)`, commands split across variables (`a=cu;b=rl;$a$b`) and full paths (`/usr/bin/curl`). All 6 are now undone before matching, and a new rule, `pipe-into-shell`, flags any text piped into a shell. A rerun finds no real bypass.
+- **Found by fuzzing.** Reeguard's mutation fuzzer turned the known bypasses into 482 new variants and found 63 that got through, using 6 tricks: hex-encoded names (`$'\x63url'`), reversed text piped into a shell (`| rev | sh`), `xargs`, `$(printf rm)`, commands split across variables (`a=cu;b=rl;$a$b`) and full paths (`/usr/bin/curl`). All 6 are now undone before matching, and a new rule, `pipe-into-shell`, flags any text piped into a shell. A rerun finds no real bypass.
 - **Whole scripts are checked.** A risky line can no longer hide after the first 20 KB of a script an agent writes.
 - **No slow patterns (ReDoS, CWE-1333).** Every check stays under a second on a 2 MB crafted input.
 - **https only.** Reeisawake's web requests refuse anything but `https://` and addresses with line breaks, which also rules out the `data:` URL header injection in Python's urllib (CVE-2025-15282).
