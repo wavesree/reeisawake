@@ -42,10 +42,10 @@ a{color:inherit}.lede{font-size:18px;color:var(--mute)}
 code,pre,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}code{overflow-wrap:anywhere}pre{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 
-nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);flex-wrap:wrap}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);flex-wrap:nowrap}
 .logo{font-family:Fredoka,"Nunito Sans",system-ui,sans-serif;font-weight:600;font-size:22px;text-decoration:none;display:flex;gap:8px;align-items:center}
-.links{display:flex;gap:18px;margin-left:auto;flex-wrap:wrap;align-items:center}.links a{text-decoration:none;font-weight:600;color:var(--mute)}.links a:hover{color:var(--ink)}
+.links{display:flex;gap:18px;margin-left:auto;flex-wrap:nowrap;align-items:center;overflow-x:auto;scrollbar-width:none}.links::-webkit-scrollbar{display:none}.links a{white-space:nowrap}.logo{flex:none}.links a{text-decoration:none;font-weight:600;color:var(--mute)}.links a:hover{color:var(--ink)}
 #theme{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--card);cursor:pointer;font-size:18px;color:var(--ink)}
 .hero{background:var(--butter)}.hero h1{font-size:clamp(36px,5.5vw,60px)}
 .os{display:inline-flex;background:var(--card);border-radius:999px;padding:5px;gap:4px;border:1px solid var(--line);margin-top:8px}
@@ -56,8 +56,8 @@ ol.st{list-style:none;padding:0;margin:0;counter-reset:s;display:grid;gap:16px}
 ol.st>li{counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px 22px 18px 76px;position:relative}
 ol.st>li::before{content:counter(s);position:absolute;left:20px;top:18px;width:40px;height:40px;border-radius:50%;background:var(--pink);display:grid;place-items:center;font-family:Fredoka,"Nunito Sans",sans-serif;font-size:21px;font-weight:600}
 ol.st h3{margin:6px 0 8px}ol.st p,ol.st ul{color:var(--mute);margin:0 0 8px;max-width:70ch}ol.st ul{padding-left:20px}
-.term{position:relative;background:var(--deep);color:#f6effa;border-radius:16px;padding:16px 18px;margin:10px 0}
-.term pre{margin:0;white-space:pre-wrap}.term .c{color:#a99bbb}
+.term{position:relative;background:var(--deep);color:#f6effa;border-radius:16px;padding:16px 84px 16px 18px;margin:10px 0}
+.term pre{margin:0;white-space:pre;overflow-x:auto;padding-bottom:2px}.term .c{color:#a99bbb}
 .term .copy{position:absolute;top:10px;right:10px;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid #6d5f80;background:#3a2f4a;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
 .tip{background:var(--mint);border-radius:14px;padding:10px 14px;color:var(--ink)!important;margin-top:8px!important}
 .warn{background:var(--pink);border-radius:14px;padding:10px 14px;color:var(--ink)!important}
@@ -250,7 +250,7 @@ powershell -ExecutionPolicy Bypass -File windows\install.ps1</pre></div>
 .statuspill{display:inline-block;background:var(--butter,#fff1b8);border:2px solid var(--ink,#2b2138);border-radius:999px;padding:7px 14px;font-weight:800;font-size:14px}
 .relaygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:20px 0}
 .relaycard{background:var(--card,#fff);border-radius:20px;padding:20px;border:2px solid transparent}
-.relaycard i{font-style:normal;font-size:28px}
+.relaycard i{display:block;font-style:normal;font-size:28px;line-height:1.35;padding-top:2px}
 .relaycard b{display:block;font-family:Fredoka,"Nunito Sans",system-ui,sans-serif;font-size:20px;margin:8px 0 6px}
 .relaycard p{margin:0;color:var(--mute,#6b5f7a)}
 .relaycard ul{margin:8px 0 0;padding-left:18px;color:var(--mute,#6b5f7a)}
