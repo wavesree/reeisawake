@@ -4412,7 +4412,7 @@ def render_report_pdf(d):
         pdf.rrect(28, y[0] - 40, W - 56, 40, 14, fill=PASTEL["butter"])
         pdf.text(L, y[0] - 17, "Update available: this Mac runs %s, the newest is %s." % (d["version"], latest),
                  10, bold=True)
-        pdf.text(L, y[0] - 31, "To update, in Mac Terminal run:  reeisawake update", 9, rgb=MUTE)
+        pdf.text(L, y[0] - 31, "Easy way: click the Reeisawake eyes in the menu bar, then the Update button (down arrow). Or in Mac Terminal: reeisawake update", 8.5, rgb=MUTE)
         y[0] -= 40
 
     # Tiles

@@ -500,6 +500,7 @@ class TestNewFeatures(Base):
         self.assertIn("app connector", self.r.tool_words("mcp__x__y"))
         pdf = self.r.render_report_pdf(d)
         self.assertIn(b"Update available", pdf)
+        self.assertIn(b"the Update button", pdf)
         self.assertIn(b"1.5 full charges", pdf)
         self.assertIn(b"so it was blocked", pdf)
         self.assertIn(b"WebFetch: opened a web page", pdf)
