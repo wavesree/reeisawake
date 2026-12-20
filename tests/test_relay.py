@@ -184,6 +184,35 @@ class TestOpenAgent(Base):
             self.assertEqual(self.r.open_agent("claude"), ("failed", "identity_mismatch"))
             run.assert_not_called()
 
+    def test_signature_check_decides_identity(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "Grok Build.app"))
+            with mock.patch.object(self.r, "HOME", d), \
+                 mock.patch.object(self.r.os.path, "isdir",
+                                   side_effect=lambda p: p == os.path.join(d, "Applications", "Grok Build.app")), \
+                 mock.patch.object(self.r, "run", return_value=(0, "")) as run:
+                self.assertEqual(self.r._mac_agent_app_path("grok"),
+                                 (os.path.join(d, "Applications", "Grok Build.app"), None))
+            cmd = run.call_args[0][0]
+            self.assertEqual(cmd[:4], ["/usr/bin/codesign", "--verify", "--strict", "-R"])
+            self.assertIn('identifier "com.todesktop.230313mzl4w4u92"', cmd[4])
+            self.assertIn('leaf[subject.OU] = "VDXQ22DGB9"', cmd[4])
+            with mock.patch.object(self.r, "HOME", d), \
+                 mock.patch.object(self.r.os.path, "isdir",
+                                   side_effect=lambda p: p == os.path.join(d, "Applications", "Grok Build.app")), \
+                 mock.patch.object(self.r, "run", return_value=(3, "failed requirement")):
+                self.assertEqual(self.r._mac_agent_app_path("grok"), (None, "identity_mismatch"))
+
+    def test_signature_ids_are_safe_literals(self):
+        for agent, app in self.r.OPEN_AGENT_APPS.items():
+            self.assertTrue(app["mac_ids"], agent)
+            for bundle_id, team in app["mac_ids"]:
+                self.assertRegex(bundle_id, r"^[A-Za-z0-9.-]+$")
+                self.assertRegex(team, r"^[A-Z0-9]{10}$")
+        with mock.patch.object(self.r, "run") as run:
+            self.assertFalse(self.r._mac_signature_ok("/x.app", [('a" or 1', "Q6L2SF6YDW")]))
+            run.assert_not_called()
+
     def test_launch_uses_fixed_path_no_shell(self):
         calls = []
         state = {"open": False}
