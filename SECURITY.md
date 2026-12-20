@@ -32,4 +32,6 @@ Test only on your own devices and accounts. Don't access other people's data, do
 
 > Note for legal review: UAE Federal Decree-Law No. 34 of 2021 on Combatting Rumours and Cybercrimes covers unauthorised access to systems. This policy can't give permission to test systems that aren't yours, and its wording should be checked by a lawyer before anyone relies on it as a safe harbour.
 
+Reeisawake is also checked with Reeguard, a private security toolkit. Its safe overview is at [reeguard.vercel.app](https://reeguard.vercel.app/) (no payloads or secrets; the repo stays private).
+
 See [THREAT_MODEL.md](THREAT_MODEL.md) for known limits. For example, the risky-command guard is a safety net, not a sandbox.

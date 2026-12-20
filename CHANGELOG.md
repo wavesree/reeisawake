@@ -47,7 +47,7 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 - **Muse.** The Muse Mac app keeps the Mac awake while it is open, like ChatGPT and Grok Build (`reeisawake agent-apps on|off`). Muse has no public hook settings file yet, so `reeisawake setup-hooks muse` explains the honest path instead of inventing a file: app detection for keep-awake, `reeisawake check` for the risky-command guard, and the MCP server (`reeisawake mcp`) for MCP clients. The hook handler also understands Muse sessions (`reeisawake hook muse`, Claude-style JSON) so phone approvals work the day Muse exposes hooks.
 
 - **Guard audit.** At-desk risky commands now record the final decision and a command hash in the audit log, so no risky command is left without a logged outcome.
-- **Website.** Contents navigation on every page, a Videos section with QR codes, an animated demo, and a mention of Reeguard, the private security toolkit behind the guard.
+- **Website.** Contents navigation on every page, a Videos section with QR codes, an animated demo, and a mention of [Reeguard](https://reeguard.vercel.app/), the private security toolkit behind the guard.
 
 ## 1.0.6
 
