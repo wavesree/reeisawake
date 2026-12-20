@@ -6,6 +6,11 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
+## Unreleased
+
+- **Clearer weekly security report.** Reeisawake eyes logo in the header, a version pill that shows the version running on your Mac, and an update banner when a newer release exists (one quick GitHub check, skipped offline and in sovereign mode). Rounded cards and cream page to match the website.
+- **Plain words everywhere.** Battery is shown as full charges (for example 488% added up becomes about 4.9 full charges). Every rule shows its technique and what it means. "No answer in time" now says the command was blocked because nobody replied. A new row counts commands you were asked about on screen at the Mac. Rows with no shell command (web pages, file edits, app connectors) say what the agent did instead of staying blank. Commands use a code font.
+
 ## 1.0.14 - 2026-12-20
 
 - **Remote controls are back, free for everyone.** A free relay is live at `https://reeisawake-relay.rreemaaawad.workers.dev` on Cloudflare Workers Free, with no paid plan switched on, so hitting a free limit fails closed and never becomes a bill. Pair phone now pairs Remote through the relay in the same QR, so buttons, approvals and Open Claude/Codex/Grok/Muse work in Remote with no account and no setup. A custom relay address you set always wins; sovereign mode blocks the free default relay and only allows your own relay. `reeisawake relay enable` with no address uses the free default.
