@@ -484,6 +484,38 @@ class TestNewFeatures(Base):
         except ImportError:
             pass
 
+    def test_pdf_report_explains_itself(self):
+        self.r.audit("risky_command", rules="tainted_session", command="", tool="WebFetch", decision="phone_approval")
+        self.r.audit("risky_command", rules="dotenv", command="cat .env", tool="Bash", decision="ask_at_desk")
+        self.r.audit("approval_timeout")
+        self.r.audit("awake_stop", minutes=60, battery_used=150)
+        self.r.audit("awake_stop", minutes=60, battery_used=0)
+        d = self.r.report_data(7, latest="9.9.9")
+        self.assertEqual((d["version"], d["latest"], d["at_desk"], d["battery_sessions"]),
+                         (self.r.VERSION, "9.9.9", 1, 1))
+        rules = {r[0]: r for r in d["by_rule"]}
+        self.assertEqual(rules["tainted_session"][2], "ATLAS AML.T0051")
+        self.assertIn(".env", rules["dotenv"][3])
+        self.assertEqual(self.r.tool_words("WebFetch"), "WebFetch: opened a web page (no shell command)")
+        self.assertIn("app connector", self.r.tool_words("mcp__x__y"))
+        pdf = self.r.render_report_pdf(d)
+        self.assertIn(b"Update available", pdf)
+        self.assertIn(b"the Update button", pdf)
+        self.assertIn(b"1.5 full charges", pdf)
+        self.assertIn(b"so it was blocked", pdf)
+        self.assertIn(b"WebFetch: opened a web page", pdf)
+        self.assertIn(("Version %s" % self.r.VERSION).encode(), pdf)
+        # No update banner when this Mac already runs the newest version
+        d["latest"] = self.r.VERSION
+        self.assertNotIn(b"Update available", self.r.render_report_pdf(d))
+
+    def test_latest_release_offline_and_sovereign(self):
+        with mock.patch.object(self.r, "http", side_effect=OSError("offline")):
+            self.assertIsNone(self.r.latest_release({}))
+        with mock.patch.object(self.r, "http", return_value='{"tag_name": "v1.2.3"}'):
+            self.assertEqual(self.r.latest_release({}), "1.2.3")
+            self.assertIsNone(self.r.latest_release({"sovereign_mode": True}))
+
     def test_menubar_and_shortcut(self):
         out = io.StringIO()
         with redirect_stdout(out):
