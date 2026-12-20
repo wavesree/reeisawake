@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wPu0xiNio4ZqLYlGlREDvdhy9mtG+SmFCfCxuxjR+h0='; worker-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https: wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Um503PEZDd/Zx7qjzaS8DL37/h8DpqWQ4c5LMm3BpGQ='; worker-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https: wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reeisawake Remote</title>
@@ -35,9 +35,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--rose);outline-o
 .chips{display:flex;gap:8px;flex-wrap:wrap}.chip{background:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.1));border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:800;font-size:13px}
 .links{display:grid;grid-template-columns:1fr 1fr;gap:8px}.links a{display:flex;justify-content:space-between;gap:8px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px;color:var(--ink);text-decoration:none;font-weight:800}
 .links a span{color:var(--mute);font-weight:600;font-size:13px}
-.contents{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px;background:light-dark(rgba(255,250,240,.92),rgba(28,23,38,.92));border:1px solid var(--line);border-radius:24px;backdrop-filter:blur(8px)}
+.contents{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:8px;background:var(--bg);border:1px solid var(--line);border-radius:24px;box-shadow:0 -6px 0 6px var(--bg),0 8px 22px rgba(60,40,90,.10)}
 .contents a{flex:0 0 auto;white-space:nowrap;color:var(--ink);text-decoration:none;font-weight:800;font-size:13px;line-height:1.2;padding:7px 10px;border-radius:999px;background:var(--card)}
-.group{display:grid;gap:10px}.group h2{font-size:19px}.group p{margin:0}
+.group{display:grid;gap:10px}section[id],.card[id]{scroll-margin-top:84px}.paircard{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:16px;display:grid;gap:8px}.paircard[hidden]{display:none}.paircard h2{font-size:19px}.paircard p{margin:0}.group h2{font-size:19px}.group p{margin:0}
 .cmds{width:100%;border-collapse:collapse;font-size:14px}.cmds td{padding:8px 6px;border-bottom:1px dashed var(--line);vertical-align:top}.cmds code{font-weight:800;white-space:nowrap}
 .steps{margin:8px 0 0;padding-left:22px;display:grid;gap:6px}
 footer{text-align:center}
@@ -79,6 +79,7 @@ header h1{font-size:22px;flex:1}
 .pending{display:none;background:var(--butter);border-radius:16px;padding:12px;gap:10px}
 .pending.on{display:grid}
 </style>
+<section class="paircard" id="pairCard" hidden><h2>Link your Mac</h2><p class="small">Scan the Pair phone QR code, or paste the pairing link. Nothing is covered: browse first, pair when ready.</p><button class="b mint" id="pairOpen" type="button">Pair this phone</button></section>
 <nav class="contents" aria-label="Contents"><a href="#status">Status</a><a href="#controls">Controls</a><a href="#answers">Answers</a><a href="#insights">Insights</a><a href="#commands">All commands</a><a href="#pairingHelp">Pairing</a><a href="#recentCard">Recent</a></nav>
 <section class="screen" id="status" aria-live="polite">
   <div class="face"><div class="emo" id="emo">…</div><div><b id="headline">Not connected yet</b><span id="sub">Tap ⚙️ to link your Mac.</span></div></div>
@@ -402,6 +403,7 @@ document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('click', a
 }));
 $('refresh').addEventListener('click', refresh); const dr=$('diagRetry'); if(dr)dr.addEventListener('click',refresh);
 $('setupBtn').addEventListener('click', ()=>{ $('topic').value=cfg.topic; $('server').value=cfg.server; $('token').value=cfg.token; $('setup').showModal(); });
+$('pairOpen').addEventListener('click', ()=>$('setupBtn').click());
 $('cancel').addEventListener('click', ()=>$('setup').close());
 $('save').addEventListener('click', ()=>{
   let tp = $('topic').value.trim(), sv = $('server').value.trim()||'https://ntfy.sh';
@@ -419,7 +421,7 @@ $('save').addEventListener('click', ()=>{
   Object.entries(cfg).forEach(([k,v])=>store.set(k,v));
   $('setup').close(); toast('Saved'); refresh();
 });
-saveQueue(); startRelay(); {const h=new URLSearchParams(location.hash.slice(1)); if(h.get('answer')){ toast('Tap Allow or Deny below to answer.'); try{history.replaceState(null,'',location.pathname)}catch(e){} }} if(!cfg.topic && !relayConn){ $('setup').showModal(); } else if(cfg.topic && !relayConn) { flushQueue(); refresh(); }
+saveQueue(); startRelay(); {const h=new URLSearchParams(location.hash.slice(1)); if(h.get('answer')){ toast('Tap Allow or Deny below to answer.'); try{history.replaceState(null,'',location.pathname)}catch(e){} }} if(!cfg.topic && !relayConn){ $('pairCard').hidden=false; } else if(cfg.topic && !relayConn) { flushQueue(); refresh(); }
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && (cfg.topic || relayConn)) refresh(); });
 }
 </script>
