@@ -853,13 +853,18 @@ class TestPhase1(Base):
     def test_pair_turns_on_ntfy_and_prints_link(self):
         r = self.r
         buf = io.StringIO()
+        r.relay_register_room = lambda base, keys, timeout=10: "{}"
         with redirect_stdout(buf):
             r.cmd_pair(["--json"])
         link = json.loads(buf.getvalue())["link"]
         cfg = r.load_config()
         self.assertTrue(cfg["ntfy"]["enabled"])
         self.assertTrue(cfg["ntfy"]["topic"])
-        self.assertEqual(link, r.REMOTE_URL + "#t=" + cfg["ntfy"]["topic"])
+        # One QR: ntfy status plus free relay controls.
+        self.assertTrue(link.startswith(r.REMOTE_URL + "#t=" + cfg["ntfy"]["topic"] + "&r="))
+        self.assertIn("relay=https%3A%2F%2Freeisawake-relay.rreemaaawad.workers.dev", link)
+        self.assertTrue(cfg["relay"]["enabled"])
+        self.assertEqual(len(cfg["relay"]["pairings"]), 1)
 
     def test_welcome_done(self):
         self.assertFalse(self.r.load_config()["welcome_done"])

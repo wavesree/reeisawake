@@ -1,6 +1,6 @@
 // Reeisawake relay, Cloudflare Workers + Durable Objects version.
-// Deploy-ready, NOT deployed: no public relay is live yet. Deploy only on
-// a free Cloudflare account, never enable a paid plan. Steps: relay/README.md
+// Live default relay for Reeisawake 1.0.14. Deploy only on a free
+// Cloudflare account, never enable a paid plan. Steps: relay/README.md
 // Design: one Durable Object per room, WebSocket Hibernation API so idle
 // host sockets cost no duration, protocol pings only, no storage write per
 // heartbeat. SQLite-backed class (required on Workers Free). On the free

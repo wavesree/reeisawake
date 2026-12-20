@@ -43,7 +43,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.13"
+VERSION = "1.0.14"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -132,7 +132,7 @@ DEFAULT_CONFIG = {
     "weekly_report": True,          # send the weekly PDF security report to your phone
     "source_dir": "",               # the downloaded reeisawake folder, used by "update"
     "open_agent_enabled": True,     # phone may reopen Claude/Codex/Grok/Muse apps (fixed allowlist)
-    "relay": {"enabled": False, "urls": [], "pairings": [], "own_server": False},  # relay Remote, off by default
+    "relay": {"enabled": False, "urls": [], "pairings": [], "own_server": False},  # relay Remote; Pair phone turns it on with the free default relay
     "ntfy": {"enabled": False, "server": "https://ntfy.sh", "topic": "", "token": ""},
     "telegram": {"enabled": False, "bot_token": "", "chat_id": "", "user_id": ""},
 }
@@ -622,6 +622,7 @@ def http(url, data=None, headers=None, timeout=15, method=None):
         raise ValueError("Reeisawake only sends to https:// addresses")
     if any(c in str(url) for c in "\r\n"):
         raise ValueError("Bad address")    # no header injection through the address (CWE-93)
+    hdrs.setdefault("User-Agent", "Reeisawake/" + VERSION)
     req = urllib.request.Request(url, data=body, headers=hdrs, method=method)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read().decode(errors="replace")
@@ -1860,6 +1861,7 @@ def state_dict(cfg):
         "phone": channels_enabled(cfg),
         "relay": {"enabled": relay_config(cfg)["enabled"],
                   "configured": bool(relay_config(cfg)["urls"]),
+                  "using_default": relay_config(cfg)["using_default"],
                   "pairings": len(relay_config(cfg)["pairings"]),
                   "connected": bool(_relay_sessions)},
         "ready": None, "online": None,
@@ -2021,6 +2023,16 @@ def remote_link(cfg):
     link = REMOTE_URL + "#t=" + urllib.parse.quote(n["topic"])
     if n["server"].rstrip("/") != "https://ntfy.sh":
         link += "&s=" + urllib.parse.quote(n["server"])
+    # One QR pairs both: ntfy status and relay controls/approvals/reopen.
+    try:
+        r = relay_config(cfg)
+        secret = relay_pairing_secret(r["pairings"][0]) if r["pairings"] else None
+        if r["enabled"] and secret and channel_allowed(cfg, "relay"):
+            link += "&r=" + _b64u(secret)
+            for url in r["urls"]:
+                link += "&relay=" + urllib.parse.quote(url, safe="")
+    except Exception:
+        pass
     return link
 
 
@@ -3011,12 +3023,12 @@ def data_flows(cfg):
               "destination": "api.telegram.org", "operator": "Telegram (third party)",
               "location": "outside your control (third-party cloud)", "controlled": False,
               "data": "alert texts (secrets redacted), button answers, the weekly PDF report"},
-             {"id": "relay", "name": "Relay Remote (off by default)",
-              "enabled": bool((cfg.get("relay") or {}).get("enabled") and (cfg.get("relay") or {}).get("urls")),
-              "destination": ", ".join((cfg.get("relay") or {}).get("urls") or []) or "none set (no public relay is live)",
-              "operator": "your own relay server" if (cfg.get("relay") or {}).get("own_server") else "the relay operator you configured",
+             {"id": "relay", "name": "Relay Remote (free default relay, or your own)",
+              "enabled": bool(relay_config(cfg)["enabled"] and relay_config(cfg)["urls"]),
+              "destination": ", ".join(relay_config(cfg)["urls"]),
+              "operator": "your own relay server" if relay_config(cfg)["own_server"] else ("Reeisawake free relay on Cloudflare Workers Free" if relay_config(cfg)["using_default"] else "the relay operator you configured"),
               "location": cfg.get("sovereign_location") or "where that relay is hosted",
-              "controlled": bool((cfg.get("relay") or {}).get("own_server")),
+              "controlled": bool(relay_config(cfg)["own_server"] and not relay_config(cfg)["using_default"]),
               "data": "sealed signed envelopes the relay cannot read or forge; it sees room ID, timing, sizes and IP addresses"},
              {"id": "updates", "name": "Updates", "enabled": True,
               "destination": "github.com/wavesree/reeisawake (or Homebrew)", "operator": "GitHub (third party)",
@@ -3044,9 +3056,10 @@ def channel_allowed(cfg, channel):
         return urllib.parse.urlparse(cfg["ntfy"]["server"]).hostname not in ("ntfy.sh", "www.ntfy.sh")
     if channel == "relay":
         # Sovereign mode: only a relay the user marked as their own server.
-        r = cfg.get("relay") or {}
-        hosts = [urllib.parse.urlparse(u).hostname for u in (r.get("urls") or [])]
-        return bool(r.get("own_server")) and not any(h in RELAY_PUBLIC_HOSTS for h in hosts)
+        # The free default relay is a third-party cloud, so it is blocked.
+        r = relay_config(cfg)
+        hosts = [urllib.parse.urlparse(u).hostname for u in r["urls"]]
+        return bool(r["own_server"]) and not r["using_default"] and not any(h in RELAY_PUBLIC_HOSTS for h in hosts)
     return True
 
 
@@ -4693,6 +4706,11 @@ NEWS_STATE = os.path.join(STATE, "news.json")
 CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
 # Short, plain notes shown once after an update. Newest first. Keep each line short.
 WHATS_NEW = {
+    "1.0.14": [
+        "Remote controls are back: Pair phone now pairs through the free relay",
+        "Allow, Deny, Panic, Lock, Sleep and Open agent buttons work in Remote",
+        "Telegram still works as fallback; your own relay still wins if you set one",
+    ],
     "1.0.13": [
         "Menu footer is icons only with tooltips, no cut-off words",
         "Remote status read-only on ntfy.sh; controls via Telegram or own server",
@@ -4888,12 +4906,16 @@ def cmd_remote(args):
 
 
 def cmd_pair(args):
-    """For the Mac app's QR code: turns pairing on and prints the remote link."""
+    """For the Mac app's QR code: turns pairing on and prints the remote link.
+    The same QR pairs Remote through the relay (free default, or the custom
+    relay the user set), so buttons and approvals work with no extra setup.
+    Sovereign mode with no own relay keeps the link status-only."""
     cfg = ensure_pairing()
-    link = remote_link(cfg)
     if "--new" in args:
         new_remote_topic()
-        link = remote_link(load_config())
+        cfg = load_config()
+    cfg = ensure_relay_pairing(cfg, new="--new" in args)
+    link = remote_link(cfg)
     if "--json" in args:
         print(json.dumps({"link": link}))
     else:
@@ -4991,22 +5013,24 @@ def cmd_agent_apps(args):
 
 
 # ---------------------------------------------------------------------------
-# Relay Remote + reopen-agent (phase 1, default OFF)
+# Relay Remote + reopen-agent (live in 1.0.14, free default relay)
 #
-# A signed and encrypted relay replaces web publishing through ntfy.sh for
-# users who configure a relay. Nothing here runs unless relay.enabled is on,
-# at least one relay URL is set, and a pairing exists: with no relay
-# configured, behaviour is exactly as before (ntfy status, Telegram controls,
-# self-hosted ntfy buttons). No public relay is shipped or live yet; the
-# relay list below is empty on purpose. Relay addresses a user configures
-# are their choice (their own, a community relay, or a future default).
+# A signed and encrypted relay replaces web publishing through ntfy.sh.
+# Pair phone turns relay on and pairs through the free default relay below,
+# so Remote buttons, approvals and reopen work for every user with no
+# account and no setup. A custom relay address the user sets always wins
+# over the default. Sovereign mode blocks the default relay: only a relay
+# marked as the user own server may run there. Telegram and self-hosted
+# ntfy stay as fallbacks. The default relay runs on Cloudflare Workers
+# Free with no paid plan, so hitting a free limit fails closed until the
+# limit resets; it never becomes a bill.
 # Protocol: docs/relay-protocol.md. The relay routes sealed envelopes by
 # room ID. It cannot read commands and cannot forge them: encryption and
 # tag keys are derived from the pairing secret and never leave the host
 # and the controller. Only a scoped relay-auth key is shown to the relay.
 # ---------------------------------------------------------------------------
-RELAY_DEFAULT_URLS = []          # no default relay is live; never invent one
-RELAY_PUBLIC_HOSTS = ()          # hosts of any future public default relay
+RELAY_DEFAULT_URLS = ["https://reeisawake-relay.rreemaaawad.workers.dev"]
+RELAY_PUBLIC_HOSTS = ("reeisawake-relay.rreemaaawad.workers.dev",)
 RELAY_MAX_PAIRINGS = 3
 RELAY_MAX_WIRE = 16384
 RELAY_CLOCK_SKEW = 60
@@ -5279,15 +5303,33 @@ def relay_order(urls, room_id):
 
 
 def relay_config(cfg):
+    """Effective relay settings. Custom urls the user set always win; with
+    none set, the free default relay is used. Stored config keeps only the
+    custom urls, so the default can move in a later release."""
     r = cfg.get("relay") or {}
-    return {"enabled": bool(r.get("enabled")), "urls": list(r.get("urls") or []),
+    custom = [u.rstrip("/") for u in (r.get("urls") or []) if relay_url_ok(u)]
+    return {"enabled": bool(r.get("enabled")),
+            "urls": custom or list(RELAY_DEFAULT_URLS),
+            "custom_urls": custom,
+            "using_default": not custom,
             "pairings": list(r.get("pairings") or []),
-            "own_server": bool(r.get("own_server"))}
+            "own_server": bool(r.get("own_server")) and bool(custom),
+            "disabled_by_user": bool(r.get("disabled_by_user"))}
+
+
+def relay_store(cfg, r):
+    """Write effective relay settings back, storing only custom urls."""
+    cfg["relay"] = {"enabled": bool(r.get("enabled")),
+                    "urls": list(r.get("custom_urls") or []),
+                    "pairings": list(r.get("pairings") or []),
+                    "own_server": bool(r.get("own_server")) and bool(r.get("custom_urls")),
+                    "disabled_by_user": bool(r.get("disabled_by_user"))}
+    return cfg
 
 
 def relay_active(cfg):
-    """True only when the user turned relay on, set a URL, and paired a
-    controller. Otherwise relay code stays completely idle."""
+    """True only when relay is on, a controller is paired, and sovereign
+    mode does not block the relay in use. Otherwise relay stays idle."""
     r = relay_config(cfg)
     return bool(r["enabled"] and relay_order(r["urls"], "x") and r["pairings"]
                 and channel_allowed(cfg, "relay"))
@@ -5375,7 +5417,8 @@ class WSClient:
             (not self.secure and self.port == 80) else "%s:%d" % (self.host, self.port)
         req = ("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\n"
                "Connection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
-               "Sec-WebSocket-Version: 13\r\n\r\n" % (self.path, host_hdr, key))
+               "Sec-WebSocket-Version: 13\r\nUser-Agent: Reeisawake/%s\r\n\r\n"
+               % (self.path, host_hdr, key, VERSION))
         self.sock.sendall(req.encode())
         head = b""
         while b"\r\n\r\n" not in head:
@@ -5962,45 +6005,115 @@ def relay_pairing_link(secret, urls):
     return link
 
 
+def _relay_delete_room(pairing, urls):
+    secret = relay_pairing_secret(pairing)
+    if not secret:
+        return
+    keys = relay_derive(secret)
+    for base in relay_order(urls, keys["room_id"]):
+        try:
+            ws = WSClient(relay_ws_url(base, keys["room_id"]), timeout=5).connect()
+            ws.send_text(json.dumps({"kind": "delete_room",
+                                     "room": keys["room_id"],
+                                     "key": keys["relay_auth"].hex()}))
+            ws.close()
+            return
+        except Exception:
+            continue
+
+
+def ensure_relay_pairing(cfg, new=False, label="phone"):
+    """Turn relay on and make sure one controller pairing exists, for the
+    Pair phone QR. Custom relay urls win; otherwise the free default relay
+    is used. Sovereign mode blocks the default, so pairing is skipped
+    there unless the user set their own relay with --own."""
+    r = relay_config(cfg)
+    if cfg.get("sovereign_mode") and not channel_allowed(
+            {**cfg, "relay": {"enabled": True, "urls": r["custom_urls"],
+                              "pairings": r["pairings"], "own_server": r["own_server"]}},
+            "relay"):
+        return cfg
+    if new and r["pairings"]:
+        for pairing in r["pairings"]:
+            _relay_delete_room(pairing, r["urls"])
+            try:
+                os.remove(_relay_state_path(pairing.get("id")))
+            except OSError:
+                pass
+        r["pairings"] = []
+        audit("relay_pairing_revoked", count=1)
+    r["enabled"] = True
+    r["disabled_by_user"] = False
+    if not any(relay_pairing_secret(x) for x in r["pairings"]):
+        if len(r["pairings"]) >= RELAY_MAX_PAIRINGS:
+            relay_store(cfg, r); save_config(cfg)
+            return cfg
+        secret = secrets.token_bytes(32)
+        keys = relay_derive(secret)
+        for base in relay_order(r["urls"], keys["room_id"]):
+            try:
+                relay_register_room(base, keys)
+                break
+            except Exception:
+                continue
+        r["pairings"].append({"id": secrets.token_hex(4), "label": label,
+                              "secret": _b64u(secret), "created": int(now())})
+        audit("relay_pairing_created", pairing=label)
+    relay_store(cfg, r)
+    save_config(cfg)
+    return cfg
+
+
 def cmd_relay(args):
     cfg = load_config()
     r = relay_config(cfg)
     sub = args[0] if args else "status"
     if sub == "status":
-        print("Relay Remote: %s" % ("on" if r["enabled"] else "off (default)"))
-        print("Relay addresses: %s" % (", ".join(r["urls"]) or "none set"))
+        print("Relay Remote: %s" % ("on" if r["enabled"] else "off (Pair phone turns it on)"))
+        print("Relay addresses: %s%s" % (", ".join(r["urls"]),
+              "  (free default relay)" if r["using_default"] else "  (your custom relay)"))
+        if cfg.get("sovereign_mode") and r["using_default"]:
+            print("Sovereign mode is on, so the free default relay is blocked. "
+                  "Set your own: reeisawake relay enable https://your-relay.example --own")
         print("Paired controllers: %d of %d" % (len(r["pairings"]), RELAY_MAX_PAIRINGS))
         for p in r["pairings"]:
             print("  %s  %s" % (p.get("id"), p.get("label") or "phone"))
-        if not r["urls"]:
-            print("No public relay is live yet. Set your own relay address with:\n"
-                  "  reeisawake relay enable https://your-relay.example\n"
-                  "See relay/README.md in the repo to deploy or self-host one.")
+        if not r["pairings"]:
+            print("Pair a phone: open Pair phone in the menu, or run: reeisawake relay pair")
         return 0
     if sub == "enable":
         urls = [a.rstrip("/") for a in args[1:] if a != "--own"]
-        if not urls or not all(relay_url_ok(u) for u in urls):
-            print("Use: reeisawake relay enable https://your-relay.example [more addresses] [--own]")
-            print("Addresses must be https with no password in them. --own marks it as your own server for sovereign mode.")
+        if urls and not all(relay_url_ok(u) for u in urls):
+            print("Use: reeisawake relay enable [https://your-relay.example ...] [--own]")
+            print("No address uses the free default relay. Addresses must be https with no password in them. --own marks your own server for sovereign mode.")
             return 1
-        r["enabled"], r["urls"] = True, urls
-        r["own_server"] = "--own" in args[1:]
-        cfg["relay"] = r
+        r["enabled"] = True
+        r["disabled_by_user"] = False
+        r["custom_urls"] = urls
+        r["urls"] = urls or list(RELAY_DEFAULT_URLS)
+        r["using_default"] = not urls
+        r["own_server"] = "--own" in args[1:] and bool(urls)
+        relay_store(cfg, r)
         save_config(cfg)
-        audit("relay_enabled", relays=len(urls))
-        print("Relay on with %d address(es). Now pair a phone: reeisawake relay pair" % len(urls))
+        audit("relay_enabled", relays=len(r["urls"]))
+        print("Relay on (%s). Now pair a phone: reeisawake relay pair"
+              % ("free default relay" if r["using_default"] else "%d custom address(es)" % len(urls)))
         return 0
     if sub == "disable":
         r["enabled"] = False
-        cfg["relay"] = r
+        r["disabled_by_user"] = True
+        relay_store(cfg, r)
         save_config(cfg)
         audit("relay_disabled")
         print("Relay off. Telegram and ntfy behaviour is unchanged.")
         return 0
     if sub == "pair":
-        if not r["enabled"] or not r["urls"]:
-            print("Set a relay address first: reeisawake relay enable https://your-relay.example")
+        if cfg.get("sovereign_mode") and r["using_default"]:
+            print("Sovereign mode blocks the free default relay. Set your own first:\n"
+                  "  reeisawake relay enable https://your-relay.example --own")
             return 1
+        r["enabled"] = True
+        r["disabled_by_user"] = False
         if len(r["pairings"]) >= RELAY_MAX_PAIRINGS:
             print("Already %d controllers paired. Revoke one first: reeisawake relay revoke <id>"
                   % RELAY_MAX_PAIRINGS)
@@ -6019,7 +6132,7 @@ def cmd_relay(args):
         pairing = {"id": secrets.token_hex(4), "label": label,
                    "secret": _b64u(secret), "created": int(now())}
         r["pairings"].append(pairing)
-        cfg["relay"] = r
+        relay_store(cfg, r)
         save_config(cfg)
         audit("relay_pairing_created", pairing=label)
         print("Pairing link for %s (keep it secret, it works like a password):\n\n  %s\n"
@@ -6036,30 +6149,18 @@ def cmd_relay(args):
             print("Use: reeisawake relay revoke <id>   (ids: reeisawake relay status)")
             return 1
         for p in targets:
-            secret = relay_pairing_secret(p)
-            if secret:
-                keys = relay_derive(secret)
-                for base in relay_order(r["urls"], keys["room_id"]):
-                    try:
-                        ws = WSClient(relay_ws_url(base, keys["room_id"]), timeout=5).connect()
-                        ws.send_text(json.dumps({"kind": "delete_room",
-                                                 "room": keys["room_id"],
-                                                 "key": keys["relay_auth"].hex()}))
-                        ws.close()
-                        break
-                    except Exception:
-                        continue
+            _relay_delete_room(p, r["urls"])
             try:
                 os.remove(_relay_state_path(p.get("id")))
             except OSError:
                 pass
         r["pairings"] = [p for p in r["pairings"] if p not in targets]
-        cfg["relay"] = r
+        relay_store(cfg, r)
         save_config(cfg)
         audit("relay_pairing_revoked", count=len(targets))
         print("Revoked %d pairing(s). Old links no longer work." % len(targets))
         return 0
-    print("Usage: reeisawake relay status | enable <https address...> [--own] | disable | pair [label] | revoke <id> | reset")
+    print("Usage: reeisawake relay status | enable [https address...] [--own] | disable | pair [label] | revoke <id> | reset  (enable with no address uses the free default relay)")
     return 1
 
 
@@ -6125,8 +6226,8 @@ USAGE = """Reeisawake %s — keep your Mac awake (lid closed too) so you can use
   reeisawake doctor            check that everything is set up
   reeisawake setup ntfy        link the ntfy phone app
   reeisawake setup telegram    link a Telegram bot
-  reeisawake relay status      relay Remote (off by default, no public relay yet)
-  reeisawake relay enable <https address>  use your own or a community relay
+  reeisawake relay status      relay Remote (free default relay, Pair phone pairs it)
+  reeisawake relay enable [address]    free default relay, or your own relay address
   reeisawake relay pair [label]  pair a phone with the relay
   reeisawake test              send a test alert
   reeisawake report            today's summary

@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-5GZ4gm8HeKCqgBmPwyQR1GxFXvPPu1zKkjpEhf5H3Hw='; worker-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https: wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wPu0xiNio4ZqLYlGlREDvdhy9mtG+SmFCfCxuxjR+h0='; worker-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https: wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reeisawake Remote</title>
-<meta name="claude:search" content="Phone status page for Reeisawake: live Mac status with battery, agent apps and recent activity. Read-only on free ntfy.sh since 16 Dec 2026, so controls and approvals are in Telegram; buttons work with a self-hosted ntfy server. Works with Claude, Codex, Grok and Muse. Pastel light and dark design, works as a home-screen app.">
+<meta name="claude:search" content="Phone remote for Reeisawake 1.0.14: live Mac status, controls, approvals and reopen through the free relay by default. Telegram fallback. Free ntfy.sh is status only. Works with Claude, Codex, Grok and Muse. Pastel light and dark design, works as a home-screen app.">
 <meta name="theme-color" content="#ffdce8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reeisawake">
@@ -60,7 +60,7 @@ header h1{font-size:22px;flex:1}
   <h1>Reeisawake Remote</h1>
   <button class="icon-btn" id="setupBtn" aria-label="Settings">⚙️</button>
 </header>
-<section class="hero" aria-label="About this remote"><h2>Your Mac, in your pocket 👀</h2><p>Your Mac status, live in your pocket. This page is read-only on free ntfy.sh, so controls and approvals are in Telegram. The buttons here work with <a href="../guide/#selfhost">your own ntfy server</a>. Works with Claude, Codex, Grok and Muse.</p><div class="chips"><span class="chip">Claude</span><span class="chip">Codex</span><span class="chip">Grok</span><span class="chip">Muse</span><span class="chip">Version 1.0.13</span></div>
+<section class="hero" aria-label="About this remote"><h2>Your Mac, in your pocket 👀</h2><p>Your Mac, live in your pocket. Scan <b>Pair phone</b> and this page pairs through the free relay: status, controls, approvals and reopen work here. Telegram is the fallback.</p><div class="chips"><span class="chip">Claude</span><span class="chip">Codex</span><span class="chip">Grok</span><span class="chip">Muse</span><span class="chip">Version 1.0.14</span><span class="chip">Free relay live</span></div>
 <nav class="links" aria-label="Reeisawake links"><a href="../">Website <span>home</span></a><a href="../guide/">Guide <span>setup steps</span></a><a href="https://github.com/wavesree/reeisawake">GitHub <span>source</span></a><a href="https://t.me/ReeAwakeBot">Telegram <span>open bot</span></a></nav></section>
 
 <style>
@@ -84,8 +84,8 @@ header h1{font-size:22px;flex:1}
   <div class="face"><div class="emo" id="emo">…</div><div><b id="headline">Not connected yet</b><span id="sub">Tap ⚙️ to link your Mac.</span></div></div>
   <div><div class="bar"><i id="battBar"></i></div><div class="small" id="battText">Battery –</div></div>
   <div class="ready" id="ready" hidden></div>
-  <div class="facts" id="facts"><div><span>Mac</span><b>waiting</b></div><div><span>Battery</span><b>—</b></div><div><span>Lid</span><b>—</b></div><div><span>Agent apps</span><b>—</b></div><div><span>Away mode</span><b>—</b></div><div><span>Version</span><b>1.0.13</b></div></div>
-  <div class="pending" id="pending"><b>🙋 An agent is waiting for your answer</b><small>Claude, Codex, Grok or Muse. On free ntfy.sh, answer in Telegram @ReeAwakeBot. These buttons need your own ntfy server.</small>
+  <div class="facts" id="facts"><div><span>Mac</span><b>waiting</b></div><div><span>Battery</span><b>-</b></div><div><span>Lid</span><b>-</b></div><div><span>Agent apps</span><b>-</b></div><div><span>Away mode</span><b>-</b></div><div><span>Version</span><b>1.0.14</b></div></div>
+  <div class="pending" id="pending"><b>🙋 An agent is waiting for your answer</b><small>Claude, Codex, Grok or Muse. Answer here if paired, or in Telegram @ReeAwakeBot as fallback.</small>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="b mint" data-cmd="/allow">✅ Allow</button><button class="b pink" data-cmd="/deny">❌ Deny</button></div></div>
   <div class="small" id="queue" role="status"></div><div class="small" id="updated">Waiting for your Mac. Facts below fill in when it answers.</div>
   <div class="ready no" id="diag" hidden><b id="diagTitle">Connection problem</b><div id="diagText" class="small"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="chip" href="https://t.me/ReeAwakeBot">Open Telegram fallback</a><button class="chip" id="diagRetry" type="button">Retry status</button></div></div>
@@ -102,7 +102,7 @@ box-shadow:0 6px 0 rgba(43,33,56,.12);transition:transform .08s}
 #toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:16px;font-weight:700;font-size:14px;line-height:1.35;transition:transform .25s;width:max-content;max-width:min(340px,calc(100vw - 32px));text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.18);z-index:20}
 #toast.on{transform:translateX(-50%) translateY(0)}
 </style>
-<section class="group" id="controls" aria-label="Remote controls"><h2>Controls</h2><p class="small">Since 16 Dec 2026 ntfy.sh blocks publishing from web pages, so on free ntfy.sh these buttons, and the answer and report buttons below, cannot send commands. Use <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> for controls and approvals. The buttons work if you set <a href="../guide/#selfhost">your own ntfy server</a> in ⚙️ Settings here and on the Mac with <code>reeisawake config ntfy_server https://your-server</code>. Status above still updates read-only, and Refresh status still works.</p><div class="grid">
+<section class="group" id="controls" aria-label="Remote controls"><h2>Controls</h2><p class="small">Paired with Pair phone? These buttons send through the free relay. Your own relay wins if you set one. Old free ntfy.sh links are status only, so pair again. <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> is the fallback.</p><div class="grid">
   <button class="b butter" data-cmd="/stay">☀️ Stay awake<small>until I stop it</small></button>
   <button class="b butter" data-cmd="/stay 2">☀️ 2 hours<small>then sleeps</small></button>
   <button class="b plain" data-cmd="/stopstay">Stop staying awake<small>back to normal</small></button>
@@ -120,12 +120,12 @@ box-shadow:0 6px 0 rgba(43,33,56,.12);transition:transform .08s}
   <button class="b plain" data-cmd="/back">🏠 Back<small>stop away mode</small></button>
   <button class="b pink wide" id="panicBtn" data-cmd="/panic">🚨 Panic<small>deny everything, lock and sleep. Turn off only at the Mac.</small></button>
 </div></section>
-<section class="group" id="reopen" aria-label="Reopen agent app"><h2>Reopen agent app</h2><p class="small" id="reopenNote">Needs a relay pairing and a Reeisawake version with relay support. It is not in version 1.0.13 and no public relay is live yet, so these buttons stay off until you pair through your own or a community relay. Reopen only works while your computer is awake and online, and only for these four known apps. It never opens a random app, file, link or command. Telegram fallback: send <code>/open claude</code> (or codex, grok, muse) to @ReeAwakeBot.</p><div class="grid">
+<section class="group" id="reopen" aria-label="Reopen agent app"><h2>Reopen agent app</h2><p class="small" id="reopenNote">New in 1.0.14. Pair with Pair phone, keep the computer awake and online, then tap an app. Only these four known apps can open, never a random app, file, link or command. Telegram fallback: <code>/open claude</code> (or codex, grok, muse).</p><div class="grid">
   <button class="b mint" data-agent="claude" disabled>Open Claude<small>desktop app</small></button>
   <button class="b blue" data-agent="codex" disabled>Open Codex<small>in ChatGPT</small></button>
   <button class="b butter" data-agent="grok" disabled>Open Grok<small>Grok Build app</small></button>
   <button class="b pink" data-agent="muse" disabled>Open Muse<small>Mac app</small></button>
-</div><div class="small" id="relayStatus" role="status">Relay: not paired. Status here is read-only on free ntfy.sh; controls are in Telegram.</div></section>
+</div><div class="small" id="relayStatus" role="status">Relay: not paired yet. Scan Pair phone to pair through the free relay.</div></section>
 <section class="group" id="insights" aria-label="Reports and insights"><h2>Insights</h2><div class="grid">
   <button class="b blue" data-cmd="/status">📡 Status<small>what is running</small></button>
   <button class="b mint" data-cmd="/score">🛡 Security score<small>Mac safety check</small></button>
@@ -142,9 +142,16 @@ box-shadow:0 6px 0 rgba(43,33,56,.12);transition:transform .08s}
 #recent li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding-bottom:5px}
 #recent time{color:var(--mute);white-space:nowrap}
 </style>
-<section class="card" id="commands"><h2>All commands</h2><p class="small">Type these in Telegram <a href="https://t.me/ReeAwakeBot">@ReeAwakeBot</a> for controls and approvals. The buttons above only send if you use your own ntfy server; on free ntfy.sh this page shows status only.</p><table class="cmds"><tr><td><code>/ready</code></td><td>Can my agents reach the Mac?</td></tr><tr><td><code>/panic</code></td><td>Emergency: deny all, lock, sleep</td></tr><tr><td><code>/score</code></td><td>Mac security score</td></tr><tr><td><code>/story</code></td><td>This week as a short story</td></tr><tr><td><code>/stay</code></td><td>Keep awake, lid closed too. Add hours: /stay 2</td></tr><tr><td><code>/stopstay</code></td><td>Stop staying awake</td></tr><tr><td><code>/sleep</code></td><td>Sleep the Mac now</td></tr><tr><td><code>/status</code></td><td>What is running</td></tr><tr><td><code>/lock</code></td><td>Lock the screen now</td></tr><tr><td><code>/screen on|off</code></td><td>Keep screen on or let it turn off</td></tr><tr><td><code>/schedule</code></td><td>Show schedules</td></tr><tr><td><code>/allow</code></td><td>Approve latest request</td></tr><tr><td><code>/deny</code></td><td>Deny latest request</td></tr><tr><td><code>/pause</code></td><td>Let the Mac sleep normally</td></tr><tr><td><code>/resume</code></td><td>Undo pause</td></tr><tr><td><code>/away</code></td><td>Approvals to phone even with lid open</td></tr><tr><td><code>/back</code></td><td>Stop away mode</td></tr><tr><td><code>/report</code></td><td>Today summary</td></tr><tr><td><code>/audit</code></td><td>Check audit log</td></tr><tr><td><code>/open claude|codex|grok|muse</code></td><td>Reopen that agent app (needs a version with reopen support; not in 1.0.13)</td></tr></table></section>
-<section class="card" id="plannedRelay"><h2>Relay: code ready, no public relay live yet</h2><p class="small">Today this page shows live status on free ntfy.sh, and controls are in Telegram @ReeAwakeBot. Buttons here send through your own ntfy server. A federated relay is built in the repo (daemon, this page, Cloudflare and self-host relay code) but no public relay is deployed yet, and it is not in version 1.0.13. With your own or a community relay address and a newer Reeisawake, this page pairs through the relay and the buttons, approvals and reopen buttons work here. Think of a post office with many branches: your phone and computer send sealed, signed letters, a branch passes each letter on but cannot read it or fake your signature, and another branch can carry it if one is busy or closed. It is not in version 1.0.13. The plan is to keep it free for all users with no paid plan switched on, with honest limits at busy times. On iPhone, a Home Screen web app notification has no Allow or Deny buttons. Tap it, open Remote, then answer inside. On Android, notification buttons can work. Reopen agent: if your computer is awake and online but your agent app closed, tap Open Claude, Open Codex, Open Grok, or Open Muse in Remote, or send the same command in Telegram. Example: your Mac is awake at home, Claude closed, you tap Open Claude on your phone, and Reeisawake opens the Claude app on the Mac. If the computer is sleeping, off, or offline, Reeisawake cannot reopen anything until it wakes. Reopen only works for those four known agent apps. It never opens a random app, file, link, or command from the phone. This is not in version 1.0.13.</p></section>
-<section class="card" id="pairingHelp"><h2>Pairing help</h2><ol class="steps"><li>On your Mac open 👀 Reeisawake → <b>Pair phone</b>.</li><li>Scan the QR with your phone camera, or copy the link into ⚙️ Settings here.</li><li>Tap <b>Refresh status</b>. Battery, lid and agent apps should fill in. Your Mac sends its status every minute.</li><li>For controls and approvals, open <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a>. On free ntfy.sh this page is status only.</li></ol><p class="small">Treat the pairing link like a password. Never share it. Answer commands (/allow, /deny, /panic, MFA codes) are never queued offline. Other commands queue for 5 minutes only.</p></section>
+<section class="card" id="commands"><h2>All commands</h2><p class="small">The buttons above work here after Pair phone pairing. These Telegram commands in <a href="https://t.me/ReeAwakeBot">@ReeAwakeBot</a> stay as fallback.</p><table class="cmds"><tr><td><code>/ready</code></td><td>Can my agents reach the Mac?</td></tr><tr><td><code>/panic</code></td><td>Emergency: deny all, lock, sleep</td></tr><tr><td><code>/score</code></td><td>Mac security score</td></tr><tr><td><code>/story</code></td><td>This week as a short story</td></tr><tr><td><code>/stay</code></td><td>Keep awake, lid closed too. Add hours: /stay 2</td></tr><tr><td><code>/stopstay</code></td><td>Stop staying awake</td></tr><tr><td><code>/sleep</code></td><td>Sleep the Mac now</td></tr><tr><td><code>/status</code></td><td>What is running</td></tr><tr><td><code>/lock</code></td><td>Lock the screen now</td></tr><tr><td><code>/screen on|off</code></td><td>Keep screen on or let it turn off</td></tr><tr><td><code>/schedule</code></td><td>Show schedules</td></tr><tr><td><code>/allow</code></td><td>Approve latest request</td></tr><tr><td><code>/deny</code></td><td>Deny latest request</td></tr><tr><td><code>/pause</code></td><td>Let the Mac sleep normally</td></tr><tr><td><code>/resume</code></td><td>Undo pause</td></tr><tr><td><code>/away</code></td><td>Approvals to phone even with lid open</td></tr><tr><td><code>/back</code></td><td>Stop away mode</td></tr><tr><td><code>/report</code></td><td>Today summary</td></tr><tr><td><code>/audit</code></td><td>Check audit log</td></tr><tr><td><code>/open claude|codex|grok|muse</code></td><td>Reopen that agent app (1.0.14)</td></tr></table></section>
+<section class="card" id="plannedRelay"><h2>Relay: live and free</h2><ul class="steps small">
+<li><b>Default:</b> Pair phone pairs Remote through the free relay in 1.0.14.</li>
+<li><b>Sealed and signed:</b> the relay passes letters on. It cannot read or fake them.</li>
+<li><b>Your choice:</b> your own relay wins. Sovereign mode blocks the default relay.</li>
+<li><b>Fallback:</b> Telegram. Free ntfy.sh is status only.</li>
+<li><b>Free limits fail closed:</b> at the cap, requests stop or pause. No bill starts.</li>
+<li><b>Later:</b> Web Push wake is phase 2. Windows is experimental. Linux is planned.</li>
+</ul></section>
+<section class="card" id="pairingHelp"><h2>Pairing help</h2><ol class="steps"><li>On your Mac open 👀 Reeisawake → <b>Pair phone</b>.</li><li>Scan the QR with your phone camera, or copy the link into ⚙️ Settings here.</li><li>Tap <b>Refresh status</b>. Battery, lid and agent apps should fill in.</li><li>Controls, approvals and reopen now work here. <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> is the fallback.</li></ol><p class="small">Treat the pairing link like a password. Never share it. Answer commands (/allow, /deny, /panic, MFA codes) are never queued offline. Other commands queue for 5 minutes only.</p></section>
 <section class="card" id="recentCard">
   <h2>Recent activity</h2>
   <ul id="recent"><li><span class="small">Nothing yet.</span></li></ul>
@@ -159,7 +166,7 @@ input{min-height:46px;border-radius:12px;border:2px solid var(--line);padding:0 
 </style>
 <dialog id="setup">
   <h2>Link your Mac</h2>
-  <p class="small">This page reads your Mac status through ntfy. On free ntfy.sh it cannot send commands, because ntfy.sh blocks publishing from web pages since 16 Dec 2026. To use the buttons here, set your own ntfy server below and on the Mac with <code>reeisawake config ntfy_server https://your-server</code>. Your details stay only in this browser on this phone.</p>
+  <p class="small">Easiest: scan the Pair phone QR code. That pairs Remote through the free relay. Paste a pairing link here only if the QR code did not open. Your details stay only in this browser on this phone.</p>
   <label>Pairing link or topic<input id="topic" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="paste the link from Pair phone"></label>
   <p class="small">On your Mac, open 👀 → Pair phone → Copy link, and paste it here (AirDrop or Notes work). Or scan the QR code. Treat it like a password.</p>
   <label>Server<input id="server" value="https://ntfy.sh" autocapitalize="off" spellcheck="false"></label>
@@ -169,7 +176,7 @@ input{min-height:46px;border-radius:12px;border:2px solid var(--line);padding:0 
 
 <div id="toast" role="status"></div>
 
-<footer class="small">👀 Reeisawake 1.0.13 · <a href="../">Website</a> · <a href="../guide/">Guide</a> · <a href="https://github.com/wavesree/reeisawake">GitHub</a> · <a href="https://t.me/ReeAwakeBot">Telegram</a><br>Free and open source by Reema A A Awad.</footer>
+<footer class="small">👀 Reeisawake 1.0.14 · <a href="../">Website</a> · <a href="../guide/">Guide</a> · <a href="https://github.com/wavesree/reeisawake">GitHub</a> · <a href="https://t.me/ReeAwakeBot">Telegram</a><br>Free and open source by Reema A A Awad.</footer>
 </main>
 <script type="module">
 import { RelayConnection, b64uDec } from "./relay-client.js";
@@ -182,7 +189,7 @@ let cfg = {topic:store.get('topic'), server:store.get('server')||'https://ntfy.s
 if (!okServer(cfg.server)) cfg.server = 'https://ntfy.sh';
 // A private link from "reeisawake remote" carries the topic after #, read once, then removed from the address bar.
 {const h=new URLSearchParams(location.hash.slice(1)); if(okTopic(h.get('t')) && (!h.get('s') || okServer(h.get('s')))){cfg.topic=h.get('t'); cfg.server=h.get('s')||'https://ntfy.sh';
- store.set('topic',cfg.topic); store.set('server',cfg.server); try{history.replaceState(null,'',location.pathname)}catch(e){}}}
+ store.set('topic',cfg.topic); store.set('server',cfg.server); if(!h.get('r')){try{history.replaceState(null,'',location.pathname)}catch(e){}}}}
 let relayCfg = {secret: store.get('relay-secret'), urls: []};
 try{ relayCfg.urls = JSON.parse(store.get('relay-urls') || '[]'); }catch(e){ relayCfg.urls = []; }
 {const h=new URLSearchParams(location.hash.slice(1));
@@ -199,7 +206,7 @@ const toast = msg => {const t=$('toast');t.textContent=String(msg).slice(0,150);
 const diag = (title,text) => {const d=$('diag'); if(!d)return; d.hidden=false; $('diagTitle').textContent=title; $('diagText').textContent=text;};
 const clearDiag = () => {const d=$('diag'); if(d)d.hidden=true;};
 const publicNtfy = () => /^https:\/\/(www\.)?ntfy\.sh\/?$/.test(cfg.server);
-const blockedDiag = () => diag('Controls need Telegram or your own server','ntfy.sh blocks publishing from web pages since 16 Dec 2026, so this page can read status but cannot send commands through ntfy.sh. Use Telegram @ReeAwakeBot, or host your own ntfy server and set it in \u2699\ufe0f here and on the Mac (reeisawake config ntfy_server https://your-server).');
+const blockedDiag = () => diag('Pair again for Remote controls','This pairing is status only on free ntfy.sh. On your computer open Pair phone and scan the new QR: it pairs this page through the free relay, so buttons and approvals work here. Telegram @ReeAwakeBot is the fallback.');
 const base = () => cfg.server.replace(/\/+$/,'') + '/' + encodeURIComponent(cfg.topic);
 const hdrs = () => cfg.token ? {Authorization:'Bearer '+cfg.token} : {};
 
@@ -218,7 +225,7 @@ async function flushQueue(){if(!cfg.topic||!queue.length){saveQueue();return;}le
 async function send(cmd){
   if(relayConn) return relaySendCmd(cmd);
   if(!cfg.topic){$('setup').showModal();return false;}
-  if(publicNtfy()){blockedDiag();toast('ntfy.sh blocks web controls. Use Telegram.');return false;}
+  if(publicNtfy()){blockedDiag();toast('Pair again with Pair phone for free relay controls.');return false;}
   let lastErr=null;
   for(let i=0;i<3;i++){try{await postCmd(cmd);flushQueue();return true;}catch(e){lastErr=e;if(/HTTP (401|403|429)/.test(e.message))break;await sleepMs(800*(i+1));}}
   const e=lastErr||new Error('offline');

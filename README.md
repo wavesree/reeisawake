@@ -18,19 +18,17 @@ Made by **Reema A A Awad**, cybersecurity engineering student in the UAE · [git
 
 ---
 
-## Remote today, in plain words
+## Remote in 1.0.14, in plain words
 
-**What changed:** On 16 Dec 2026, free ntfy.sh stopped letting web pages send messages through it. Example: you open Remote on your iPhone and tap Sleep. The tap cannot travel through free ntfy.sh to your Mac, so waiting or tapping again will not fix it. This is not your phone and not your Mac.
+- **Free relay live, default on pairing.** The public relay at `https://reeisawake-relay.rreemaaawad.workers.dev` is live and free for all users. In 1.0.14, **Pair phone** shows a QR code that pairs Remote for controls, Allow or Deny approvals, and reopen. Example: scan the QR, open Remote, tap Sleep, and the Mac gets it through the relay.
+- **Sealed and signed.** Think of a post office. Your phone and computer send sealed, signed letters. The relay passes each letter on, but it cannot read it or fake your signature.
+- **Your relay wins.** Set your own relay and Pair phone uses yours instead of the default. Sovereign mode blocks the default relay; only a relay you mark as your own can run.
+- **Reopen agent.** Computer awake and online, agent app closed? Tap Open Claude, Open Codex, Open Grok, or Open Muse in Remote, or use Telegram. It only opens those four known apps, never a random app, file, link, or command. A sleeping, off, or offline computer cannot reopen anything until it wakes.
+- **Fallbacks.** Telegram @ReeAwakeBot stays the fallback for controls and approvals. Free ntfy.sh is status only since 16 Dec 2026, because it blocks web pages from sending. Your own ntfy server can still carry Remote buttons. Guide: [self-host](https://wavesree.github.io/reeisawake/guide/#selfhost).
+- **Free limits fail closed.** No paid plan is switched on. At a free cap, requests stop or pause and Remote says so. It does not quietly become a bill.
+- **Limits.** Mac is the tested host. Windows is experimental until a real Windows machine test. Linux host support is planned. Web Push wake is phase 2, not in 1.0.14. On iPhone, a Home Screen notification has no Allow or Deny buttons: tap it, open Remote, answer inside. Android notification buttons can work.
 
-**What works today:** Remote still shows live status, because your Mac sends its status out every minute and Remote reads it. For controls and Allow or Deny today, use Telegram @ReeAwakeBot. Example: a risky command waits, Telegram shows Allow and Deny, and you tap one there. If you run your own ntfy server, the Remote buttons can work through your server. The [guide](https://wavesree.github.io/reeisawake/guide/#selfhost) teaches that setup.
-
-**Relay code ready, no public relay live yet:** a federated relay. Think of a post office with many branches. Your phone and computer each put messages in sealed, signed letters. A branch passes the letter on, but it cannot read it or fake your signature. If one branch is busy or closed, another branch can carry the letter. The daemon, Remote page, Cloudflare relay and self-host relay code are in this repo, off by default, with no default relay address. It is not in version 1.0.13 and no public relay is deployed yet, so do not rely on it today. Self-host steps: [relay/README.md](relay/README.md). Protocol: [docs/relay-protocol.md](docs/relay-protocol.md).
-
-**Reopen agent, in the code but not in 1.0.13:** if your computer is awake and online but your agent app closed, tap Open Claude, Open Codex, Open Grok, or Open Muse in Remote, or send the same command in Telegram. Example: your Mac is awake at home, Claude closed, you tap Open Claude on your phone, and Reeisawake opens the Claude app on the Mac. If the computer is sleeping, off, or offline, Reeisawake cannot reopen anything until it wakes. Reopen only works for those four known agent apps. It never opens a random app, file, link, or command from the phone. This is not in version 1.0.13.
-
-**Free promise and honest limit:** Reeisawake stays free, and the plan is to keep Remote free for all users with no paid plan switched on. Free public branches have limits, so at busy times service may slow down, pause new pairings, or ask you to use Telegram or your own server. It will not quietly become a bill, and Remote must say clearly if a command did not reach your computer.
-
-**Platform limits:** Mac is the tested host. Windows is experimental until it is tested on a real Windows machine. A Linux host is part of the planned relay design, not a promise in 1.0.13. On iPhone, a Home Screen web app can show a notification, but Apple gives it no Allow or Deny buttons in that notification. You tap the notification, open Remote, then answer inside. On Android, notification buttons can work. A sleeping computer is offline, so no relay can control it until it wakes.
+Relay self-host steps: [relay/README.md](relay/README.md). Protocol: [docs/relay-protocol.md](docs/relay-protocol.md).
 
 ## Features
 
@@ -41,16 +39,16 @@ Made by **Reema A A Awad**, cybersecurity engineering student in the UAE · [git
 | ☀️ **Stay awake** | `reeisawake stay`, `/stay` from your phone, or one click in the menu bar. Add hours for a timer (`/stay 4`). |
 | 💤 **Smart sleep** | When there's no reason to stay awake (Claude app closed, Stay awake off, no task running), the Mac sleeps. `/sleep` puts it to sleep right away. |
 | 👀 **Lid-closed alert** | When you close the lid and the Mac stays awake, your phone gets a 👀 message, so you know Claude can still reach it. |
-| 📱 **Phone approvals** | Allow or deny from your phone in Telegram, or with ntfy buttons (Android). On free ntfy.sh the Remote web page shows status only, since 16 Dec 2026. See Remote today below. |
+| 📱 **Phone approvals** | Allow or deny in Remote through the free relay, in Telegram, or with ntfy buttons (Android). Free ntfy.sh is status only. See Remote in 1.0.14 above. |
 | ⌚ **Apple Watch** | Tap a Shortcut on your watch, or say *"Hey Siri, Reeisawake Allow"*. |
 | 👀 **Mac app** | A real menu bar app. The icon is a pair of eyes that blink and change with the Mac's state: open (keeping awake), heavy lids (battery getting low), closed (normal sleep), wide (something needs you) or paused. Click it for a panel with switches and buttons, plus a Settings window. Built on your Mac during install. |
 | 👋 **Welcome guide** | The first time the app opens, a short window sets everything up with buttons: lid-closed permission (a normal Mac password box, no Terminal), Claude app mode, Claude Code, phone pairing, screen lock and sounds. |
-| 📷 **QR pairing** | Scan a QR code on the Mac with your iPhone camera and the phone remote status page is ready. Controls today need Telegram, unless you run your own ntfy server. |
+| 📷 **QR pairing** | Scan the Pair phone QR code with your phone camera. It pairs Remote for controls, approvals and reopen through the free relay, or your own relay if you set one. |
 | ✅ **Ready check** | One look tells you if Claude on your phone can reach the Mac right now: awake, online and the Claude app open. In the menu, on the phone remote, or `/ready`. |
 | ⏳ **Battery time left** | It learns how fast the battery drains while the lid is closed and tells you how long until the safety sleep, like "about 3 h 20 min left". |
 | ☀️ **Morning recap** | After a night of staying awake, one message in the morning: how long it stayed awake, battery used, tasks finished, Wi-Fi drops, lid opened. Nothing is sent if nothing happened. |
 | 🔔 **Sounds** | Soft Mac sounds when it starts staying awake, when a Claude Code task finishes and when something needs you. Can be switched off. |
-| 📲 **Phone remote** | A home-screen status page with a live status card. Its big buttons (Stay, Sleep, Lock, Screen on, Pause) send only through your own ntfy server. On free ntfy.sh use Telegram for controls. `reeisawake remote` sends you the private link. |
+| 📲 **Phone remote** | A home-screen page with live status and big buttons (Stay, Sleep, Lock, Screen on, Pause). Buttons send through the free relay by default. Telegram is the fallback; free ntfy.sh is status only. |
 | 👁 **Keep screen on** | Keeps the screen on while the lid is open, for websites that only work while showing (like some AI detectors). |
 | 🔁 **Claude app auto-reopen** | If the Claude app closes while you're away, it opens again (at most 3 times an hour). |
 | 📶 **Wi-Fi watch** | Notices when the Mac goes offline, turns Wi-Fi off and on to reconnect, and tells you when it's back. |
@@ -101,7 +99,7 @@ Made by **Reema A A Awad**, cybersecurity engineering student in the UAE · [git
 19. **Compliance mapping.** `reeisawake compliance` shows all 24 Reeisawake controls mapped to **ISO/IEC 27001:2022 Annex A**, **ISO/IEC 42001:2023 Annex A** (AI management), **NIST CSF 2.0**, the **UAE IA Standard v2.1** (November 2025), the **Dubai ISR v3.1** domains (DESC) and the **UAE PDPL** (Federal Decree-Law 45/2021). It can export as CSV or JSON. The full GRC pack is in [`docs/grc`](docs/grc).
 20. **SIEM export.** `reeisawake export cef | leef | json` turns the audit log into the formats SOC tools read: CEF for Microsoft Sentinel and ArcSight, LEEF for IBM QRadar, and JSON (Elastic Common Schema fields) for Splunk. Each event keeps its severity, its MITRE technique and its audit hash.
 21. **ATT&CK Navigator layer.** `reeisawake attack-layer --out layer.json` makes a file for the MITRE ATT&CK Navigator. It colours every technique Reeisawake watches, and how often each one was actually seen on your Mac.
-22. **Data sovereignty.** `reeisawake datamap` lists every place data goes, who runs it and what is sent. `reeisawake sovereign on AE` blocks third-party cloud channels (Telegram, public ntfy.sh), so alerts only go to a server you control. See [self-hosting ntfy in the UAE](docs/grc/self-host-ntfy.md).
+22. **Data sovereignty.** `reeisawake datamap` lists every place data goes, who runs it and what is sent. `reeisawake sovereign on AE` blocks third-party cloud channels (Telegram, public ntfy.sh and the default relay), so alerts only go to a server you control. A custom relay you mark as your own can still run. See [self-hosting ntfy in the UAE](docs/grc/self-host-ntfy.md).
 
 **Fun**
 
@@ -188,10 +186,11 @@ The eyes appear in the system tray (bottom right). Right-click them for Stay awa
 | Telegram (iPhone and Android) | ✅ | ✅ `/allow`, `/status`, … | via Shortcut |
 | ntfy app on Android | ✅ | ✅ | - |
 | ntfy app on iPhone | ⚠️ may not show buttons | ✅ | via Shortcut |
+| Remote, paired by Pair phone QR (free relay) | ✅ | ✅ | - |
 | Remote web page on free ntfy.sh | ❌ status only since 16 Dec 2026 | ❌ use Telegram | - |
 | Remote web page, your own ntfy server | ✅ buttons send | ✅ | - |
 
-On iPhone, use **Telegram**, or the **Shortcut** below, to answer requests.
+On iPhone, answer in Remote after Pair phone pairing, or use **Telegram** or the **Shortcut** below. Telegram stays the fallback.
 
 **Apple Watch / iPhone Shortcut:** run `reeisawake shortcut`. It prints two links and step-by-step instructions to make "Reeisawake Allow" and "Reeisawake Deny" shortcuts with one action each ("Get Contents of URL"). Turn on *Show on Apple Watch* and you can approve from your wrist.
 

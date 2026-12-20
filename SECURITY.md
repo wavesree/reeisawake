@@ -22,9 +22,9 @@ This is a one-person open-source project, so these are targets, not guarantees. 
 
 ## Scope
 
-In scope: the `reeisawake` program, the installers and uninstallers (`install.sh`, `windows/*.ps1`), the macOS sudoers rule, the menu bar app and Windows tray, the phone remote, the approval flow (ntfy, Telegram, Shortcuts, MFA), secret redaction, the risky-command guard, the audit log, the integrity check and the MCP server.
+In scope: the `reeisawake` program, the installers and uninstallers (`install.sh`, `windows/*.ps1`), the macOS sudoers rule, the menu bar app and Windows tray, the phone remote, the approval flow (relay, ntfy, Telegram, Shortcuts, MFA), secret redaction, the risky-command guard, the audit log, the integrity check and the MCP server.
 
-Relay code in this repo (`relay/`, daemon and Remote relay clients) is in scope for reports, but it is off by default, not in version 1.0.13, and no public relay is deployed yet, so there is no live relay service to test against. Test only against your own self-hosted relay and your own pairing. Out of scope: ntfy.sh, Telegram, GitHub and Apple services themselves; social engineering; attacks that need someone already in full control of the user's account.
+Relay code in this repo (`relay/`, daemon and Remote relay clients) is in scope for reports. In 1.0.14 the free public relay at `https://reeisawake-relay.rreemaaawad.workers.dev` is live and is the default when you pair with Pair phone. A custom relay you set wins over the default, and sovereign mode blocks the default relay. Test only with your own pairing and your own devices. Do not flood the public relay or test against other users' rooms. Out of scope: ntfy.sh, Telegram, GitHub, Cloudflare and Apple services themselves; social engineering; attacks that need someone already in full control of the user's account.
 
 ## Good-faith research
 

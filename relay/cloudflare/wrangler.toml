@@ -1,4 +1,5 @@
-# Reeisawake relay on Cloudflare Workers Free. Deploy-ready, not deployed.
+# Reeisawake relay on Cloudflare Workers Free. Live default relay:
+# https://reeisawake-relay.rreemaaawad.workers.dev
 # Stay on Workers Free. Never enable Workers Paid, never add a payment
 # method for paid usage. On the free plan, over-limit operations fail
 # closed until 00:00 UTC instead of becoming a bill. Steps: ../README.md
@@ -6,6 +7,7 @@ name = "reeisawake-relay"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
+preview_urls = false
 
 [[durable_objects.bindings]]
 name = "RELAY_ROOM"

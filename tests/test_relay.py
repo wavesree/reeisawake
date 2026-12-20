@@ -219,13 +219,86 @@ class TestOpenAgent(Base):
                              ("not_installed", "unsupported_platform"))
 
 
-class TestDefaultOff(Base):
-    def test_relay_off_by_default(self):
+class TestDefaultRelay(Base):
+    def test_free_default_relay_ships(self):
         cfg = self.r.load_config()
-        self.assertFalse(cfg["relay"]["enabled"])
-        self.assertEqual(cfg["relay"]["urls"], [])
-        self.assertEqual(self.r.RELAY_DEFAULT_URLS, [])
-        self.assertFalse(self.r.relay_active(cfg))
+        self.assertFalse(cfg["relay"]["enabled"])   # until Pair phone
+        self.assertEqual(cfg["relay"]["urls"], [])  # no custom relay stored
+        self.assertEqual(self.r.RELAY_DEFAULT_URLS,
+                         ["https://reeisawake-relay.rreemaaawad.workers.dev"])
+        rc = self.r.relay_config(cfg)
+        self.assertTrue(rc["using_default"])
+        self.assertEqual(rc["urls"], self.r.RELAY_DEFAULT_URLS)
+        self.assertFalse(self.r.relay_active(cfg))  # not paired yet
+
+    def test_custom_relay_wins_over_default(self):
+        cfg = self.r.load_config()
+        cfg["relay"] = {"enabled": True, "urls": ["https://relay.example"],
+                        "pairings": [], "own_server": True}
+        rc = self.r.relay_config(cfg)
+        self.assertFalse(rc["using_default"])
+        self.assertEqual(rc["urls"], ["https://relay.example"])
+        self.assertTrue(rc["own_server"])
+
+    def test_sovereign_blocks_default_allows_own(self):
+        cfg = self.r.load_config()
+        cfg["sovereign_mode"] = True
+        cfg["relay"] = {"enabled": True, "urls": [], "pairings": [],
+                        "own_server": False}
+        self.assertFalse(self.r.channel_allowed(cfg, "relay"))
+        cfg["relay"] = {"enabled": True, "urls": ["https://relay.example"],
+                        "pairings": [], "own_server": True}
+        self.assertTrue(self.r.channel_allowed(cfg, "relay"))
+        # Even marked own, the public default host stays blocked.
+        cfg["relay"] = {"enabled": True,
+                        "urls": ["https://reeisawake-relay.rreemaaawad.workers.dev"],
+                        "pairings": [], "own_server": True}
+        self.assertFalse(self.r.channel_allowed(cfg, "relay"))
+
+    def test_enable_no_address_uses_default(self):
+        import io
+        from contextlib import redirect_stdout
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(self.r.cmd_relay(["enable"]), 0)
+        cfg = self.r.load_config()
+        self.assertTrue(cfg["relay"]["enabled"])
+        self.assertEqual(cfg["relay"]["urls"], [])  # default not stored as custom
+        self.assertTrue(self.r.relay_config(cfg)["using_default"])
+
+    def test_pair_flow_pairs_through_default(self):
+        with mock.patch.object(self.r, "relay_register_room", return_value="{}"):
+            cfg = self.r.ensure_relay_pairing(self.r.load_config())
+        rc = self.r.relay_config(cfg)
+        self.assertTrue(rc["enabled"])
+        self.assertEqual(len(rc["pairings"]), 1)
+        self.assertTrue(self.r.relay_active(cfg))
+        link = self.r.remote_link({**cfg, "ntfy": {**cfg["ntfy"], "topic": "topic12345"}})
+        self.assertIn("#t=topic12345", link)
+        self.assertIn("&r=", link)
+        self.assertIn("relay=https%3A%2F%2Freeisawake-relay.rreemaaawad.workers.dev", link)
+        # Pairing again reuses the same controller, no duplicates.
+        with mock.patch.object(self.r, "relay_register_room", return_value="{}"):
+            cfg2 = self.r.ensure_relay_pairing(self.r.load_config())
+        self.assertEqual(len(self.r.relay_config(cfg2)["pairings"]), 1)
+
+    def test_pair_flow_sovereign_skips_default(self):
+        cfg = self.r.load_config()
+        cfg["sovereign_mode"] = True
+        self.r.save_config(cfg)
+        with mock.patch.object(self.r, "relay_register_room", return_value="{}"):
+            cfg = self.r.ensure_relay_pairing(self.r.load_config())
+        self.assertEqual(self.r.relay_config(cfg)["pairings"], [])
+
+    def test_revoke_removes_pairing(self):
+        with mock.patch.object(self.r, "relay_register_room", return_value="{}"):
+            cfg = self.r.ensure_relay_pairing(self.r.load_config())
+        pid = self.r.relay_config(cfg)["pairings"][0]["id"]
+        import io
+        from contextlib import redirect_stdout
+        with mock.patch.object(self.r, "_relay_delete_room"), \
+             redirect_stdout(io.StringIO()):
+            self.assertEqual(self.r.cmd_relay(["revoke", pid]), 0)
+        self.assertEqual(self.r.relay_config(self.r.load_config())["pairings"], [])
 
     def test_config_hides_pairing_secret(self):
         cfg = self.r.load_config()
