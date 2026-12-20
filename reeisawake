@@ -43,7 +43,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.14"
+VERSION = "1.0.15"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -4706,6 +4706,9 @@ NEWS_STATE = os.path.join(STATE, "news.json")
 CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
 # Short, plain notes shown once after an update. Newest first. Keep each line short.
 WHATS_NEW = {
+    "1.0.15": [
+        "Open Grok works: reopen checks the Apple signature, not the app name",
+    ],
     "1.0.14": [
         "Remote controls are back: Pair phone now pairs through the free relay",
         "Allow, Deny, Panic, Lock, Sleep and Open agent buttons work in Remote",
@@ -5039,11 +5042,19 @@ RELAY_BUCKETS = [256, 512, 1024, 2048, 4096, 8192, 12288]
 OPEN_AGENTS = ("claude", "codex", "grok", "muse")
 # Fixed host-side allowlist. The phone only picks one of these four names;
 # it can never send an app name, path, bundle ID, URL or command.
+# mac_ids: the Apple code signatures (bundle ID, developer team ID) each app
+# really ships with. macOS checks the signature, so a renamed or fake app fails.
+# Grok Build.app is built on Cursor and signed with Cursor's identity.
 OPEN_AGENT_APPS = {
-    "claude": {"label": "Claude", "mac_app": "Claude.app", "open_name": "Claude"},
-    "codex": {"label": "ChatGPT (Codex)", "mac_app": "ChatGPT.app", "open_name": "ChatGPT"},
-    "grok": {"label": "Grok Build", "mac_app": "Grok Build.app", "open_name": "Grok Build"},
-    "muse": {"label": "Muse", "mac_app": "Muse.app", "open_name": "Muse"},
+    "claude": {"label": "Claude", "mac_app": "Claude.app", "open_name": "Claude",
+               "mac_ids": [("com.anthropic.claudefordesktop", "Q6L2SF6YDW")]},
+    "codex": {"label": "ChatGPT (Codex)", "mac_app": "ChatGPT.app", "open_name": "ChatGPT",
+              "mac_ids": [("com.openai.codex", "2DC432GLL2"),
+                          ("com.openai.chat", "2DC432GLL2")]},
+    "grok": {"label": "Grok Build", "mac_app": "Grok Build.app", "open_name": "Grok Build",
+             "mac_ids": [("com.todesktop.230313mzl4w4u92", "VDXQ22DGB9")]},
+    "muse": {"label": "Muse", "mac_app": "Muse.app", "open_name": "Muse",
+             "mac_ids": [("com.meta.endo", "V9WTTPBFK9")]},
 }
 
 
@@ -5549,28 +5560,35 @@ def _agent_already_open(agent):
     return OPEN_AGENT_APPS[agent]["open_name"] in agent_apps_open()
 
 
+def _mac_signature_ok(path, ids):
+    """Ask macOS (codesign) whether the app at path is validly signed by one
+    of the expected developer identities. Fixed arguments, no shell."""
+    for bundle_id, team in ids:
+        if not (re.fullmatch(r"[A-Za-z0-9.-]+", bundle_id) and re.fullmatch(r"[A-Z0-9]{10}", team)):
+            continue
+        req = ('=anchor apple generic and identifier "%s" '
+               'and certificate leaf[subject.OU] = "%s"' % (bundle_id, team))
+        try:
+            code, _out = run(["/usr/bin/codesign", "--verify", "--strict",
+                              "-R", req, path], timeout=30)
+        except Exception:
+            code = 1
+        if code == 0:
+            return True
+    return False
+
+
 def _mac_agent_app_path(agent):
-    """Resolve one fixed app from the two normal app folders and check the
-    bundle really is that app. A fake app with a trusted name somewhere
-    else (Downloads, a mounted image) is never launched."""
-    import plistlib
+    """Resolve one fixed app from the two normal app folders and check with
+    macOS that it is really signed by that app's developer (bundle ID and
+    team ID). A fake or renamed app with a trusted name, or one placed
+    somewhere else (Downloads, a mounted image), is never launched."""
     app = OPEN_AGENT_APPS[agent]["mac_app"]
     for folder in ("/Applications", os.path.join(HOME, "Applications")):
         path = os.path.join(folder, app)
-        plist_path = os.path.join(path, "Contents", "Info.plist")
-        if not os.path.isdir(path) or not os.path.isfile(plist_path):
+        if not os.path.isdir(path):
             continue
-        try:
-            with open(plist_path, "rb") as f:
-                info = plistlib.load(f)
-        except Exception:
-            return None, "identity_mismatch"
-        exe = info.get("CFBundleExecutable") or ""
-        bundle_name = info.get("CFBundleName") or info.get("CFBundleDisplayName") or ""
-        expected = OPEN_AGENT_APPS[agent]["open_name"]
-        if exe != expected and bundle_name != expected:
-            return None, "identity_mismatch"
-        if "/" in exe or not os.path.isfile(os.path.join(path, "Contents", "MacOS", exe)):
+        if not _mac_signature_ok(path, OPEN_AGENT_APPS[agent].get("mac_ids") or []):
             return None, "identity_mismatch"
         return path, None
     return None, None
