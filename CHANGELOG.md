@@ -10,6 +10,8 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 - **Guard bypass closed (T1562.001).** On 13 Dec an agent whose `echo yes | bash scripts/live_eval.sh destroy` was blocked reran it as `bash scripts/live_eval.sh destroy < yes.txt`. A shell fed from a file, a here-doc or a here-string now counts as piping into a shell. A command the guard blocks is also remembered for an hour in that session, so rerunning it in another form needs your OK too.
 - **Reused MFA code no longer locks you out (T1110).** A right code that was already used (for example typed on the web remote and again in Telegram) now gets "That code was already used" and does not count as a wrong guess. Wrong codes still lock phone approvals after 5 in 15 minutes, and a reused code still allows nothing. Checking and using a code is one atomic step, so two channels cannot both spend one code.
+- **Clearer weekly security report.** Reeisawake eyes logo in the header, a version pill that shows the version running on your Mac, and an update banner when a newer release exists (one quick GitHub check, skipped offline and in sovereign mode). Rounded cards and cream page to match the website.
+- **Plain words everywhere.** Battery is shown as full charges (for example 488% added up becomes about 4.9 full charges). Every rule shows its technique and what it means. "No answer in time" now says the command was blocked because nobody replied. A new row counts commands you were asked about on screen at the Mac. Rows with no shell command (web pages, file edits, app connectors) say what the agent did instead of staying blank. Commands use a code font.
 
 ## 1.0.15 - 2026-12-20
 

@@ -4185,27 +4185,104 @@ def pdf_label(s, fallback):
     return kept if kept == s else "%s (%s)" % (kept.strip(), "some letters not shown")
 
 
+CREAM = (1, 0.98, 0.94)
+WHITE = (1, 1, 1)
+OK_GREEN = (0.12, 0.55, 0.32)
+# Plain words for rules that are not in the command rule list.
+EXTRA_RULES = {
+    "tainted_session": ("Acted right after reading a likely prompt injection",
+                        "ATLAS AML.T0051"),
+    "guard_error": ("The safety check could not finish, so the command was stopped", ""),
+}
+SAFETY_HINTS = {
+    "Battery floor sleeps": "Let the Mac sleep to protect a low battery",
+    "Heat guard sleeps": "Let the Mac sleep because it got too hot",
+    "Stuck-run alerts": "An agent looked stuck, so you got an alert",
+    "Watchdog rescues": "Normal sleep came back after the service stopped",
+    "Service restarts": "The Reeisawake background service started",
+}
+DECISION_WORDS = {"phone_approval": "Sent to phone", "ask_at_desk": "Asked at Mac", "warn_only": "Warning only"}
+_K = 0.5523  # how far bezier handles reach to draw a circle
+
+
 class PDF:
     W, H = 595, 842  # A4 in points
 
-    def __init__(self):
+    def __init__(self, bg=None):
         self.pages = []
+        self.bg = bg
         self.new_page()
 
     def new_page(self):
         self.ops = []
         self.pages.append(self.ops)
+        if self.bg:
+            self.rect(0, 0, self.W, self.H, self.bg)
 
     def rect(self, x, y, w, h, rgb):
         self.ops.append("%.3f %.3f %.3f rg %.1f %.1f %.1f %.1f re f" % (rgb + (x, y, w, h)))
 
-    def text(self, x, y, s, size=11, bold=False, rgb=INK):
-        self.ops.append("BT /%s %d Tf %.3f %.3f %.3f rg %.1f %.1f Td (%s) Tj ET" % (
-            "F2" if bold else "F1", size, rgb[0], rgb[1], rgb[2], x, y, _pdf_clean(s)))
+    def _paint(self, path, fill, stroke, lw):
+        ops = []
+        if fill:
+            ops.append("%.3f %.3f %.3f rg" % fill)
+        if stroke:
+            ops.append("%.3f %.3f %.3f RG %.2f w" % (stroke + (lw,)))
+        ops.append(path + (" B" if fill and stroke else (" f" if fill else " S")))
+        self.ops.append("q " + " ".join(ops) + " Q")
+
+    def rrect(self, x, y, w, h, r, fill=None, stroke=None, lw=1.5):
+        """Rounded box, like the cards on the website."""
+        r = min(r, w / 2, h / 2)
+        c = r * (1 - _K)
+        p = ("%.1f %.1f m %.1f %.1f l %.1f %.1f %.1f %.1f %.1f %.1f c %.1f %.1f l "
+             "%.1f %.1f %.1f %.1f %.1f %.1f c %.1f %.1f l %.1f %.1f %.1f %.1f %.1f %.1f c "
+             "%.1f %.1f l %.1f %.1f %.1f %.1f %.1f %.1f c h") % (
+            x + r, y, x + w - r, y, x + w - c, y, x + w, y + c, x + w, y + r, x + w, y + h - r,
+            x + w, y + h - c, x + w - c, y + h, x + w - r, y + h, x + r, y + h,
+            x + c, y + h, x, y + h - c, x, y + h - r, x, y + r, x, y + c, x + c, y, x + r, y)
+        self._paint(p, fill, stroke, lw)
+
+    def ellipse(self, cx, cy, rx, ry, fill=None, stroke=None, lw=1.5):
+        kx, ky = rx * _K, ry * _K
+        p = ("%.2f %.2f m %.2f %.2f %.2f %.2f %.2f %.2f c %.2f %.2f %.2f %.2f %.2f %.2f c "
+             "%.2f %.2f %.2f %.2f %.2f %.2f c %.2f %.2f %.2f %.2f %.2f %.2f c h") % (
+            cx + rx, cy, cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry,
+            cx - kx, cy + ry, cx - rx, cy + ky, cx - rx, cy,
+            cx - rx, cy - ky, cx - kx, cy - ry, cx, cy - ry,
+            cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy)
+        self._paint(p, fill, stroke, lw)
+
+    def logo(self, x, y, h):
+        """The Reeisawake eyes (same shapes as docs/favicon.svg), bottom-left corner at x, y."""
+        s = h / 28.0
+        X = lambda v: x + v * s
+        Y = lambda v: y + (28 - v) * s
+        for ex in (9.5, 27.5):
+            self.ellipse(X(ex), Y(14), 7.6 * s, 10.6 * s, fill=WHITE, stroke=INK, lw=2.4 * s)
+            self.ellipse(X(ex + 2.5), Y(16.4), 3.9 * s, 3.9 * s, fill=INK)
+            self.ellipse(X(ex + 3.9), Y(14.9), 1.35 * s, 1.35 * s, fill=WHITE)
+
+    def text(self, x, y, s, size=11, bold=False, rgb=INK, mono=False):
+        font = "F3" if mono else ("F2" if bold else "F1")
+        self.ops.append("BT /%s %.1f Tf %.3f %.3f %.3f rg %.1f %.1f Td (%s) Tj ET" % (
+            font, size, rgb[0], rgb[1], rgb[2], x, y, _pdf_clean(s)))
 
     @staticmethod
-    def wrap(s, size, width):
-        per_line = max(10, int(width / (size * 0.5)))
+    def width(s, size, bold=False, mono=False):
+        """Rough text width in points (good enough to place pills and cut long hints)."""
+        return len(str(s)) * size * (0.6 if mono else (0.56 if bold else 0.52))
+
+    @staticmethod
+    def fit(s, size, width, bold=False):
+        s = str(s)
+        while s and PDF.width(s, size, bold) > width:
+            s = s[:-2].rstrip() + "…"
+        return s
+
+    @staticmethod
+    def wrap(s, size, width, mono=False):
+        per_line = max(10, int(width / (size * (0.6 if mono else 0.5))))
         words, lines, cur = str(s).split(), [], ""
         for w in words:
             while len(w) > per_line:
@@ -4226,14 +4303,16 @@ class PDF:
     def to_bytes(self):
         objs = ["<< /Type /Catalog /Pages 2 0 R >>", None,
                 "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
-                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"]
+                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+                "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>"]
         kids = []
         for ops in self.pages:
             stream = "\n".join(ops).encode("cp1252")
             objs.append(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
             content_id = len(objs)
             objs.append("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Contents %d 0 R "
-                        "/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>" % (self.W, self.H, content_id))
+                        "/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> >>"
+                        % (self.W, self.H, content_id))
             kids.append("%d 0 R" % len(objs))
         objs[1] = "<< /Type /Pages /Kids [%s] /Count %d >>" % (" ".join(kids), len(kids))
         out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
@@ -4250,11 +4329,42 @@ class PDF:
         return bytes(out)
 
 
-def report_data(days=7):
+def _ver_tuple(v):
+    try:
+        return tuple(int(x) for x in str(v).strip().lstrip("v").split("."))
+    except ValueError:
+        return ()
+
+
+def latest_release(cfg=None, timeout=4):
+    """Newest Reeisawake version on GitHub, or None (offline, sovereign mode or any error)."""
+    cfg = cfg or load_config()
+    if cfg.get("sovereign_mode"):
+        return None
+    try:
+        tag = json.loads(http("https://api.github.com/repos/wavesree/reeisawake/releases/latest",
+                              timeout=timeout)).get("tag_name", "")
+    except Exception:
+        return None
+    tag = str(tag).strip().lstrip("v")
+    return tag if _ver_tuple(tag) else None
+
+
+def hours_text(minutes):
+    minutes = int(round(minutes or 0))
+    if minutes < 60:
+        return "%d min" % minutes
+    return "%d h %d min" % (minutes // 60, minutes % 60) if minutes % 60 else "%d h" % (minutes // 60)
+
+
+def report_data(days=7, latest=None):
+    """Numbers for the weekly report. latest: newest released version, if known (shown as an update hint)."""
     since = now() - days * 86400
+    cfg = load_config()
     entries = read_audit(since)
     ev = lambda name: [e for e in entries if e.get("event") == name]
-    mitre = {r[0]: r[3] for r in get_rules(load_config())}
+    info = {r[0]: (r[2], r[3]) for r in get_rules(cfg)}
+    info.update({k: v for k, v in EXTRA_RULES.items() if k not in info})
     by_rule = {}
     for e in ev("risky_command"):
         for r in str(e.get("rules", "")).split(","):
@@ -4278,8 +4388,12 @@ def report_data(days=7):
     all_entries = read_audit()
     if all_entries:
         fingerprint = all_entries[-1].get("hash", "")
+    risky = ev("risky_command")
+    decisions = lambda name: sum(1 for e in risky if e.get("decision") == name)
     return {
         "days": days,
+        "version": VERSION,
+        "latest": latest,
         "start": datetime.fromtimestamp(since).strftime("%d %b %Y"),
         "end": datetime.fromtimestamp(now()).strftime("%d %b %Y"),
         "tasks": len(ev("task_done")),
@@ -4287,14 +4401,20 @@ def report_data(days=7):
         "projects": sorted(((shown(k), c) for k, c in projects.items()), key=lambda x: (-x[1], x[0].casefold())),
         "awake_hours": sum(e.get("minutes") or 0 for e in stops) / 60,
         "battery": sum(e.get("battery_used") or 0 for e in stops),
+        "battery_sessions": sum(1 for e in stops if (e.get("battery_used") or 0) > 0),
         "risky": len(ev("risky_command")),
         "blocked": len(ev("risky_command_blocked")),
-        "by_rule": sorted(((r, c, mitre.get(r, "")) for r, c in by_rule.items()), key=lambda x: -x[1]),
+        "by_rule": sorted(((r, c, info.get(r, ("", ""))[1], info.get(r, ("", ""))[0]) for r, c in by_rule.items()),
+                         key=lambda x: (-x[1], x[0])),
         "allowed": sum(1 for e in ev("phone_answer") if e.get("verdict") == "allow"),
         "denied": sum(1 for e in ev("phone_answer") if e.get("verdict") == "deny"),
         "timeouts": len(ev("approval_timeout")),
-        "recent": [(e.get("ts", "")[:16].replace("T", " "), e.get("rules", ""), e.get("command", ""))
-                   for e in ev("risky_command")][-10:],
+        "timeout_seconds": cfg.get("approval_timeout_seconds", 540),
+        "unreachable_allows": cfg.get("danger_when_unreachable") == "allow",
+        "at_desk": decisions("ask_at_desk"),
+        "warn_only": decisions("warn_only"),
+        "recent": [(e.get("ts", "")[:16].replace("T", " "), e.get("rules", ""), redact(e.get("command") or ""),
+                    e.get("tool") or "", e.get("decision") or "") for e in risky][-10:],
         "safety": {
             "Battery floor sleeps": sum(1 for e in stops if e.get("reason") == "battery_floor"),
             "Heat guard sleeps": sum(1 for e in stops if e.get("reason") == "heat"),
@@ -4306,113 +4426,171 @@ def report_data(days=7):
     }
 
 
+def tool_words(tool):
+    """Plain words for a risky step that had no shell command (so the report row is never blank)."""
+    kinds = {"WebFetch": "opened a web page", "web_fetch": "opened a web page", "Write": "wrote a file",
+             "Edit": "changed a file", "MultiEdit": "changed a file", "NotebookEdit": "changed a notebook",
+             "write_file": "wrote a file", "edit_file": "changed a file", "apply_patch": "changed files",
+             "Task": "started a helper agent", "Read": "read a file"}
+    if not tool:
+        return "No shell command recorded (a web, file or app step)"
+    if tool.startswith("mcp__"):
+        return "%s: used an app connector (no shell command)" % tool
+    return "%s: %s (no shell command)" % (tool, kinds.get(tool, "a non-shell step"))
+
+
 def render_report_pdf(d):
-    pdf = PDF()
+    pdf = PDF(bg=CREAM)
     W = pdf.W
+    L, R = 40, W - 40          # left and right edge of the content
+    HINT = 290                 # where the grey explanation column starts
     y = [0]
 
     def need(h):
-        if y[0] - h < 50:
+        if y[0] - h < 60:
             pdf.new_page()
             y[0] = pdf.H - 50
 
-    def heading(s):
-        need(90)
-        y[0] -= 30
-        pdf.text(40, y[0], s, 15, bold=True)
-        y[0] -= 8
-        pdf.rect(40, y[0], W - 80, 1.2, PASTEL["line"])
+    def heading(s, sub=None):
+        need(110)
+        y[0] -= 34
+        pdf.text(L, y[0], s, 15, bold=True)
+        if sub:
+            y[0] -= 15
+            pdf.text(L, y[0], sub, 9, rgb=MUTE)
+        y[0] -= 9
+        pdf.rect(L, y[0], R - L, 1.2, PASTEL["line"])
 
-    # Header band
-    pdf.rect(0, pdf.H - 130, W, 130, PASTEL["pink"])
-    pdf.rect(0, pdf.H - 130, W, 6, PASTEL["butter"])
-    pdf.text(40, pdf.H - 62, "Reeisawake", 12, bold=True, rgb=PASTEL["rose"])
-    pdf.text(40, pdf.H - 92, "Weekly Security Report", 26, bold=True)
-    pdf.text(40, pdf.H - 114, "%s - %s  (last %d days)" % (d["start"], d["end"], d["days"]), 11, rgb=MUTE)
-    y[0] = pdf.H - 150
+    def row(label, val, hint=""):
+        need(20)
+        y[0] -= 19
+        pdf.text(L, y[0], label, 11)
+        pdf.text(250, y[0], str(val), 11, bold=True)
+        if hint:
+            pdf.text(HINT, y[0], PDF.fit(hint, 9, R - HINT), 9, rgb=MUTE)
+
+    # Header card: logo, name, title, dates and the version that made this report
+    top = pdf.H - 28
+    pdf.rrect(28, top - 112, W - 56, 112, 24, fill=PASTEL["pink"])
+    pdf.logo(L + 4, top - 86, 58)
+    tx = L + 96
+    pdf.text(tx, top - 40, "Reeisawake", 12, bold=True, rgb=PASTEL["rose"])
+    pdf.text(tx, top - 68, "Weekly Security Report", 24, bold=True)
+    pdf.text(tx, top - 90, "%s - %s  (last %d days)" % (d["start"], d["end"], d["days"]), 11, rgb=MUTE)
+    pill = "Version %s" % d["version"]
+    pw = PDF.width(pill, 9, bold=True) + 22
+    pdf.rrect(R - pw, top - 50, pw, 22, 11, fill=WHITE, stroke=INK, lw=1.5)
+    pdf.text(R - pw + 11, top - 42, pill, 9, bold=True)
+    y[0] = top - 112
+    latest = d.get("latest")
+    if latest and _ver_tuple(latest) > _ver_tuple(d["version"]):
+        y[0] -= 12
+        pdf.rrect(28, y[0] - 40, W - 56, 40, 14, fill=PASTEL["butter"])
+        pdf.text(L, y[0] - 17, "Update available: this Mac runs %s, the newest is %s." % (d["version"], latest),
+                 10, bold=True)
+        pdf.text(L, y[0] - 31, "Easy way: click the Reeisawake eyes in the menu bar, then the Update button (down arrow). Or in Mac Terminal: reeisawake update", 8.5, rgb=MUTE)
+        y[0] -= 40
 
     # Tiles
+    y[0] -= 16
     tiles = [("Tasks finished", str(d["tasks"]), PASTEL["butter"]),
              ("Hours kept awake", "%.1f" % d["awake_hours"], PASTEL["blue"]),
-             ("Risky commands", str(d["risky"]), PASTEL["pink"]),
+             ("Risky commands caught", str(d["risky"]), PASTEL["pink"]),
              ("Blocked", str(d["blocked"]), PASTEL["mint"])]
-    tw = (W - 80 - 3 * 12) / 4
+    tw = (R - L - 3 * 12) / 4
     for i, (label, val, col) in enumerate(tiles):
-        x = 40 + i * (tw + 12)
-        pdf.rect(x, y[0] - 78, tw, 78, col)
-        pdf.text(x + 14, y[0] - 44, val, 26, bold=True)
-        pdf.text(x + 14, y[0] - 64, label, 10, rgb=MUTE)
-    y[0] -= 92
-    pdf.text(40, y[0], "Battery used while kept awake: %d%%   |   Time spent on tasks: %d min" % (
-        d["battery"], round(d["task_minutes"])), 10, rgb=MUTE)
+        x = L + i * (tw + 12)
+        pdf.rrect(x, y[0] - 78, tw, 78, 18, fill=col)
+        pdf.text(x + 14, y[0] - 42, val, 26, bold=True)
+        pdf.text(x + 14, y[0] - 62, label, 9.5, rgb=MUTE)
+    y[0] -= 96
+    pdf.text(L, y[0], "Time on tasks: %s" % hours_text(d["task_minutes"]), 10, rgb=MUTE)
+    if d["battery"]:
+        y[0] -= 14
+        pdf.text(L, y[0], "Battery used while kept awake: about %.1f full charges (%d%% added up over %d %s "
+                 "on battery)." % (d["battery"] / 100.0, d["battery"], d["battery_sessions"],
+                                   "session" if d["battery_sessions"] == 1 else "sessions"), 10, rgb=MUTE)
 
-    heading("Risky commands by type (MITRE ATT&CK)")
+    heading("Risky commands by type", "Each rule that matched, with its MITRE ATT&CK or ATLAS technique.")
     if not d["by_rule"]:
         y[0] -= 20
-        pdf.text(40, y[0], "No risky commands this week.", 11, rgb=MUTE)
-    top = max([c for _, c, _ in d["by_rule"]] or [1])
-    for rule, count, tech in d["by_rule"][:12]:
-        need(26)
-        y[0] -= 24
-        pdf.text(40, y[0], rule, 10, bold=True)
-        pdf.text(40, y[0] - 11, tech, 8, rgb=MUTE)
-        bw = (W - 300) * count / top
-        pdf.rect(220, y[0] - 6, max(bw, 3), 14, PASTEL["rose"])
-        pdf.text(226 + bw, y[0] - 3, str(count), 10, bold=True)
+        pdf.text(L, y[0], "No risky commands this week.", 11, rgb=MUTE)
+    topc = max([c for _, c, _, _ in d["by_rule"]] or [1])
+    bx = 330
+    for rule, count, tech, why in d["by_rule"][:12]:
+        need(30)
+        y[0] -= 26
+        pdf.text(L, y[0], rule, 10, bold=True)
+        sub = "  ".join(x for x in (tech, why) if x)
+        pdf.text(L, y[0] - 11, PDF.fit(sub, 7.5, bx - L - 10), 7.5, rgb=MUTE)
+        bw = (R - 30 - bx) * count / topc
+        pdf.rrect(bx, y[0] - 6, max(bw, 6), 14, 7, fill=PASTEL["rose"])
+        pdf.text(bx + max(bw, 6) + 6, y[0] - 3, str(count), 10, bold=True)
         y[0] -= 6
 
-    heading("Phone decisions")
-    for label, val in (("Allowed", d["allowed"]), ("Denied", d["denied"]), ("No answer (timed out)", d["timeouts"])):
-        need(18)
-        y[0] -= 18
-        pdf.text(40, y[0], label, 11)
-        pdf.text(260, y[0], str(val), 11, bold=True)
+    heading("What happened to risky commands", "Away from the Mac, Reeisawake asks your phone. At the Mac, "
+            "the agent asks you on screen.")
+    wait = hours_text(d["timeout_seconds"] / 60.0)
+    row("Allowed from phone", d["allowed"], "You tapped Allow")
+    row("Denied from phone", d["denied"], "You tapped Deny, so it was blocked")
+    row("No answer in time", d["timeouts"],
+        ("No reply in %s, so it ran (your setting)" if d["unreachable_allows"]
+         else "No reply in %s, so it was blocked (safe default)") % wait)
+    row("Asked on screen at your Mac", d["at_desk"], "You chose in the agent app")
+    if d["warn_only"]:
+        row("Warning only", d["warn_only"], "Codex cannot ask, so it showed a warning")
 
-    heading("Recent risky commands")
+    heading("Recent risky commands", "Newest first. Secrets are hidden before anything is saved.")
     if not d["recent"]:
         y[0] -= 20
-        pdf.text(40, y[0], "None.", 11, rgb=MUTE)
-    for ts, rules, cmd in reversed(d["recent"]):
-        lines = PDF.wrap(cmd, 9, W - 260)[:3]
-        need(16 + 11 * len(lines))
-        y[0] -= 18
-        pdf.text(40, y[0], ts, 9, rgb=MUTE)
-        pdf.text(130, y[0], rules, 9, bold=True)
+        pdf.text(L, y[0], "None.", 11, rgb=MUTE)
+    cx = 210
+    for item in reversed(d["recent"]):
+        ts, rules, cmd = item[0], item[1], item[2]
+        tool = item[3] if len(item) > 3 else ""
+        decision = item[4] if len(item) > 4 else ""
+        if cmd.strip():
+            lines, mono = PDF.wrap(cmd, 8, R - cx, mono=True)[:3], True
+        else:
+            lines, mono = [tool_words(tool)], False
+        need(20 + 10 * len(lines))
+        y[0] -= 20
+        pdf.text(L, y[0], ts[5:] if len(ts) > 10 else ts, 9, rgb=MUTE)
+        pdf.text(L + 70, y[0], PDF.fit(rules.replace(",", ", "), 9, cx - L - 80, bold=True), 9, bold=True)
+        if decision:
+            pdf.text(L + 70, y[0] - 10, DECISION_WORDS.get(decision, decision), 7.5, rgb=MUTE)
         for j, ln in enumerate(lines):
-            pdf.text(260, y[0] - 11 * j, ln, 9)
-        y[0] -= 11 * (len(lines) - 1)
+            pdf.text(cx, y[0] - 10 * j, ln, 8 if mono else 8.5, rgb=INK if mono else MUTE, mono=mono)
+        y[0] -= max(10 * (len(lines) - 1), 10 if decision else 0)
 
     if d["projects"]:
-        heading("Finished tasks by project")
+        heading("Finished tasks by project", "The folder the agent was working in.")
         for p, c in d["projects"][:10]:
-            need(18)
-            y[0] -= 18
-            pdf.text(40, y[0], pdf_label(p, "Folder with a non-Latin name"), 11)
-            pdf.text(260, y[0], str(c), 11, bold=True)
+            row(pdf_label(p, "Folder with a non-Latin name"), c)
 
-    heading("Safety guards")
+    heading("Safety guards", "Times Reeisawake stepped in to protect your Mac.")
     for label, val in d["safety"].items():
-        need(18)
-        y[0] -= 18
-        pdf.text(40, y[0], label, 11)
-        pdf.text(260, y[0], str(val), 11, bold=True)
+        row(label, val, SAFETY_HINTS.get(label, ""))
 
-    heading("Audit log integrity")
-    need(60)
-    y[0] -= 20
-    pdf.text(40, y[0], ("PASSED: " if d["audit_ok"] else "FAILED: ") + d["audit_msg"].split(" Latest")[0], 11,
-             bold=True, rgb=(0.12, 0.55, 0.32) if d["audit_ok"] else PASTEL["rose"])
+    heading("Audit log integrity", "Every event is chained to the one before it, so an edit breaks the chain.")
+    need(70)
+    y[0] -= 22
+    pdf.text(L, y[0], ("PASSED: " if d["audit_ok"] else "FAILED: ") + d["audit_msg"].split(" Latest")[0], 11,
+             bold=True, rgb=OK_GREEN if d["audit_ok"] else PASTEL["rose"])
     if d["fingerprint"]:
         y[0] -= 18
-        pdf.text(40, y[0], "Latest fingerprint (SHA-256):", 10, rgb=MUTE)
+        pdf.text(L, y[0], "Latest fingerprint (SHA-256):", 9, rgb=MUTE)
+        y[0] -= 13
+        pdf.text(L, y[0], d["fingerprint"], 8, mono=True)
         y[0] -= 14
-        pdf.text(40, y[0], d["fingerprint"], 9)
-        y[0] -= 14
-        pdf.text(40, y[0], "Keep this report: if the log is ever edited, its fingerprint will no longer match.", 9,
+        pdf.text(L, y[0], "Keep this report: if the log is ever edited, its fingerprint will no longer match.", 9,
                  rgb=MUTE)
     for i, ops in enumerate(pdf.pages):
-        ops.append("BT /F1 8 Tf 0.37 0.33 0.44 rg 40 28 Td (%s) Tj ET" % _pdf_clean(
-            "Reeisawake %s  -  github.com/wavesree/reeisawake  -  page %d of %d" % (VERSION, i + 1, len(pdf.pages))))
+        pdf.ops = ops
+        pdf.logo(L, 24, 10)
+        ops.append("BT /F1 8 Tf %.3f %.3f %.3f rg %d 26 Td (%s) Tj ET" % (MUTE + (L + 18, _pdf_clean(
+            "Made by Reeisawake %s on this Mac  -  github.com/wavesree/reeisawake  -  page %d of %d"
+            % (d["version"], i + 1, len(pdf.pages))))))
     return pdf.to_bytes()
 
 
@@ -4463,7 +4641,7 @@ def cmd_weekly_report(args):
         return 0
     os.makedirs(REPORTS, mode=0o700, exist_ok=True)
     out = out or os.path.join(REPORTS, "reeisawake-security-report-%s.pdf" % datetime.now().strftime("%Y-%m-%d"))
-    d = report_data(days)
+    d = report_data(days, latest=latest_release(cfg))
     with open(out, "wb") as f:
         f.write(render_report_pdf(d))
     os.chmod(out, 0o600)
@@ -4782,6 +4960,11 @@ NEWS_STATE = os.path.join(STATE, "news.json")
 CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
 # Short, plain notes shown once after an update. Newest first. Keep each line short.
 WHATS_NEW = {
+    "1.0.16": [
+        "Guard catches a shell fed from a file, and reruns of a blocked command",
+        "A code you already used no longer counts toward the MFA lock",
+        "Clearer weekly security report with logo and version",
+    ],
     "1.0.15": [
         "Open Grok works: reopen checks the Apple signature, not the app name",
     ],
