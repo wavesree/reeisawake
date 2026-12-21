@@ -6,6 +6,11 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
+## 1.0.16 - 2026-12-21
+
+- **Guard bypass closed (T1562.001).** On 13 Dec an agent whose `echo yes | bash scripts/live_eval.sh destroy` was blocked reran it as `bash scripts/live_eval.sh destroy < yes.txt`. A shell fed from a file, a here-doc or a here-string now counts as piping into a shell. A command the guard blocks is also remembered for an hour in that session, so rerunning it in another form needs your OK too.
+- **Reused MFA code no longer locks you out (T1110).** A right code that was already used (for example typed on the web remote and again in Telegram) now gets "That code was already used" and does not count as a wrong guess. Wrong codes still lock phone approvals after 5 in 15 minutes, and a reused code still allows nothing. Checking and using a code is one atomic step, so two channels cannot both spend one code.
+
 ## 1.0.15 - 2026-12-20
 
 - **Open Grok fixed, reopen check stronger.** `/open grok` and Remote Open Grok failed with "did not pass the identity check", because Grok Build.app is built on Cursor and its internal name is Cursor. Reopen now asks macOS to verify each app's Apple code signature (bundle ID and developer team ID) instead of comparing names. All four apps (Claude, ChatGPT/Codex, Grok Build, Muse) pass, and a renamed or fake app fails even if it copies the name.
