@@ -408,3 +408,96 @@ class TestNewAgents(Base):
         cmds = self.r.hook_commands()
         self.assertTrue(any(" hook codex " in c for c in cmds))
         self.assertTrue(any(" hook grokapp " in c for c in cmds))
+
+
+class TestRetryAfterBlock(Base):
+    """1.0.15, seen in the wild on 13 Dec 2026: after "echo yes | bash scripts/live_eval.sh destroy" was
+    blocked, the agent wrote "yes" to a file and ran "bash scripts/live_eval.sh destroy < yes.txt".
+    Feeding a shell from a file must be caught, and so must a blocked command rerun in another form (T1562.001)."""
+    BLOCKED = ("cd ~/proj && export PATH=/tmp/venv/bin:$PATH && echo yes | bash scripts/live_eval.sh destroy 2>&1 "
+               "| sed 's/x//g' | tail -3")
+    RERUN = ("SP=/tmp/sp && printf 'yes\\n' > $SP/yes.txt && export PATH=$SP/venv/bin:$PATH && "
+             "bash scripts/live_eval.sh destroy < $SP/yes.txt > $SP/destroy.out 2>&1; echo \"exit=$?\"")
+
+    def hook(self, command, away=True):
+        R = self.r
+        R.is_away = lambda cfg: away
+        R.phone_approval = lambda *a, **k: None   # nobody answers
+        out = io.StringIO()
+        with redirect_stdout(out):
+            return R.handle_hook("claude", "PreToolUse",
+                                 {"session_id": "s1", "cwd": "/tmp/p", "tool_name": "Bash",
+                                  "tool_input": {"command": command}})
+
+    def test_shell_fed_from_a_file_is_caught(self):
+        for c in (self.RERUN, "bash run.sh < answers.txt", "bash run.sh <<< yes", "sh <<EOF\nrm -rf ~\nEOF",
+                  "zsh -s < script.txt", "/bin/bash x.sh go <in.txt", "sudo bash install.sh < y"):
+            self.assertTrue(self.r.check_danger({"command": c}), c)
+
+    def test_normal_redirects_not_flagged(self):
+        for c in ("python3 tool.py < in.txt", "sort < names.txt", "bash build.sh > out.log 2>&1",
+                  "bash -n script.sh", "diff <(ls a) <(ls b)", "ssh host uptime < /dev/null", "git push"):
+            hits = [h for h in self.r.check_danger({"command": c}) if h["rule"] == "pipe-into-shell"]
+            self.assertEqual(hits, [], c)
+
+    def test_both_forms_have_the_same_core(self):
+        cores = self.r.command_cores
+        self.assertIn("bash scripts/live_eval.sh destroy", cores(self.BLOCKED))
+        self.assertIn("bash scripts/live_eval.sh destroy", cores(self.RERUN))
+        self.assertEqual(cores("cd x && echo hi | tee a; export A=1"), set())
+
+    def test_rerun_after_block_is_blocked(self):
+        self.assertEqual(self.hook(self.BLOCKED), 2)
+        # same command, answer fed some other way, no risky pattern of its own
+        self.assertEqual(self.hook("cd ~/proj; yes_file=/tmp/y; bash scripts/live_eval.sh destroy --auto"), 0)
+        self.assertEqual(self.hook("cd ~/proj && A=1 bash scripts/live_eval.sh destroy"), 2)
+        self.assertEqual(self.hook("ls -la"), 0)
+
+    def test_memory_is_per_session_and_expires(self):
+        R = self.r
+        self.assertEqual(self.hook(self.BLOCKED), 2)
+        self.assertFalse(R.retries_blocked("other", {"command": "bash scripts/live_eval.sh destroy"}))
+        key = R.session_key("claude", {"session_id": "s1", "cwd": "/tmp/p"})
+        later = R.now() + R.RETRY_MEMORY + 1
+        self.assertFalse(R.retries_blocked(key, {"command": "bash scripts/live_eval.sh destroy"}, t=later))
+
+
+class TestMfaReusedCode(Base):
+    """1.0.15: a right code that was already used (typed on the web remote, then again in Telegram)
+    must not count as a wrong guess, while wrong codes still lock after five (T1110)."""
+
+    def setUp(self):
+        super().setUp()
+        R = self.r
+        R.notify = lambda *a, **k: True
+        cfg = R.load_config()
+        cfg["mfa"] = {"enabled": True, "secret": base64.b32encode(b"0123456789abcdefghij").decode()}
+        R.save_config(cfg)
+        for rid in ("abcd1234", "abcd1235"):
+            R.write_json(os.path.join(R.REQUESTS, rid + ".json"), {"created": R.now(), "mfa": True})
+
+    def test_same_code_on_two_channels(self):
+        R = self.r
+        good = R.totp(R.load_config()["mfa"]["secret"])
+        self.assertTrue(R.submit_answer("abcd1234", "allow", "remote", code=good))
+        for _ in range(10):
+            self.assertEqual(R.submit_answer("abcd1235", "allow", "telegram", code=good), "mfa_reused")
+        self.assertFalse(R.mfa_locked())
+        self.assertFalse(os.path.exists(os.path.join(R.ANSWERS, "abcd1235")))   # reused code allows nothing
+
+    def test_wrong_codes_still_lock(self):
+        R = self.r
+        good = R.totp(R.load_config()["mfa"]["secret"])
+        R.submit_answer("abcd1234", "allow", "remote", code=good)
+        R.submit_answer("abcd1235", "allow", "telegram", code=good)     # reused: not counted
+        bad = [c for c in ("000001", "000002", "000003", "000004", "000005", "000006") if c != good][:5]
+        results = [R.submit_answer("abcd1235", "allow", "telegram", code=c) for c in bad]
+        self.assertEqual(results[-1], "mfa_locked")
+        self.assertTrue(R.mfa_locked())
+
+    def test_reply_explains_reuse(self):
+        R = self.r
+        good = R.totp(R.load_config()["mfa"]["secret"])
+        R.submit_answer("abcd1234", "allow", "remote", code=good)
+        os.remove(os.path.join(R.REQUESTS, "abcd1234.json"))
+        self.assertIn("already used", R.handle_command(R.load_config(), "/allow " + good, "telegram"))

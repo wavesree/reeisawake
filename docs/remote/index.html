@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Um503PEZDd/Zx7qjzaS8DL37/h8DpqWQ4c5LMm3BpGQ='; worker-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https: wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4Dk8BqeyirKT5FKnU3gDr1mMuP62zsfJZnqxe5lYnLk='; worker-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https: wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reeisawake Remote</title>
@@ -344,7 +344,7 @@ async function relaySendCmd(cmd){
   try{
     const ack = await relayConn.send(mapped.type, mapped.body);
     if(ack.ok){ toast(ack.text ? ack.text.slice(0,150) : 'Done'); return true; }
-    const why = {panic:'Panic mode is on. Turn it off at the computer.', mfa:'This one needs your 6-digit code.', mfa_locked:'Too many wrong codes. Allowing is locked for 30 minutes.', nothing_waiting:'Nothing is waiting for an answer.'}[ack.reason] || 'The computer refused that.';
+    const why = {panic:'Panic mode is on. Turn it off at the computer.', mfa:'This one needs your 6-digit code.', mfa_locked:'Too many wrong codes. Allowing is locked for 30 minutes.', mfa_reused:'That code was already used. Send the next code from your authenticator app.', nothing_waiting:'Nothing is waiting for an answer.'}[ack.reason] || 'The computer refused that.';
     diag('Not done', why); toast(why); return false;
   }catch(e){
     const why = e.message==='host_offline' ? 'Your computer is offline, so nothing was sent.' : 'No answer from your computer. It may have gone to sleep. Nothing was confirmed.';

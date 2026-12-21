@@ -43,7 +43,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.15"
+VERSION = "1.0.16"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -297,7 +297,10 @@ DANGER_RULES = [
      "Changes, reads or stops Reeisawake itself, its settings or the agent hooks", "T1562.001 Disable or Modify Tools"),
     ("pipe-into-shell",
      r"\|\s*(?:sudo\s+)?(?:env\s+)?(?:ba|z|da|k|fi)?sh\b(?!\s+-n\b)(?!\w)|\|\s*(?:sudo\s+)?(?:source|\.)\s+/dev/stdin"
-     r"|\|\s*xargs\b[^;&|\n]*\b(?:rm|curl|wget|sh|bash|zsh|chmod|chown|git|rg|eval|python[\d.]*|perl|ruby|node|dd|tar)\b",
+     r"|\|\s*xargs\b[^;&|\n]*\b(?:rm|curl|wget|sh|bash|zsh|chmod|chown|git|rg|eval|python[\d.]*|perl|ruby|node|dd|tar)\b"
+     # 1.0.15: "bash x < answers.txt", "bash <<< yes", "sh <<EOF" feed a shell the same way a pipe does
+     r"|(?:^|[\s;&|(])(?:sudo\s+)?(?:env\s+)?(?:/(?:[\w.-]+/){0,8})?(?:ba|z|da|k|fi)?sh(?=\s)(?!\s+-n\b)[^;&|\n]*?"
+     r"(?:<<<|<<-?\s*['\"\\]?\w|(?<![<\d&])<(?![<(&])\s*\S)",
      "Pipes generated text into a shell (or a dangerous program), so what really runs is hidden",
      "T1059.004 Unix Shell"),
     ("indirect-exec",
@@ -847,7 +850,11 @@ def submit_answer(rid, verdict, via, code=None):
         if mfa_locked():
             audit("mfa_locked_try", id=rid, via=via)
             return "mfa_locked"
-        if not totp_verify(load_config(), code):
+        check = totp_check(load_config(), code)
+        if check == "reused":
+            audit("mfa_reused", id=rid, via=via)
+            return "mfa_reused"
+        if check != "ok":
             audit("mfa_failed", id=rid, via=via)
             if mfa_fail(via):
                 return "mfa_locked"
@@ -916,6 +923,9 @@ def handle_hook(agent, event, data, cfg=None, away_fn=None):
                 and (tool in TAINT_TOOLS or tool.startswith("mcp__"))):
             hits = hits + [{"rule": "tainted_session", "mitre": "ATLAS AML.T0051",
                             "why": "this session just read text that looked like a prompt injection"}]
+        if cfg.get("danger_guard", True) and retries_blocked(key, tool_input, t):
+            hits = hits + [{"rule": "retry-after-block", "mitre": "T1562.001 Disable or Modify Tools",
+                            "why": "runs again, in another form, a command Reeisawake just blocked"}]
         if hits:
             return _danger_flow(cfg, agent, key, name, project, tool, tool_input, hits, away_fn)
 
@@ -1036,6 +1046,7 @@ def _danger_flow(cfg, agent, key, name, project, tool, tool_input, hits, away_fn
             return 0
         why = "denied from your phone" if verdict == "deny" else "you are away and did not approve it"
         audit("risky_command_blocked", agent=agent, session=key, rules=rules, reason=why)
+        remember_blocked(key, tool_input)
         sys.stderr.write("Reeisawake blocked this command because %s.\nReason: %s\n"
                          "Do not retry it. Continue with a safer approach or wait for the user.\n"
                          % (why, "; ".join(h["why"] for h in hits)))
@@ -1399,6 +1410,8 @@ def handle_command(cfg, text, via="phone"):
         res = submit_answer("latest", verdict, via, code=parts[1] if len(parts) > 1 else None)
         if res == "mfa":
             return "🔐 This one is risky, so it needs your code: /allow 123456 (from your authenticator app)."
+        if res == "mfa_reused":
+            return "🔐 That code was already used. Wait for the next code in your authenticator app and send that one."
         if res == "mfa_locked":
             return "🔐 Too many wrong codes. Allowing from the phone is locked for 30 minutes. Deny still works."
         if res:
@@ -1496,6 +1509,8 @@ def _ntfy_message(cfg, n, text):
         res = submit_answer(m.group(2).lower(), verdict, "ntfy", code=m.group(3))
         if res == "mfa":
             send_ntfy(cfg, "Reeisawake", "🔐 Needs your code: /allow 123456", priority=3)
+        elif res == "mfa_reused":
+            send_ntfy(cfg, "Reeisawake", "🔐 That code was already used. Wait for the next code in your authenticator app and send that one.", priority=3)
         elif res == "mfa_locked":
             send_ntfy(cfg, "Reeisawake", "🔐 Too many wrong codes. Allowing is locked for 30 minutes.", priority=3)
         elif res:
@@ -1647,6 +1662,10 @@ def _tg_update(cfg, t, u):
         data = cq.get("data", "")
         verdict = {"a": "allow", "d": "deny"}.get(data[:1])
         ok = verdict and submit_answer(data[2:], verdict, "telegram")
+        if ok == "mfa_reused":
+            tg_api(cfg, "answerCallbackQuery", {
+                "callback_query_id": cq["id"], "show_alert": True, "text": "🔐 That code was already used. Wait for the next code in your authenticator app and send that one."})
+            return
         if ok == "mfa_locked":
             tg_api(cfg, "answerCallbackQuery", {
                 "callback_query_id": cq["id"], "show_alert": True,
@@ -2295,6 +2314,52 @@ def _response_text(data):
     return str(r)
 
 
+RETRY_MEMORY = 60 * 60   # seconds a blocked command is remembered for its session
+_TRIVIAL_CMDS = {"echo", "printf", "cd", "export", "cat", "ls", "sed", "tail", "head", "grep", "true", "false",
+                 "set", "wc", "sort", "tee", "sleep", "pwd", "which", "mkdir", "test", "[", "exit", "return",
+                 "uniq", "cut", "tr", "awk", "date", "unset", "local", "read"}
+
+
+def command_cores(text):
+    """The real commands inside a command line, without pipes, redirections, variables set in front,
+    or helpers like echo and cd. "echo yes | bash x.sh go 2>&1" and "bash x.sh go < yes.txt"
+    both give {"bash x.sh go"}, so a blocked command rerun in another form is recognised."""
+    norm = re.sub(r"[\"']", "", normalize_command(str(text or "")))
+    norm = re.sub(r"\d*(?:<<<|<<-?|&>>|&>|>>|>&|<&|<|>)\s*[^\s;&|]+", " ", norm)   # drop redirections
+    cores = set()
+    for seg in re.split(r"\|\|?|&&|;|\n|&", norm):
+        words = re.sub(r"[()`{}]|\$(?=\()", " ", seg).split()
+        while words and re.fullmatch(r"[A-Za-z_]\w*=\S*", words[0]):
+            words.pop(0)
+        while words and words[0] in ("sudo", "env", "command", "exec", "nohup", "time", "builtin"):
+            words.pop(0)
+        if not words or words[0].rsplit("/", 1)[-1] in _TRIVIAL_CMDS:
+            continue
+        if len(words) < 2 and "/" not in words[0]:
+            continue
+        cores.add(" ".join(words)[:300])
+    return cores
+
+
+def remember_blocked(key, tool_input, t=None):
+    t = now() if t is None else t
+    cores = command_cores(tool_text(tool_input))
+    if not cores:
+        return
+    s = read_json(os.path.join(SESSIONS, key + ".json"), {}) or {}
+    kept = {c: u for c, u in (s.get("blocked_cores") or {}).items() if u > t}
+    kept.update({c: t + RETRY_MEMORY for c in cores})
+    update_session(key, blocked_cores=dict(list(kept.items())[-50:]))
+
+
+def retries_blocked(key, tool_input, t=None):
+    """True when this command runs again something Reeisawake blocked in this session lately."""
+    t = now() if t is None else t
+    s = read_json(os.path.join(SESSIONS, key + ".json"), {}) or {}
+    active = {c for c, u in (s.get("blocked_cores") or {}).items() if u > t}
+    return bool(active and command_cores(tool_text(tool_input)) & active)
+
+
 def session_tainted(key, t=None):
     s = read_json(os.path.join(SESSIONS, key + ".json"), {}) or {}
     return (t or now()) < s.get("tainted_until", 0)
@@ -2359,20 +2424,31 @@ def mfa_fail_reset():
         write_json(GUARD_STATE, g)
 
 
-def totp_verify(cfg, code, t=None):
-    """Checks a 6-digit code (one step of clock drift allowed). A code can be used only once."""
+def totp_check(cfg, code, t=None):
+    """Checks a 6-digit code (one step of clock drift allowed). A code can be used only once.
+    Returns "ok", "reused" (a real code for now that was already used, e.g. typed on the web remote
+    and again in Telegram) or "wrong". Only "wrong" counts toward the brute-force lock: a reused code
+    is no guess, and it still allows nothing."""
     m = cfg.get("mfa") or {}
     if not m.get("secret") or not re.fullmatch(r"\d{6}", str(code or "")):
-        return False
+        return "wrong"
     t = now() if t is None else t
-    g = read_json(GUARD_STATE, {}) or {}
-    for drift in (0, -1, 1):
-        step = int(t // 30) + drift
-        if totp(m["secret"], step * 30) == code and step > g.get("mfa_last_step", -1):
-            g["mfa_last_step"] = step
-            write_json(GUARD_STATE, g)
-            return True
-    return False
+    with state_lock():   # two channels answering at once must not both use one code
+        g = read_json(GUARD_STATE, {}) or {}
+        reused = False
+        for drift in (0, -1, 1):
+            step = int(t // 30) + drift
+            if totp(m["secret"], step * 30) == code:
+                if step > g.get("mfa_last_step", -1):
+                    g["mfa_last_step"] = step
+                    write_json(GUARD_STATE, g)
+                    return "ok"
+                reused = True
+    return "reused" if reused else "wrong"
+
+
+def totp_verify(cfg, code, t=None):
+    return totp_check(cfg, code, t) == "ok"
 
 
 def mfa_on(cfg):
@@ -4884,6 +4960,11 @@ NEWS_STATE = os.path.join(STATE, "news.json")
 CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
 # Short, plain notes shown once after an update. Newest first. Keep each line short.
 WHATS_NEW = {
+    "1.0.16": [
+        "Guard catches a shell fed from a file, and reruns of a blocked command",
+        "A code you already used no longer counts toward the MFA lock",
+        "Clearer weekly security report with logo and version",
+    ],
     "1.0.15": [
         "Open Grok works: reopen checks the Apple signature, not the app name",
     ],
@@ -5916,7 +5997,7 @@ def relay_dispatch(cfg, inner, via="relay"):
         res = submit_answer(rid, msg_type, via, code=str(code) if code else None)
         if res is True:
             ack.update(ok=True, result=msg_type)
-        elif res in ("mfa", "mfa_locked"):
+        elif res in ("mfa", "mfa_locked", "mfa_reused"):
             ack["reason"] = res
         elif msg_type == "allow" and lockdown_active():
             ack["reason"] = "panic"
