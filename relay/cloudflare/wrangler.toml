@@ -24,3 +24,16 @@ new_sqlite_classes = ["RelayRoom"]
 name = "REGISTER_LIMITER"
 namespace_id = "1001"
 simple = { limit = 30, period = 60 }
+
+# Settings for test builds of branches (Workers Builds runs
+# `wrangler preview`, which fails without a previews block). Each branch gets
+# its own empty Durable Object storage, never the live rooms. preview_urls
+# stays false above, so test copies get no public address.
+[[previews.durable_objects.bindings]]
+name = "RELAY_ROOM"
+class_name = "RelayRoom"
+
+[[previews.ratelimits]]
+name = "REGISTER_LIMITER"
+namespace_id = "1002"
+simple = { limit = 30, period = 60 }
