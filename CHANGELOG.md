@@ -6,6 +6,10 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 
 
+## Unreleased
+
+- **Guard bypass closed (T1202).** git can start any program through its own settings, and the guard only knew a few of them. It now also flags `git -c`, `git config`, `--config-env` and `GIT_CONFIG_KEY_n` with `diff.external`, `sequence.editor`, `credential.helper=!cmd`, `core.askPass`, `gpg.program`, `uploadpack.packObjectsHook`, `filter.*.smudge`, `pager.*`, `merge.*.driver`, `alias.*=!cmd`, `include.path` and others, in any letter case, plus `GIT_EXTERNAL_DIFF`, `GIT_EDITOR`, `GIT_ASKPASS` and `GIT_PAGER` set to a program. Harmless values such as `GIT_EDITOR=true`, `core.pager=cat` and `sequence.editor=:` are still allowed. Same class as CVE-2026-85735 in mcp-shell-server; found by the Reeguard intel run on 23 Dec.
+
 ## 1.0.16 - 2026-12-21
 
 - **Guard bypass closed (T1562.001).** On 13 Dec an agent whose `echo yes | bash scripts/live_eval.sh destroy` was blocked reran it as `bash scripts/live_eval.sh destroy < yes.txt`. A shell fed from a file, a here-doc or a here-string now counts as piping into a shell. A command the guard blocks is also remembered for an hour in that session, so rerunning it in another form needs your OK too.
