@@ -246,6 +246,30 @@ def redact(text):
 # ---------------------------------------------------------------------------
 # Security: risky-command guard (each rule mapped to a MITRE ATT&CK technique)
 # ---------------------------------------------------------------------------
+# 1.0.x: git settings that make git itself start a program (CVE-2026-85735 style bypass). Keys are
+# case-insensitive in git. Editor and pager keys set to a harmless value (true, cat, :) stay allowed.
+_GIT_SAFE_VAL = r"(?:\s*=\s*|\s+)['\"]?(?:true|false|cat|less|more|vim?|nano|:)(?=['\"]?(?:\s|$|[;&|]))"
+_GIT_EXEC_KEYS = (
+    r"(?i:(?:core\.(?:editor|pager)|sequence\.editor|pager\.[\w-]{1,40})(?!" + _GIT_SAFE_VAL + r")"
+    r"|core\.(?:sshcommand|fsmonitor|hookspath|gitproxy|askpass|alternaterefscommand)"
+    r"|diff\.external|diff\.[\w.-]{1,60}\.(?:textconv|command)|merge\.[\w.-]{1,60}\.driver"
+    r"|credential\.(?:[^\s=]{1,200}\.)?helper(?:\s*=\s*|\s+)['\"]?[!/.~$]"
+    r"|gpg\.(?:[\w-]{1,20}\.)?program|uploadpack\.packobjectshook|filter\.[\w.-]{1,60}\.(?:clean|smudge|process)"
+    r"|interactive\.difffilter|alias\.[\w.-]{1,60}(?:\s*=\s*|\s+)['\"]?!|remote\.[\w.-]{1,60}\.(?:uploadpack|receivepack)"
+    r"|include\.path|includeif\.|init\.templatedir)")
+# --config-env and GIT_CONFIG_KEY_n hide the value in another variable, so any of these keys counts
+_GIT_EXEC_KEYS_ANY = (
+    r"(?i:core\.(?:editor|pager|sshcommand|fsmonitor|hookspath|gitproxy|askpass|alternaterefscommand)"
+    r"|sequence\.editor|pager\.|diff\.external|diff\.[\w.-]{1,60}\.(?:textconv|command)|merge\.[\w.-]{1,60}\.driver"
+    r"|credential\.|gpg\.|uploadpack\.packobjectshook|filter\.|interactive\.difffilter|alias\.|remote\.[\w.-]{1,60}\.(?:uploadpack|receivepack)"
+    r"|include\.path|includeif\.|init\.templatedir)")
+_GIT_EXEC_RX = (
+    r"\bgit\b[^;&|\n]*\s-c\s*['\"]?" + _GIT_EXEC_KEYS
+    + r"|\bgit\b[^;&|\n]*\s--config-env[=\s]\s*['\"]?" + _GIT_EXEC_KEYS_ANY
+    + r"|\bgit\s+config\b[^;&|\n]*\s['\"]?" + _GIT_EXEC_KEYS
+    + r"|\bGIT_CONFIG_KEY_\d{1,4}\s*=\s*['\"]?" + _GIT_EXEC_KEYS_ANY + r"|\bGIT_CONFIG_PARAMETERS\s*="
+    + r"|\bGIT_(?:EXTERNAL_DIFF|SEQUENCE_EDITOR|EDITOR|ASKPASS|PAGER)\s*=(?!\s|$|['\"]{2}|['\"]?(?:true|false|cat|less|more|vim?|nano|:)(?=['\"]?(?:\s|$|[;&|])))")
+
 DANGER_RULES = [
     ("wipe-home-or-root",
      r"\brm\s+(?:-\S+\s+)*-\S*[rR]\S*\s+(?:-\S+\s+)*(?:/\*?|~/?\*?|\$HOME/?\*?|\"\$HOME\"/?\*?|\.\./?\*?)(?=$|[\s;&|'\")\]])",
@@ -305,8 +329,7 @@ DANGER_RULES = [
      "T1059.004 Unix Shell"),
     ("indirect-exec",
      r"\brg\b[^;&|\n]*\s--pre(?:=|\s)|--checkpoint-action\s*=?\s*exec|--to-command\b|--use-compress-program\b"
-     r"|\bgit\b[^;&|\n]*\s-c\s*['\"]?core\.(?:pager|sshCommand|fsmonitor|hooksPath|editor|gitProxy)\b"
-     r"|\bgit\s+config\b[^;&|\n]*\bcore\.(?:sshCommand|fsmonitor|hooksPath|pager|gitProxy)\b|\bGIT_SSH_COMMAND\s*="
+     r"|" + _GIT_EXEC_RX + r"|\bGIT_SSH_COMMAND\s*="
      r"|\b(?:ProxyCommand|LocalCommand)\b|\bzip\b[^;&|\n]*\s-TT\b"
      r"|\b(?:exec|eval)\s*\([^\n]{0,200}?\b(?:urlopen|requests\.get|urllib|fetch|http\.get|curl|wget)\b",
      "Runs a hidden program through another tool's option, or runs code it just downloaded",
