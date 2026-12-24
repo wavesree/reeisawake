@@ -159,7 +159,57 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
 <div class="note"><b>Remote in 1.0.14:</b> the free relay is live for all users. Pair phone QR pairing uses it by default, so Remote controls, approvals and reopen work in Remote. Like a post office carrying sealed, signed letters that a branch cannot read or fake. Your own relay wins over the default, sovereign mode blocks the default, Telegram is the fallback, and free ntfy.sh is status only. Free limits fail closed, with no bill. Mac is the tested host, Windows is experimental, and Linux is planned.</div>
 <div class="note"><b>What I'd do next:</b> add host-direct Web Push wake (phase 2), sign the audit fingerprint with a key in the Mac's Secure Enclave, and run Claude Code inside its sandbox mode as a second layer.</div>
 
-<footer>Reeisawake 1.0.14 is free and open source (MIT). Read the full <a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">threat model</a> or the <a href="https://wavesree.github.io/reeisawake/">project page</a>.</footer>
+<footer>Reeisawake 1.0.16 is free and open source (MIT). Read the full <a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">threat model</a> or the <a href="https://wavesree.github.io/reeisawake/">project page</a>.</footer>
 </article>
+
+<style id="polish-24dec">
+/* Polish pass 24 Dec: depth, motion and finish. Same pastel brand, same content. */
+::selection{background:light-dark(#ffd6e4,#7a3a5c);color:light-dark(#2b2138,#fff)}
+html{scrollbar-color:light-dark(#d9c6e8,#4a3d63) transparent}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3{letter-spacing:-.01em}
+.lede{line-height:1.55}
+nav{box-shadow:0 1px 0 var(--line),0 10px 30px light-dark(rgba(80,40,90,.06),rgba(0,0,0,.25))}
+.btn{transition:transform .18s ease,box-shadow .18s ease,background .18s ease;box-shadow:0 2px 0 light-dark(rgba(43,33,56,.9),rgba(0,0,0,.55))}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 18px light-dark(rgba(80,40,90,.18),rgba(0,0,0,.4))}
+.btn:active{transform:translateY(0);box-shadow:0 1px 0 light-dark(rgba(43,33,56,.9),rgba(0,0,0,.55))}
+.pill{box-shadow:0 4px 14px light-dark(rgba(80,40,90,.10),rgba(0,0,0,.3))}
+.hero{position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:
+ radial-gradient(560px 320px at 88% -10%,light-dark(rgba(255,255,255,.65),rgba(255,143,181,.14)),transparent 65%),
+ radial-gradient(520px 300px at -8% 108%,light-dark(rgba(255,255,255,.5),rgba(120,180,255,.12)),transparent 65%)}
+.hero .wrap{position:relative}
+.step,.ev,.feat,.demo,.st>li,.relaycard,.cards a,.card,.paircard,.screen{transition:transform .22s ease,box-shadow .22s ease}
+@media(hover:hover){
+ .step:hover,.ev:hover,.feat:hover,.relaycard:hover,.cards a:hover{transform:translateY(-4px);box-shadow:0 18px 36px light-dark(rgba(80,40,90,.14),rgba(0,0,0,.38))}
+ .st>li:hover{box-shadow:0 14px 30px light-dark(rgba(80,40,90,.12),rgba(0,0,0,.35))}
+}
+details{transition:box-shadow .2s ease}
+details:hover{box-shadow:0 10px 24px light-dark(rgba(80,40,90,.10),rgba(0,0,0,.32))}
+.term{box-shadow:0 14px 30px light-dark(rgba(43,33,56,.22),rgba(0,0,0,.45))}
+.term .copy{transition:background .15s ease,transform .15s ease}
+.term .copy:hover{background:#4a3d63;transform:translateY(-1px)}
+.contents-side a,.contents-mobile a{border-radius:8px;padding-left:8px;padding-right:8px;margin:0 -8px;transition:background .15s ease}
+.contents-side a:hover,.contents-mobile a:hover{background:light-dark(#fff1f6,#3a2c47);text-decoration:none}
+table tr{transition:background .15s ease}
+tbody tr:hover,tr:hover{background:light-dark(rgba(255,220,232,.35),rgba(255,143,181,.08))}
+.note{box-shadow:0 8px 22px light-dark(rgba(80,40,90,.08),rgba(0,0,0,.3))}
+.links a{transition:transform .18s ease,box-shadow .18s ease}
+.links a:hover{transform:translateY(-2px);box-shadow:0 12px 24px light-dark(rgba(80,40,90,.12),rgba(0,0,0,.35))}
+.b{transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+@media(hover:hover){.b:hover{filter:brightness(1.03);transform:translateY(-1px)}}
+.chip{box-shadow:0 3px 10px light-dark(rgba(80,40,90,.08),rgba(0,0,0,.25))}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}
+.rv.in{opacity:1;transform:none}
+@media print{.rv{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.btn,.step,.ev,.feat,.st>li,.relaycard,.cards a,.links a,.b{transition:none}}
+</style>
+
+<script>
+(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches||!('IntersectionObserver' in window))return;
+const els=document.querySelectorAll('.band .wrap > h2,.band .wrap > .lede,.step,.ev,.feat,.demo,.st>li,.relaycard,.cards a,article > h2,article > .note,article > figure');
+const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}},{rootMargin:'0px 0px -8% 0px',threshold:.08});
+els.forEach((el,i)=>{el.classList.add('rv');el.style.transitionDelay=(i%4)*60+'ms';io.observe(el)});})();
+</script>
 </body>
 </html>
