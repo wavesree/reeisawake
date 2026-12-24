@@ -80,7 +80,7 @@ footer{background:var(--deep);color:#d4c8e2;padding:28px max(5vw,16px);font-size
 <body>
 <nav><div class="wrap">
   <a class="logo" href="../"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><ellipse cx="10" cy="15" rx="8" ry="11" fill="#fff" stroke="currentColor" stroke-width="2.2"/><ellipse cx="24" cy="15" rx="8" ry="11" fill="#fff" stroke="currentColor" stroke-width="2.2"/><circle cx="12.5" cy="17" r="4" fill="#2b2138"/><circle cx="26.5" cy="17" r="4" fill="#2b2138"/><circle cx="14" cy="15.5" r="1.3" fill="#fff"/><circle cx="28" cy="15.5" r="1.3" fill="#fff"/></svg>Reeisawake</a>
-  <div class="links"><a href="#steps">Set up</a><a class="opt" href="#selfhost">Self-host ntfy</a><a class="opt" href="#fix">Fix a problem</a><a class="opt" href="#help">Get help</a><a class="opt3" href="../">Home</a></div><button id="theme" aria-label="Switch light or dark mode">🌙</button>
+  <div class="links"><a href="#steps">Set up</a><a href="#windows">Windows guide</a><a class="opt" href="#selfhost">Self-host ntfy</a><a class="opt" href="#fix">Fix a problem</a><a class="opt" href="#help">Get help</a><a class="opt3" href="../">Home</a></div><button id="theme" aria-label="Switch light or dark mode"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></button>
 </div></nav>
 
 <style id="contents-nav-css">
@@ -111,7 +111,7 @@ html{scroll-padding-top:150px}
 @media(max-width:1599px){.contents-toggle{display:none}}
 @media(max-width:1240px){.contents-toggle{display:none}}
 </style>
-<aside class="contents-side" aria-label="Contents"><h2>Contents</h2><a href="../">Home</a><a href="#steps">Set up</a><a class="opt" href="#selfhost">Self-host ntfy</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><div class="sep"></div><a href="../writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a></aside>
+<aside class="contents-side" aria-label="Contents"><h2>Contents</h2><a href="../">Home</a><a href="#steps">Set up</a><a href="#windows">Windows guide</a><a class="opt" href="#selfhost">Self-host ntfy</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><div class="sep"></div><a href="../writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a></aside>
 <script>
 (()=>{const side=document.querySelector('.contents-side');if(!side)return;side.id='contentsSide';
 const btn=document.createElement('button');btn.className='contents-toggle';btn.type='button';btn.textContent='Contents';btn.setAttribute('aria-controls','contentsSide');
@@ -131,20 +131,20 @@ side.addEventListener('click',e=>{if(e.target.closest('a')&&!wide())set('closed'
 const mob=document.querySelector('.contents-mobile');if(mob)mob.addEventListener('click',e=>{if(e.target.closest('a'))mob.removeAttribute('open')});
 matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
 </script>
-<details class="contents-mobile"><summary>Contents</summary><a href="../">Home</a><a href="#steps">Set up</a><a class="opt" href="#selfhost">Self-host ntfy</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><div class="sep"></div><a href="../writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a></details>
+<details class="contents-mobile"><summary>Contents</summary><a href="../">Home</a><a href="#steps">Set up</a><a href="#windows">Windows guide</a><a class="opt" href="#selfhost">Self-host ntfy</a><a href="#fix">Fix a problem</a><a href="#help">Get help</a><div class="sep"></div><a href="../writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a></details>
 
 
 <header class="band hero"><div class="wrap">
   <h1>Set up Reeisawake, step by step</h1>
   <p class="lede">About 10 minutes, start to finish. Each step says what you'll see, so you always know it worked. Stuck? Jump to <a href="#fix">Fix a problem</a>.</p>
-  <div class="os" role="group" aria-label="Your computer"><button data-os="mac" aria-pressed="true">🍎 Mac</button><button data-os="win" aria-pressed="false">🪟 Windows</button></div>
+  <div class="plat" role="group" aria-label="Choose your computer"><button type="button" data-plat="mac" aria-pressed="true"><span class="pic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4.5" width="14" height="10" rx="1.8"/><path d="M3 19h18l-1.2-2.5H4.2z"/></svg></span><b>Mac</b><span>Menu bar app, lid closed, phone approvals. About 10 minutes.</span><span class="tag2">Mac tested</span></button><button type="button" data-plat="win" aria-pressed="false"><span class="pic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M4 12h16"/></svg></span><b>Windows</b><span>Tray icon, PowerShell install, same guards. No admin rights needed.</span><span class="tag2 exp">Windows experimental</span></button></div><p class="platnote">Linux planned. Pick your computer and the steps below switch to match.</p><div class="os" role="group" aria-label="Your computer" hidden><button data-os="mac" aria-pressed="true">Mac</button><button data-os="win" aria-pressed="false">Windows</button></div>
 </div></header>
 
 <section class="band steps" id="steps"><div class="wrap">
 <figure class="vid" data-for="mac"><video controls playsinline preload="none" poster="setup.jpg" width="1280" height="720"><source src="setup.mp4" type="video/mp4"><track kind="captions" src="setup.vtt" srclang="en" label="English"></video><figcaption>The whole setup in 35 seconds. The steps below go through it slowly.</figcaption></figure>
 <ol class="st" data-for="mac">
   <li><h3>Get your Mac ready</h3>
-    <p>You need macOS 13 or newer and the Claude desktop app. You also need Apple's free developer tools (they give your Mac Python and can build the menu bar app). Open <b>Terminal</b> (press <kbd>⌘</kbd> + <kbd>Space</kbd>, type Terminal, press Enter) and paste:</p>
+    <p>You need macOS 13 or newer and the Claude desktop app. You also need Apple's free developer tools (they give your Mac Python and can build the menu bar app). Open <b>Terminal</b> (press <kbd><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8.5 8.5a2.5 2.5 0 1 0-2.5 2.5h12a2.5 2.5 0 1 0-2.5-2.5v7a2.5 2.5 0 1 0 2.5 2.5H6A2.5 2.5 0 1 0 8.5 15.5z"/></svg></kbd> + <kbd>Space</kbd>, type Terminal, press Enter) and paste:</p>
     <div class="term"><button class="copy">Copy</button><pre>xcode-select --install</pre></div>
     <p class="tip">If it says they're already installed, that's fine. Go to step 2.</p></li>
   <li><h3>Install Reeisawake</h3>
@@ -162,16 +162,16 @@ reeisawake-setup</pre></div></li>
       <li><b>"Keep the Mac awake while the Claude app is open?"</b> Say yes. This is the main feature.</li>
       <li><b>Phone alerts.</b> Pair phone pairs Remote for controls and approvals through the free relay. Telegram is a good fallback for alerts and answers on iPhone and Android.</li>
     </ul>
-    <p class="tip">You'll know it worked when the 👀 eyes appear at the top right of your screen.</p></li>
+    <p class="tip">You'll know it worked when the <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> eyes appear at the top right of your screen.</p></li>
   <li><h3>Pair your phone</h3>
-    <p>Click the 👀 eyes → <b>📱 Pair phone</b>. Point your phone's camera at the QR code and open the link. In 1.0.14 that pairs Remote through the free relay, so status, controls, Allow or Deny approvals, and reopen work there. Your own relay wins if you set one. Sovereign mode blocks the default relay. <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> stays the fallback. Free ntfy.sh is status only.</p>
+    <p>Click the <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> eyes → <b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg> Pair phone</b>. Point your phone's camera at the QR code and open the link. In 1.0.16 that pairs Remote through the free relay, so status, controls, Allow or Deny approvals, and reopen work there. Your own relay wins if you set one. Sovereign mode blocks the default relay. <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> stays the fallback. Free ntfy.sh is status only.</p>
     <p>On iPhone, tap <b>Share → Add to Home Screen</b> so it opens like an app. You only do this once; you never need to scan again.</p>
     <p class="warn">Keep the pairing link private, like a password. Anyone with it can see your Mac status and control your Mac.</p></li>
   <li><h3>Connect it to the Claude app <span class="tag">optional</span></h3>
     <p>This lets you ask Claude things like "is my Mac ready?" or "keep my Mac awake for 2 hours".</p>
     <ul>
       <li>Open Reeisawake Settings and press <b>Connect to the Claude app</b>.</li>
-      <li>Quit Claude completely with <kbd>⌘</kbd> + <kbd>Q</kbd> (closing the window isn't enough), then open it again.</li>
+      <li>Quit Claude completely with <kbd><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8.5 8.5a2.5 2.5 0 1 0-2.5 2.5h12a2.5 2.5 0 1 0-2.5-2.5v7a2.5 2.5 0 1 0 2.5 2.5H6A2.5 2.5 0 1 0 8.5 15.5z"/></svg></kbd> + <kbd>Q</kbd> (closing the window isn't enough), then open it again.</li>
       <li>In Claude, go to <b>Settings → Developer</b>. You should see <b>reeisawake</b> marked as running.</li>
       <li>Ask Claude "is my Mac ready?" and click <b>Allow</b> when it asks to use the tool.</li>
     </ul></li>
@@ -205,19 +205,20 @@ reeisawake-setup</pre></div></li>
       <li>Optional: connect the MCP server (<code>reeisawake mcp</code>) in any MCP client to ask "is my Mac ready?" or "keep my Mac awake for 2 hours".</li>
     </ul></li>
   <li><h3>Test it before you rely on it</h3>
-    <p>Click the 👀 eyes. You should see <b>✅ Ready for Claude on your phone</b>. Then send a test alert:</p>
+    <p>Click the <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> eyes. You should see <b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg> Ready for Claude on your phone</b>. Then send a test alert:</p>
     <div class="term"><button class="copy">Copy</button><pre>reeisawake test</pre></div>
-    <p class="tip">Your phone should get "👋 Reeisawake test" within a few seconds.</p></li>
+    <p class="tip">Your phone should get "<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5v-1a1.5 1.5 0 0 1 3 0V11m0-6a1.5 1.5 0 0 1 3 0v7m0-4a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1c-3 0-4.5-1.2-6-4l-1.8-3.6A1.6 1.6 0 0 1 7 9.6L8 11"/></svg> Reeisawake test" within a few seconds.</p></li>
   <li><h3>Everyday use</h3>
     <ul>
-      <li>Leave the Claude app open (or turn on <b>☀️ Stay awake</b>) <b>before</b> you close the lid. A Mac that's already asleep can't be woken from a phone.</li>
+      <li>Leave the Claude app open (or turn on <b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/></svg> Stay awake</b>) <b>before</b> you close the lid. A Mac that's already asleep can't be woken from a phone.</li>
       <li>Close the lid and use Claude from your phone as normal.</li>
       <li>For long sessions, plug in. Reeisawake lets the Mac sleep at 10% battery or if it gets too hot.</li>
       <li>Leave it on a desk or sofa, never in a closed bag.</li>
-      <li>To update, click 👀 → <b>⬆️ Update</b>.</li>
+      <li>To update, click <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> → <b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20V9m0 0L7.5 13.5M12 9l4.5 4.5M4.5 4h15"/></svg> Update</b>.</li>
     </ul></li>
 </ol>
 
+<div class="winvid" data-for="win" hidden id="windows-video"><h3><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4.5l13 7.5-13 7.5z" fill="currentColor" stroke="none"/></svg> Windows install video</h3><p>The Windows setup on film, alongside the Mac video above. Windows is experimental until it is tested on a real Windows machine, so follow the written steps below as the source of truth.</p><iframe id="winVideoFrame" title="Reeisawake Windows install guide video" loading="lazy" allow="autoplay; fullscreen" allowfullscreen></iframe><p style="margin:12px 0 0"><a href="windows-video.html" style="color:#ffb3cd;font-weight:800">Open the Windows video full screen</a></p></div>
 <ol class="st" data-for="win" hidden>
   <li><h3>Get Python</h3>
     <p>Install <b>Python 3</b> from the Microsoft Store (search "Python 3.12" or newer) and <b>Git</b> from git-scm.com. You don't need admin rights.</p></li>
@@ -226,18 +227,18 @@ reeisawake-setup</pre></div></li>
     <div class="term"><button class="copy">Copy</button><pre>git clone https://github.com/wavesree/reeisawake.git
 cd reeisawake
 powershell -ExecutionPolicy Bypass -File windows\install.ps1</pre></div>
-    <p class="tip">You'll know it worked when the 👀 eyes appear in the system tray, bottom right. Click the small arrow ^ if you can't see them.</p></li>
+    <p class="tip">You'll know it worked when the <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> eyes appear in the system tray, bottom right. Click the small arrow ^ if you can't see them.</p></li>
   <li><h3>Pair your phone</h3>
     <p>In PowerShell, run this and follow the steps it prints:</p>
     <div class="term"><button class="copy">Copy</button><pre>reeisawake pair</pre></div>
-    <p>The link opens Remote. In 1.0.14 pairing uses the free relay by default, so status, controls, approvals and reopen work there. Windows is experimental. <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> stays the fallback. Free ntfy.sh is status only.</p>
+    <p>The link opens Remote. In 1.0.16 pairing uses the free relay by default, so status, controls, approvals and reopen work there. Windows is experimental. <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> stays the fallback. Free ntfy.sh is status only.</p>
     <p class="warn">Keep the pairing link private, like a password. Anyone with it can see your laptop status and control your laptop.</p></li>
   <li><h3>Connect it to the Claude app <span class="tag">optional</span></h3>
     <div class="term"><button class="copy">Copy</button><pre>reeisawake setup-mcp</pre></div>
     <p>Then quit Claude fully (right-click its tray icon → Quit), open it again and ask "is my laptop ready?".</p></li>
   <li><h3>Everyday use</h3>
     <ul>
-      <li>Right-click the 👀 eyes → <b>Stay awake</b> before you close the lid.</li>
+      <li>Right-click the <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> eyes → <b>Stay awake</b> before you close the lid.</li>
       <li>While it holds the laptop awake, Reeisawake sets "when I close the lid: Do nothing". It puts your own setting back the moment it stops.</li>
       <li>Plug in for long sessions, and never put a running laptop in a closed bag.</li>
     </ul></li>
@@ -257,12 +258,12 @@ powershell -ExecutionPolicy Bypass -File windows\install.ps1</pre></div>
 .cmdstrip{background:var(--card,#fff);border-radius:20px;padding:18px 20px;margin:0 0 34px}
 .cmdstrip p{margin:0 0 10px}
 </style>
-<div class="relayhead"><h2 style="margin:0">The relay, in short</h2><span class="statuspill">Live in 1.0.14 &middot; free for all users</span></div>
+<div class="relayhead"><h2 style="margin:0">The relay, in short</h2><span class="statuspill">Live in 1.0.16 &middot; free for all users</span></div>
 <p class="lede">A post office with many branches, carrying sealed, signed letters.</p>
 <div class="relaygrid">
-<div class="relaycard"><i aria-hidden="true">&#9993;</i><b>Sealed and signed</b><p>Your phone and computer seal each message. A branch passes it on. It cannot read it, and it cannot fake your signature.</p></div>
-<div class="relaycard"><i aria-hidden="true">&#128241;</i><b>Pair phone and go</b><p>Scan the Pair phone QR code. Remote controls, approvals and reopen work through the free relay. Telegram is the fallback.</p></div>
-<div class="relaycard"><i aria-hidden="true">&#128064;</i><b>Reopen your agent</b><p>Computer awake, agent closed? Tap Open Claude, Codex, Grok, or Muse. Sleeping or off computer: nothing can reopen until it wakes.</p></div>
+<div class="relaycard"><i aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M4 7.5l8 6 8-6"/></svg></i><b>Sealed and signed</b><p>Your phone and computer seal each message. A branch passes it on. It cannot read it, and it cannot fake your signature.</p></div>
+<div class="relaycard"><i aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></i><b>Pair phone and go</b><p>Scan the Pair phone QR code. Remote controls, approvals and reopen work through the free relay. Telegram is the fallback.</p></div>
+<div class="relaycard"><i aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></i><b>Reopen your agent</b><p>Computer awake, agent closed? Tap Open Claude, Codex, Grok, or Muse. Sleeping or off computer: nothing can reopen until it wakes.</p></div>
 </div>
 <div class="cmdstrip"><p><b>Self-hosting a relay?</b> Your relay wins over the default:</p>
 <div class="term"><button class="copy">Copy</button><pre>reeisawake relay enable https://your-relay
@@ -278,13 +279,13 @@ reeisawake relay pair phone</pre></div>
   <p class="lede"><b>Easiest free option: the default relay.</b> Pair phone already pairs Remote for controls and approvals. No server, no cost, nothing to maintain.</p>
   <p>Self-hosting is for people who want alerts on a server they control, for example with sovereign mode. The software is free. The server is the hard part: it must stay on, with a public HTTPS name your phone and Mac can reach.</p>
 <div class="relaygrid">
-<div class="relaycard"><i aria-hidden="true">&#9729;</i><b>Oracle Always Free</b><p>Free if you stay inside the limits. Signup needs phone and usually a card for identity checks. Home region is fixed, free capacity can be full, idle machines can be reclaimed.</p><p style="margin-top:8px"><a href="https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm?Highlight=always">Read the Free Tier page first</a></p></div>
-<div class="relaycard"><i aria-hidden="true">&#127968;</i><b>Your own machine</b><p>Raspberry Pi or old laptop. Free software, but it uses electricity, must stay on, and your router must let your phone reach it. CGNAT can block this completely.</p></div>
-<div class="relaycard"><i aria-hidden="true">&#127760;</i><b>A name for it</b><p>Your domain, or a free subdomain like DuckDNS. In the steps below, replace <code>ntfy.example.com</code> with your real name everywhere.</p></div>
+<div class="relaycard"><i aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 18.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18.3 11 3.8 3.8 0 0 1 17.5 18.5z"/></svg></i><b>Oracle Always Free</b><p>Free if you stay inside the limits. Signup needs phone and usually a card for identity checks. Home region is fixed, free capacity can be full, idle machines can be reclaimed.</p><p style="margin-top:8px"><a href="https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm?Highlight=always">Read the Free Tier page first</a></p></div>
+<div class="relaycard"><i aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg></i><b>Your own machine</b><p>Raspberry Pi or old laptop. Free software, but it uses electricity, must stay on, and your router must let your phone reach it. CGNAT can block this completely.</p></div>
+<div class="relaycard"><i aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></i><b>A name for it</b><p>Your domain, or a free subdomain like DuckDNS. In the steps below, replace <code>ntfy.example.com</code> with your real name everywhere.</p></div>
 </div>
   <p class="warn"><b>Never run a public ntfy server with no password.</b> A fresh ntfy server lets anyone read and send on every topic. Anyone who finds your topic could send commands to your Mac. The steps below turn access control on before the server is used. Keep your topic, pairing link, password and token private, like passwords.</p>
 
-  <details><summary>🛠 Advanced: full self-host steps (about 30 to 60 minutes)</summary>
+  <details><summary><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.5 6.5a4.2 4.2 0 0 1 5.6-4L17.5 5l1 2.6 2.6 1a4.2 4.2 0 0 1-5.4 4L7 21.3a2 2 0 0 1-2.8-2.8l8.7-8.7a4.2 4.2 0 0 1 1.6-3.3z"/></svg> Advanced: full self-host steps (about 30 to 60 minutes)</summary>
   <p>Every command says where it runs. Docker goes <b>on the server</b>, not on your Mac. These steps use Ubuntu on the server, Docker for ntfy, and Caddy for free HTTPS. Official references: <a href="https://docs.ntfy.sh/install/">ntfy install</a>, <a href="https://docs.ntfy.sh/config/">ntfy config and access control</a>.</p>
   <ol class="st">
   <li><h3>Make the server and point your name at it</h3>
@@ -369,14 +370,14 @@ curl -H "Authorization: Bearer tk_your_token_here" -d "self-host test" https://n
     <div class="term"><button class="copy">Copy</button><pre>reeisawake config ntfy_server https://ntfy.example.com
 reeisawake setup ntfy
 reeisawake test</pre></div>
-    <p><b>Phone.</b> Pair again: click the 👀 eyes, then <b>📱 Pair phone</b>, and scan the new QR code. The QR code carries the topic and server, but not the token. So in Remote, tap ⚙️ Settings, check the server is your server, paste the token into <b>Access token</b>, and save. Then tap <b>Refresh status</b> and test one harmless button, like <b>Ready check</b>.</p>
+    <p><b>Phone.</b> Pair again: click the <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> eyes, then <b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg> Pair phone</b>, and scan the new QR code. The QR code carries the topic and server, but not the token. So in Remote, tap <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg> Settings, check the server is your server, paste the token into <b>Access token</b>, and save. Then tap <b>Refresh status</b> and test one harmless button, like <b>Ready check</b>.</p>
     <p><b>Phone, optional ntfy app alerts.</b> In the ntfy app, add your server and the <code>reeisawake</code> user with its password, then subscribe to your topic. Alerts in the ntfy app also worked on free ntfy.sh; self-hosting is about keeping alerts on a server you control.</p></li>
 
   <li><h3>If it does not work</h3>
     <ul>
-      <li><b>401 or 403:</b> the token is missing or wrong, or the user has no access to that topic. Check the token in Remote ⚙️ Settings and on the Mac, and the <code>ntfy access</code> grant on the server.</li>
+      <li><b>401 or 403:</b> the token is missing or wrong, or the user has no access to that topic. Check the token in Remote <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg> Settings and on the Mac, and the <code>ntfy access</code> grant on the server.</li>
       <li><b>Certificate error:</b> your name does not point at the server yet, or ports 80 and 443 are blocked in the Oracle security list, the server firewall, or your home router.</li>
-      <li><b>Buttons still say ntfy.sh blocks them:</b> Remote or the Mac is still set to free ntfy.sh. Check the server in Remote ⚙️ Settings and run the Mac config command again.</li>
+      <li><b>Buttons still say ntfy.sh blocks them:</b> Remote or the Mac is still set to free ntfy.sh. Check the server in Remote <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg> Settings and run the Mac config command again.</li>
       <li><b>Status is old:</b> the Mac is asleep or offline, or Reeisawake is not running. Wake the Mac once and tap Refresh status.</li>
       <li><b>Oracle says no capacity, or asks for payment:</b> do not upgrade by accident. Stay on Always Free shapes, try again later, or just use Telegram.</li>
       <li><b>Home server unreachable from outside:</b> your provider may use CGNAT, or the router forwarding is wrong. Do not open extra ports to guess. Use Telegram, or a cloud server.</li>
@@ -393,72 +394,72 @@ sudo docker compose up -d</pre></div></li>
   <h2>Fix a problem</h2>
   <p class="lede">The most common problems and how to fix them. Tap one to open it.</p>
 
-  <details><summary>😴 My Mac fell asleep when I closed the lid</summary><ol>
+  <details><summary><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg> My Mac fell asleep when I closed the lid</summary><ol>
     <li>Was the Claude app open, or Stay awake on, <b>before</b> you closed the lid? Reeisawake only holds the Mac awake when there's a reason.</li>
     <li>Was the battery under 10%, or was the Mac hot? Reeisawake lets it sleep then, on purpose, to protect it. Plug in.</li>
-    <li>Click 👀. If it says <b>⚠️ Service NOT running</b>, click <b>⬆️ Update</b>, which restarts everything.</li>
-    <li>Still not working? Run <code>reeisawake doctor</code>. Every line with ✖ shows its own fix underneath.</li>
+    <li>Click <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg>. If it says <b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3L2.5 20h19z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></svg> Service NOT running</b>, click <b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20V9m0 0L7.5 13.5M12 9l4.5 4.5M4.5 4h15"/></svg> Update</b>, which restarts everything.</li>
+    <li>Still not working? Run <code>reeisawake doctor</code>. Every line with <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg> shows its own fix underneath.</li>
   </ol></details>
 
-  <details><summary>📵 My phone doesn't get alerts</summary><ol>
+  <details><summary><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M4 4l16 16"/></svg> My phone doesn't get alerts</summary><ol>
     <li>Run <code>reeisawake test</code>. If it says "Nothing sent", run <code>reeisawake setup telegram</code> (or <code>setup ntfy</code>) again.</li>
     <li><b>Telegram:</b> open your bot and press <b>Start</b> once. Bots can't message you until you do.</li>
     <li><b>ntfy:</b> in the ntfy app, check you're subscribed to the same topic you set up.</li>
     <li>On the phone, check Settings → Notifications allows Telegram or ntfy, and Focus mode isn't hiding them.</li>
   </ol></details>
 
-  <details><summary>📱 Remote buttons say "Could not send" or "too many messages"</summary>
-    <p>First, pair again: 👀 eyes → <b>Pair phone</b>, scan the new QR code. In 1.0.14 that pairs Remote through the free relay. Old free ntfy.sh links are status only, because ntfy.sh blocks web pages from sending since 16 Dec 2026.</p>
+  <details><summary><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg> Remote buttons say "Could not send" or "too many messages"</summary>
+    <p>First, pair again: <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> eyes → <b>Pair phone</b>, scan the new QR code. In 1.0.16 that pairs Remote through the free relay. Old free ntfy.sh links are status only, because ntfy.sh blocks web pages from sending since 16 Dec 2026.</p>
     <p>Still stuck? Check the computer is awake and online, then use <a href="https://t.me/ReeAwakeBot">Telegram @ReeAwakeBot</a> as the fallback. Free relay limits fail closed at the cap, so a busy relay may pause instead of sending. Never share your pairing link.</p>
     <p>Already using your own ntfy server? If it says "too many messages", wait one minute and try again. "Can't reach host" means your phone has no internet.</p>
   </details>
-  <details><summary>🍎 No Allow and Deny buttons on my iPhone</summary><p>iPhone notifications have no Allow or Deny buttons. Tap the notification, open Remote, and answer inside. Or use Telegram, or the Apple Shortcut with <code>reeisawake shortcut</code>. The Shortcut also works on Apple Watch.</p></details>
+  <details><summary><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 7.5c.2-2 1.6-3.6 3.8-4 .2 2.2-1.2 4-3.8 4zM12 8c-1.2-1.3-3-1.8-4.6-1C4.6 8.4 4 13 6 17.4c1.2 2.7 2.6 3.6 4 3.2.8-.3 1.4-.4 2-.4s1.2.1 2 .4c1.4.4 2.8-.5 4-3.2 1.7-3.8 1.6-7.7-.6-9.7C15.7 6.2 13.4 6.6 12 8z"/></svg> No Allow and Deny buttons on my iPhone</summary><p>iPhone notifications have no Allow or Deny buttons. Tap the notification, open Remote, and answer inside. Or use Telegram, or the Apple Shortcut with <code>reeisawake shortcut</code>. The Shortcut also works on Apple Watch.</p></details>
 
-  <details><summary>🤖 Claude doesn't see Reeisawake</summary><ol>
-    <li>Quit Claude with <kbd>⌘</kbd> + <kbd>Q</kbd>, not just the red close button, then open it again.</li>
+  <details><summary><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4.5" y="9" width="15" height="10.5" rx="3"/><path d="M12 9V5M8.5 5h7"/><circle cx="9" cy="14" r="1.1" fill="currentColor"/><circle cx="15" cy="14" r="1.1" fill="currentColor"/><path d="M9.5 17h5"/></svg> Claude doesn't see Reeisawake</summary><ol>
+    <li>Quit Claude with <kbd><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8.5 8.5a2.5 2.5 0 1 0-2.5 2.5h12a2.5 2.5 0 1 0-2.5-2.5v7a2.5 2.5 0 1 0 2.5 2.5H6A2.5 2.5 0 1 0 8.5 15.5z"/></svg></kbd> + <kbd>Q</kbd>, not just the red close button, then open it again.</li>
     <li>In Claude, open <b>Settings → Developer</b>. If reeisawake shows an error, run <code>reeisawake setup-mcp</code> and restart Claude again.</li>
     <li>Ask "is my Mac ready?" in a <b>new</b> chat and click <b>Allow</b> when Claude asks to use the tool.</li>
   </ol></details>
 
-  <details><summary>👀 I can't see the eyes in the menu bar</summary><ol>
-    <li>On MacBooks with a notch, icons can hide behind it when there are too many. Hold <kbd>⌘</kbd> and drag other icons off the menu bar to make room.</li>
+  <details><summary><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> I can't see the eyes in the menu bar</summary><ol>
+    <li>On MacBooks with a notch, icons can hide behind it when there are too many. Hold <kbd><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8.5 8.5a2.5 2.5 0 1 0-2.5 2.5h12a2.5 2.5 0 1 0-2.5-2.5v7a2.5 2.5 0 1 0 2.5 2.5H6A2.5 2.5 0 1 0 8.5 15.5z"/></svg></kbd> and drag other icons off the menu bar to make room.</li>
     <li>Open the app again: <code>open ~/Applications/Reeisawake.app</code></li>
     <li>If that fails, the app may not have built. Run <code>xcode-select --install</code>, then <code>cd ~/reeisawake && git pull && bash install.sh</code>.</li>
   </ol></details>
 
-  <details><summary>⬆️ There's no Update button</summary><p>You have an old version. Update once by hand, and the button appears from then on:</p>
+  <details><summary><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20V9m0 0L7.5 13.5M12 9l4.5 4.5M4.5 4h15"/></svg> There's no Update button</summary><p>You have an old version. Update once by hand, and the button appears from then on:</p>
     <div class="term"><button class="copy">Copy</button><pre>cd ~/reeisawake && git pull --ff-only && REEISAWAKE_UPDATE=1 bash install.sh</pre></div></details>
 
-  <details><summary>🍺 Homebrew install fails</summary><p>Run <code>brew update</code> and try again. If it still fails, use the git install in step 2 instead. It installs exactly the same thing.</p></details>
+  <details><summary><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 9h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.5h2a2.8 2.8 0 0 1 0 5.6h-2M8.5 3.5c0 1.4-1.2 1.6-1.2 3M12.5 3.5c0 1.4-1.2 1.6-1.2 3"/></svg> Homebrew install fails</summary><p>Run <code>brew update</code> and try again. If it still fails, use the git install in step 2 instead. It installs exactly the same thing.</p></details>
 
-  <details><summary>🪟 Windows: the laptop still sleeps with the lid closed</summary><ol>
-    <li>Check the 👀 eyes are in the system tray. If not, run the install command again.</li>
+  <details><summary><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M4 12h16"/></svg> Windows: the laptop still sleeps with the lid closed</summary><ol>
+    <li>Check the <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> eyes are in the system tray. If not, run the install command again.</li>
     <li>Right-click them → <b>Stay awake</b> before closing the lid.</li>
     <li>Some laptops ignore the lid setting on battery. Try once while plugged in.</li>
   </ol></details>
 
-  <details><summary>🔁 Someone may have my phone remote link</summary><p>Make a new one and the old link stops working within a minute: click 👀 → 📱 Pair phone → <b>🔁 New link</b>, or run <code>reeisawake remote reset</code>. Then scan the new QR code and add it to your Home Screen again.</p></details>
-  <details><summary>🗑️ I want to remove it</summary><p>Mac: <code>cd ~/reeisawake && ./uninstall.sh</code>. Windows: <code>windows\uninstall.ps1</code>. Normal sleep comes back and everything Reeisawake added is removed.</p></details>
+  <details><summary><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3.5V8h-4.5"/></svg> Someone may have my phone remote link</summary><p>Make a new one and the old link stops working within a minute: click <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> → <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg> Pair phone → <b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3.5V8h-4.5"/></svg> New link</b>, or run <code>reeisawake remote reset</code>. Then scan the new QR code and add it to your Home Screen again.</p></details>
+  <details><summary><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 6.5h15M9.5 6V4h5v2M6.5 6.5l1 14h9l1-14M10 10.5v6M14 10.5v6"/></svg> I want to remove it</summary><p>Mac: <code>cd ~/reeisawake && ./uninstall.sh</code>. Windows: <code>windows\uninstall.ps1</code>. Normal sleep comes back and everything Reeisawake added is removed.</p></details>
 </div></section>
 
 <section class="band help" id="help"><div class="wrap">
   <h2>Still stuck? I'll help</h2>
   <p class="lede">Reeisawake is made by one person and is still in user testing, so every problem you report makes it better for everyone. I usually reply within a couple of days.</p>
   <div class="cards">
-    <a href="https://github.com/wavesree/reeisawake/issues/new?template=problem.yml"><i>🐞</i><b>Report a problem</b><span>On your Mac: 👀 → ❓ Help → Report a problem. It copies a health report (no passwords or links) and opens the form.</span></a>
-    <a href="mailto:reeisawake@gmail.com"><i>✉️</i><b>Email</b><span>reeisawake@gmail.com. I usually reply within 2 days.</span></a>
-    <a href="https://www.linkedin.com/in/reema-a-a-awad"><i>💼</i><b>LinkedIn</b><span>Message Reema A A Awad, the maker of Reeisawake.</span></a>
-    <a href="https://github.com/wavesree/reeisawake/issues/new?template=feedback.yml"><i>⭐</i><b>Rate your experience</b><span>Worked well? Didn't? Two minutes of feedback shapes the next version.</span></a>
+    <a href="https://github.com/wavesree/reeisawake/issues/new?template=problem.yml"><i><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M12 8V5M9 5.5L7 3.5M15 5.5l2-2M7 13H3.5M7 17H4M17 13h3.5M17 17h3M12 11v9"/></svg></i><b>Report a problem</b><span>On your Mac: <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> → <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3A2.6 2.6 0 1 1 12 12.5V14"/><circle cx="12" cy="17" r=".7" fill="currentColor"/></svg> Help → Report a problem. It copies a health report (no passwords or links) and opens the form.</span></a>
+    <a href="mailto:reeisawake@gmail.com"><i><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M4 7.5l8 6 8-6"/></svg></i><b>Email</b><span>reeisawake@gmail.com. I usually reply within 2 days.</span></a>
+    <a href="https://www.linkedin.com/in/reema-a-a-awad"><i><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M9 8V6a3 3 0 0 1 3-3h0a3 3 0 0 1 3 3v2M3 13.5h18"/></svg></i><b>LinkedIn</b><span>Message Reema A A Awad, the maker of Reeisawake.</span></a>
+    <a href="https://github.com/wavesree/reeisawake/issues/new?template=feedback.yml"><i><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7 6.6 19.6l1.1-6L3.2 9.4l6.1-.8z"/></svg></i><b>Rate your experience</b><span>Worked well? Didn't? Two minutes of feedback shapes the next version.</span></a>
   </div>
   <p class="warn" style="margin-top:20px">Never send anyone your passwords, your ntfy topic, your Telegram token or your phone remote link, not even me. I will never ask for them.</p>
 </div></section>
 
-<footer><div class="wrap">👀 Reeisawake 1.0.16 · MIT licence · © Reema A A Awad · <a href="../">Home</a></div></footer>
+<footer><div class="wrap"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> Reeisawake 1.0.16 · MIT licence · © Reema A A Awad · <a href="../">Home</a></div></footer>
 
 <script>
 {
 const root=document.documentElement,tb=document.getElementById('theme');
-const setT=t=>{root.dataset.theme=t;tb.textContent=t==='dark'?'☀️':'🌙';try{localStorage.setItem('rw-theme',t)}catch(e){}};
+const setT=t=>{root.dataset.theme=t;tb.innerHTML=t==='dark'?'<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/></svg>':'<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>';try{localStorage.setItem('rw-theme',t)}catch(e){}};
 let saved=null;try{saved=localStorage.getItem('rw-theme')}catch(e){}
 setT(saved||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
 tb.addEventListener('click',()=>setT(root.dataset.theme==='dark'?'light':'dark'));
@@ -468,7 +469,7 @@ btns.forEach(b=>b.addEventListener('click',()=>show(b.dataset.os)));
 if(/Win/.test(navigator.platform||navigator.userAgent))show('win');
 document.querySelectorAll('.term .copy').forEach(b=>b.addEventListener('click',async()=>{
   const t=b.parentElement.querySelector('pre').innerText;
-  try{await navigator.clipboard.writeText(t);b.textContent='Copied ✓'}catch(e){b.textContent='Select and copy'}
+  try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}
   setTimeout(()=>b.textContent='Copy',1800)}));
 }
 </script>
@@ -696,7 +697,7 @@ const side=document.querySelector('.contents-side');
 const home=location.pathname.includes('/guide/')||location.pathname.includes('/writeup/')?'../':'./';
 if(side&&!side.querySelector('.adv-brand')){
  const brand=document.createElement('a');brand.className='adv-brand';brand.href=home;
- brand.innerHTML='<span class="adv-eyes" aria-hidden="true">👀</span><b>Reeisawake</b><span>Your laptop stays awake so you don\u2019t have to.</span>';
+ brand.innerHTML='<span class="adv-eyes" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></span><b>Reeisawake</b><span>Your laptop stays awake so you don\u2019t have to.</span>';
  side.prepend(brand);
  const ver=document.createElement('span');ver.className='adv-ver';ver.textContent='v1.0.16 · free & open source';
  brand.after(ver);
@@ -707,7 +708,7 @@ if(side&&!side.querySelector('.adv-brand')){
 /* burger + scrim */
 const burger=document.createElement('button');burger.type='button';burger.className='adv-burger';
 burger.setAttribute('aria-label','Open contents menu');burger.setAttribute('aria-expanded','false');
-burger.innerHTML='☰ Contents';
+burger.innerHTML='<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Contents';
 const navWrap=document.querySelector('nav .wrap');
 if(navWrap)navWrap.prepend(burger);else{burger.classList.add('adv-burger-float');document.body.append(burger)}
 const scrim=document.createElement('div');scrim.className='adv-scrim';document.body.append(scrim);
@@ -785,13 +786,13 @@ const CHECKS=[
 ];
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const demo=document.createElement('div');demo.className='adv-demo';
-demo.innerHTML=`<h3>▶ Play it: guard check, then phone approval</h3>
+demo.innerHTML=`<h3><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4.5l13 7.5-13 7.5z" fill="currentColor" stroke="none"/></svg> Play it: guard check, then phone approval</h3>
 <p class="adv-sub">Pick an example above or type your own, then run the guard. This is a simulation in your browser. Nothing runs on your Mac.</p>
-<button type="button" class="adv-run">🛡 Run the guard</button>
+<button type="button" class="adv-run"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7.5 2.8v5.7c0 4.8-3.2 7.9-7.5 9.5-4.3-1.6-7.5-4.7-7.5-9.5V5.8z"/><path d="M9 11.8l2.2 2.2 4-4.4"/></svg> Run the guard</button>
 <div class="adv-stage">
  <ul class="adv-checks" aria-label="Guard rule checks">${CHECKS.map(c=>`<li><span class="adv-ic">•</span>${esc(c[0])}</li>`).join('')}</ul>
  <div class="adv-phone" aria-live="polite"><div class="adv-notch"></div><div class="adv-phone-body">
-  <div class="adv-tg"><b>📱 Your phone is waiting</b><p>Run a risky command and the approval request lands here, like it would in Telegram or Remote.</p></div>
+  <div class="adv-tg"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg> Your phone is waiting</b><p>Run a risky command and the approval request lands here, like it would in Telegram or Remote.</p></div>
  </div></div>
 </div>
 <div class="adv-result" role="status"></div>`;
@@ -803,43 +804,43 @@ const wait=ms=>new Promise(r=>setTimeout(r,reduced?0:ms));
 let busy=false;
 function showResult(kind,html){result.className='adv-result adv-show '+kind;result.innerHTML=html}
 async function run(){
- if(busy)return;busy=true;runBtn.disabled=true;runBtn.textContent='🛡 Checking…';
+ if(busy)return;busy=true;runBtn.disabled=true;runBtn.textContent='Checking…';
  result.className='adv-result';result.innerHTML='';
  phone.classList.remove('adv-live');
- phoneBody.innerHTML='<div class="adv-tg"><b>📱 Your phone is waiting</b><p>The guard is checking first.</p></div>';
+ phoneBody.innerHTML='<div class="adv-tg"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg> Your phone is waiting</b><p>The guard is checking first.</p></div>';
  items.forEach(li=>{li.className='';li.querySelector('.adv-ic').textContent='•'});
  const v=cmd.value.trim();
- if(!v){showResult('adv-block','Type a command first.<small>Try one of the examples above the demo.</small>');busy=false;runBtn.disabled=false;runBtn.textContent='🛡 Run the guard';return}
+ if(!v){showResult('adv-block','Type a command first.<small>Try one of the examples above the demo.</small>');busy=false;runBtn.disabled=false;runBtn.textContent='<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7.5 2.8v5.7c0 4.8-3.2 7.9-7.5 9.5-4.3-1.6-7.5-4.7-7.5-9.5V5.8z"/><path d="M9 11.8l2.2 2.2 4-4.4"/></svg> Run the guard';return}
  const hits=[];
  for(let i=0;i<CHECKS.length;i++){
   const li=items[i];li.classList.add('adv-scan');li.querySelector('.adv-ic').textContent='↻';
   await wait(230);
   li.classList.remove('adv-scan');
-  if(CHECKS[i][1].test(v)){li.classList.add('adv-hit');li.querySelector('.adv-ic').textContent='🚨';hits.push(CHECKS[i])}
-  else{li.classList.add('adv-pass');li.querySelector('.adv-ic').textContent='✔'}
+  if(CHECKS[i][1].test(v)){li.classList.add('adv-hit');li.querySelector('.adv-ic').textContent='<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16v-4a6 6 0 0 1 12 0v4"/><path d="M4 16h16v3H4z"/><path d="M12 2.5v2M4.5 5l1.4 1.4M19.5 5L18.1 6.4"/></svg>';hits.push(CHECKS[i])}
+  else{li.classList.add('adv-pass');li.querySelector('.adv-ic').textContent='<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12.5l5 5L20 6.5"/></svg>'}
  }
  if(!hits.length){
   phone.classList.add('adv-live');
-  phoneBody.innerHTML='<div class="adv-tg"><b>✅ No approval needed</b><p>Nothing risky matched, so Reeisawake lets this run normally and your phone stays quiet.</p></div>';
-  showResult('adv-ok','✔ Looks fine. Reeisawake lets this run normally.<small>Safe commands never wait for your phone.</small>');
-  busy=false;runBtn.disabled=false;runBtn.textContent='🛡 Run the guard';return;
+  phoneBody.innerHTML='<div class="adv-tg"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg> No approval needed</b><p>Nothing risky matched, so Reeisawake lets this run normally and your phone stays quiet.</p></div>';
+  showResult('adv-ok','<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12.5l5 5L20 6.5"/></svg> Looks fine. Reeisawake lets this run normally.<small>Safe commands never wait for your phone.</small>');
+  busy=false;runBtn.disabled=false;runBtn.textContent='<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7.5 2.8v5.7c0 4.8-3.2 7.9-7.5 9.5-4.3-1.6-7.5-4.7-7.5-9.5V5.8z"/><path d="M9 11.8l2.2 2.2 4-4.4"/></svg> Run the guard';return;
  }
  const hit=hits[0];
  phone.classList.add('adv-live');
- phoneBody.innerHTML=`<div class="adv-tg"><b>🙋 Claude Code needs your OK</b>
+ phoneBody.innerHTML=`<div class="adv-tg"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5v-1a1.5 1.5 0 0 1 3 0V11m0-6a1.5 1.5 0 0 1 3 0v7m0-4a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1c-3 0-4.5-1.2-6-4l-1.8-3.6A1.6 1.6 0 0 1 7 9.6L8 11"/></svg> Claude Code needs your OK</b>
   <code>${esc(v)}</code>
-  <p>🚨 ${esc(hit[2])}<br><small>${esc(hit[3])}</small></p>
-  <div class="adv-allowdeny"><button type="button" class="adv-allow">✅ Allow</button>
-  <button type="button" class="adv-deny">❌ Deny</button></div></div>`;
- showResult('adv-block','⏸ Held before it runs.<small>While you are away, a risky command waits for your phone approval. If nobody approves it, it is blocked. Tap Allow or Deny on the phone.</small>');
+  <p><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16v-4a6 6 0 0 1 12 0v4"/><path d="M4 16h16v3H4z"/><path d="M12 2.5v2M4.5 5l1.4 1.4M19.5 5L18.1 6.4"/></svg> ${esc(hit[2])}<br><small>${esc(hit[3])}</small></p>
+  <div class="adv-allowdeny"><button type="button" class="adv-allow"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg> Allow</button>
+  <button type="button" class="adv-deny"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg> Deny</button></div></div>`;
+ showResult('adv-block','<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/></svg> Held before it runs.<small>While you are away, a risky command waits for your phone approval. If nobody approves it, it is blocked. Tap Allow or Deny on the phone.</small>');
  phoneBody.querySelector('.adv-deny').addEventListener('click',()=>{
-  phoneBody.innerHTML='<div class="adv-tg"><b>❌ Denied</b><p>The command never ran. The decision is written to the tamper-evident audit log.</p></div>';
-  showResult('adv-block','❌ Blocked. The command never ran.<small>That is the safe default: no approval, no run.</small>');
-  busy=false;runBtn.disabled=false;runBtn.textContent='🛡 Run the guard again';
+  phoneBody.innerHTML='<div class="adv-tg"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg> Denied</b><p>The command never ran. The decision is written to the tamper-evident audit log.</p></div>';
+  showResult('adv-block','<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg> Blocked. The command never ran.<small>That is the safe default: no approval, no run.</small>');
+  busy=false;runBtn.disabled=false;runBtn.textContent='Run the guard again';
  });
  phoneBody.querySelector('.adv-allow').addEventListener('click',()=>{
   const code=String(Math.floor(100000+Math.random()*900000));
-  phoneBody.innerHTML=`<div class="adv-tg"><b>🔐 One more step: MFA</b>
+  phoneBody.innerHTML=`<div class="adv-tg"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.6"/></svg> One more step: MFA</b>
    <p>Approving a risky command needs a 6-digit code from your authenticator app, so a stolen chat can\u2019t approve it.</p></div>
    <div class="adv-code"><b>Authenticator (demo code)</b><div class="adv-digits">${code}</div>
    <form><input inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-label="6-digit code" placeholder="······">
@@ -849,19 +850,192 @@ async function run(){
   input.focus();
   form.addEventListener('submit',e=>{e.preventDefault();
    if(input.value.trim()===code){
-    phoneBody.innerHTML='<div class="adv-tg"><b>✅ Allowed</b><p>Code checked. The command may run, and the approval is written to the tamper-evident audit log.</p></div>';
-    showResult('adv-ok','✅ Approved with MFA. The command may run.<small>You saw it, you approved it, and the log proves it.</small>');
-    busy=false;runBtn.disabled=false;runBtn.textContent='🛡 Run the guard again';
+    phoneBody.innerHTML='<div class="adv-tg"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg> Allowed</b><p>Code checked. The command may run, and the approval is written to the tamper-evident audit log.</p></div>';
+    showResult('adv-ok','<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg> Approved with MFA. The command may run.<small>You saw it, you approved it, and the log proves it.</small>');
+    busy=false;runBtn.disabled=false;runBtn.textContent='Run the guard again';
    }else{
     input.classList.remove('adv-shake');void input.offsetWidth;input.classList.add('adv-shake');
     msg.textContent='That code does not match. The command is still held.';
    }});
  });
- busy=false;runBtn.disabled=false;runBtn.textContent='🛡 Run the guard again';
+ busy=false;runBtn.disabled=false;runBtn.textContent='Run the guard again';
 }
 runBtn.addEventListener('click',run);
 cmd.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();run()}});
 })();
 </script>
+
+<style id="fix-24dec">
+/* Fix pass 24 Dec: designed SVG icons, tight interactive cards, mobile header,
+   code, video, QR, report and mockups. CloudPath family quality, plum/pink brand. */
+:root{--fx-grad:linear-gradient(92deg,#341a44,#7a2b57 62%,#e0457b);--fx-pink:#ff6fa5;--fx-rose:#ffb3cd;--fx-violet:#c084fc}
+.ic-svg{width:1.18em;height:1.18em;display:inline-block;vertical-align:-.24em;flex:none;color:var(--accent,#e0457b)}
+h2 .ic-svg,h3 .ic-svg,summary .ic-svg,.btn .ic-svg,.pill .ic-svg,.os button .ic-svg{width:1.35em;height:1.35em;padding:.2em;border-radius:.42em;color:#fff;background:var(--fx-grad);box-shadow:0 5px 14px rgba(150,30,90,.32);vertical-align:-.34em}
+.btn.main .ic-svg,.pill .ic-svg{background:rgba(255,255,255,.22);box-shadow:none}
+.f .e,.hcards i,.cards i,.relaycard i,.demo-step .ic,.g .n:has(.ic-svg){display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:var(--fx-grad);box-shadow:0 10px 22px rgba(150,30,90,.30),inset 0 1px 0 rgba(255,255,255,.35);margin-bottom:12px}
+.f .e .ic-svg,.hcards i .ic-svg,.cards i .ic-svg,.relaycard i .ic-svg,.demo-step .ic .ic-svg,.g .n .ic-svg{width:27px;height:27px;color:#fff;vertical-align:0}
+.demo-step .ic{margin:0 auto 10px}
+.g .n:has(.ic-svg){font-size:0}
+.adv-brand .adv-eyes .ic-svg{width:42px;height:30px;color:#ffb3cd;vertical-align:0}
+.adv-rail .adv-eyes .ic-svg{width:42px;height:30px;color:#ffb3cd}
+#theme .ic-svg{width:21px;height:21px;color:var(--accent,#e0457b);vertical-align:-3px}
+.adv-burger .ic-svg{color:#ffb3cd;width:19px;height:19px}
+.mbmenu .ic-svg,.mbbar .ic-svg,.msg .ic-svg,.keys .ic-svg{width:1.25em;height:1.25em;padding:.14em;border-radius:.36em;color:#fff;background:var(--fx-grad);vertical-align:-.32em}
+.mbbar b .ic-svg{background:none;padding:0;width:24px;height:17px;color:#fff}
+footer .ic-svg{color:#ffb3cd}
+/* cards: tight, glassy, alive, no dead space */
+.g4b,.g4,.g3,.hcards,.cards,.grid3{align-items:start}
+.f,.g,.feat,.ev,.hcards>div,.hcards a,.cards a,.relaycard,.step,.note,.card,.rgcard{position:relative;overflow:hidden;border:1px solid light-dark(rgba(224,69,123,.16),rgba(255,179,205,.18));box-shadow:0 12px 30px light-dark(rgba(90,35,80,.10),rgba(0,0,0,.34)),inset 0 1px 0 light-dark(rgba(255,255,255,.75),rgba(255,255,255,.06))}
+.f::before,.g::before,.hcards>div::before,.cards a::before,.relaycard::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,#ff6fa5,#c084fc,transparent 85%);opacity:.85}
+.f,.g{padding:17px}.feat{padding:19px}.ev{padding:16px;gap:11px}.hcards>div,.hcards a,.cards a,.relaycard{padding:17px}
+.f h3,.g h3{margin:0 0 5px}.f p,.g p{margin:0}
+@media(hover:hover){.f:hover .e,.hcards>div:hover i,.cards a:hover i,.relaycard:hover i{animation:fx-wig .55s ease}
+ .hcards>div:hover,.g:hover{transform:translateY(-5px);box-shadow:0 22px 42px light-dark(rgba(120,40,100,.18),rgba(0,0,0,.45))}}
+@keyframes fx-wig{0%,100%{transform:none}30%{transform:rotate(-7deg) scale(1.08)}60%{transform:rotate(6deg) scale(1.05)}}
+.f:active,.g:active,.hcards>div:active,.cards a:active,.relaycard:active,.feat:active,.ev:active{transform:scale(.985)}
+.stage{min-height:0;padding:16px;background-size:180% 180%!important;animation:fx-stage 9s ease-in-out infinite alternate}
+@keyframes fx-stage{from{background-position:0% 20%}to{background-position:100% 85%}}
+/* header fits 390: contents pill + logo + theme only */
+@media(max-width:1023px){
+ nav .wrap{padding:8px 12px;gap:9px}
+ nav .links{display:none!important}
+ .adv-burger{min-height:42px;padding:0 14px;font-size:14px;gap:7px}
+ .logo{font-size:19px;gap:7px;margin-right:auto}
+ .logo svg{width:29px;height:26px}
+ #theme{width:42px;height:42px}
+}
+/* install code: copy clear of text, wraps cleanly */
+.term{padding:52px 16px 16px!important}
+.term .copy,.copy{top:10px;right:10px;min-height:36px;z-index:2}
+.term pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:auto;font-size:13.5px;line-height:1.75}
+@media(max-width:560px){.term pre{font-size:12.5px}}
+/* video: true 16/9, no black bars, play clear of title */
+.vpreview{aspect-ratio:16/9;background:linear-gradient(135deg,#341a44,#7a2b57)}
+.vpreview img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;aspect-ratio:auto}
+.vplay{inset:auto;right:14px;bottom:14px;background:none;display:block}
+.vplay b{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;background:var(--fx-grad);color:#fff;border:1.5px solid rgba(255,255,255,.55)}
+.vplay .ic-svg{color:#fff;width:17px;height:17px}
+.vcap{left:14px;bottom:16px;background:rgba(20,10,28,.62);padding:5px 12px;border-radius:999px;backdrop-filter:blur(6px)}
+.vid video{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:linear-gradient(135deg,#1d1026,#341a44);border-radius:20px;border:1px solid rgba(255,179,205,.35);box-shadow:0 20px 44px rgba(40,16,54,.35)}
+.vid figcaption{font-weight:700}
+/* QR frames */
+.qrrow figure,.rgcard .rgqr{background:#fffafc;border:2px solid #ffd0e0;border-radius:22px;padding:12px 12px 9px;margin:8px;box-shadow:0 14px 30px rgba(120,40,100,.16);transition:transform .2s ease,box-shadow .2s ease}
+.qrrow figure:hover,.rgcard .rgqr:hover{transform:translateY(-4px) rotate(-1deg);box-shadow:0 22px 40px rgba(120,40,100,.24)}
+.qrrow figcaption,.rgcard .rgqr figcaption{color:#5b2350;font-weight:800;font-size:13.5px;text-align:center;margin-top:7px}
+.qr-svg{display:block;width:148px;height:148px}
+.rgcard .rgqr svg{width:132px;height:132px}
+/* Reeguard card */
+.rgcard{background:linear-gradient(125deg,light-dark(#fff5f9,#2e1a38),light-dark(#f3e8ff,#241430));gap:18px;padding:20px;align-items:center}
+.rgcard .rglogo{width:92px;height:92px;filter:drop-shadow(0 12px 20px rgba(120,40,100,.30));animation:fx-floaty 5s ease-in-out infinite}
+@keyframes fx-floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media(max-width:640px){.rgcard{flex-direction:column;text-align:center;padding:18px}.rgcard .rgtext{flex:none}.rgcard .rgtext .btn{margin:0 auto}.rgcard .rglogo{width:76px;height:76px}}
+/* Made by Reema */
+.about .card{background:linear-gradient(130deg,#1d1026,#341a44 52%,#7a2b57 115%);color:#f7eefc;border:1px solid rgba(255,179,205,.35);box-shadow:0 26px 54px rgba(40,16,54,.40);padding:clamp(20px,4vw,36px)}
+.about .card p{color:#e9d5f2}
+.about .av{width:148px;height:148px;border:4px solid #ff8fb5;box-shadow:0 0 0 5px rgba(255,111,165,.25),0 18px 36px rgba(0,0,0,.4);animation:fx-floaty 6s ease-in-out infinite}
+.about .btn{border-color:rgba(255,179,205,.65)}
+@media(max-width:560px){.about .card{justify-items:center;text-align:center;padding:22px 18px}.about .av{width:122px;height:122px}.about .ctas{justify-content:center}}
+/* FAQ accordion */
+details{border:1px solid light-dark(rgba(224,69,123,.18),rgba(255,179,205,.20));padding:2px 18px;overflow:hidden}
+details[open]{border-color:rgba(255,111,165,.55);box-shadow:0 16px 34px light-dark(rgba(120,40,100,.14),rgba(0,0,0,.38))}
+summary{gap:11px;padding:6px 0}
+summary::after{transition:transform .28s ease;background:var(--fx-grad);color:#fff!important;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:19px;flex:none}
+details[open] summary::after{content:"+"!important;transform:rotate(45deg)}
+/* Mac mockup + report */
+.mb{max-width:300px;background:rgba(255,255,255,.92);border-radius:18px;padding:10px;box-shadow:0 20px 40px rgba(40,16,54,.25);border:1px solid rgba(255,255,255,.8)}
+.mbbar{background:linear-gradient(92deg,#341a44,#7a2b57);color:#fff;border-radius:12px;padding:7px 11px}
+.mbbar b{background:rgba(255,255,255,.16);border-radius:8px;padding:2px 7px;display:inline-flex}
+.mbmenu{width:100%;margin-top:8px;box-shadow:none;border:1px solid #f0e2f2}
+.mbmenu span{display:flex;align-items:center;gap:8px;padding:7px 9px;font-weight:600}
+.mbmenu .hl{background:linear-gradient(92deg,#dcf6e6,#d9ecff)}
+.mbmenu .deny{background:#ffe0ec}
+.mini{max-width:262px;border-radius:18px;border:1px solid rgba(255,179,205,.6)}
+.mini .hd{background:linear-gradient(125deg,#341a44,#7a2b57 65%,#e0457b);color:#fff;padding:14px 14px 12px;border-bottom:0}
+.mini .hd small{color:#ffb3cd;letter-spacing:.14em;text-transform:uppercase}
+.mini .hd b{font-size:18px}
+.mini .tiles{padding:12px 12px 6px;gap:7px}
+.mini .tiles div{border-radius:12px;padding:8px 3px 6px}
+.mini .tiles small{display:block;font:700 8.5px "Nunito Sans",sans-serif;color:#5e5470;letter-spacing:.04em}
+.mini .bars{padding:8px 12px 6px;gap:8px;font-size:10.5px;font-weight:700;color:#4a4058}
+.mini .bars div{grid-template-columns:76px 1fr 18px}
+.mini .bars i{height:9px;border-radius:99px;background:linear-gradient(90deg,#ff6fa5,#c084fc);width:0;animation:fx-bar 1.4s cubic-bezier(.22,.9,.28,1) forwards}
+.mini .bars div:nth-child(2) i{animation-delay:.15s}.mini .bars div:nth-child(3) i{animation-delay:.3s}.mini .bars div:nth-child(4) i{animation-delay:.45s}
+@keyframes fx-bar{to{width:var(--w)}}
+.mini .fp{margin:6px 12px 12px;padding:8px 10px;border-radius:10px;background:#f6eefb;color:#5b2350;font:700 9.5px "JetBrains Mono",monospace;overflow-wrap:anywhere}
+/* platform selector cards */
+.plat{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px;max-width:760px}
+.plat a,.plat button{display:block;text-align:left;text-decoration:none;cursor:pointer;font:inherit;color:var(--ink);background:light-dark(rgba(255,255,255,.88),rgba(42,35,55,.92));border:2px solid light-dark(rgba(224,69,123,.25),rgba(255,179,205,.30));border-radius:22px;padding:18px;box-shadow:0 16px 34px rgba(90,35,80,.16);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.plat a:hover,.plat button:hover,.plat button[aria-pressed=true]{transform:translateY(-4px);border-color:#ff6fa5;box-shadow:0 24px 44px rgba(150,30,90,.28)}
+.plat .pic{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:var(--fx-grad);margin-bottom:11px;box-shadow:0 10px 22px rgba(150,30,90,.32)}
+.plat .pic .ic-svg{width:28px;height:28px;color:#fff}
+.plat b{display:block;font-family:Fredoka,"Nunito Sans",sans-serif;font-size:22px;font-weight:600}
+.plat span{display:block;color:var(--mute);font-size:14.5px;margin-top:3px}
+.plat .tag2{display:inline-block;justify-self:start;margin-top:10px;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;background:light-dark(#dcf6e6,#1d3328);color:light-dark(#14663a,#8fe6b6)}
+.plat .tag2.exp{background:light-dark(#fff1b8,#3a3320);color:light-dark(#7a5b00,#ffe29a)}
+.platnote{margin-top:12px;font-weight:700;color:var(--mute)}
+@media(max-width:560px){.vcap{bottom:auto;top:12px}.hcards>div,.cards a,.f{display:grid;grid-template-columns:52px 1fr;column-gap:14px;align-items:start}.hcards i,.cards i,.f .e{grid-row:1/4;margin:0}.plat{grid-template-columns:1fr;gap:10px}.plat a,.plat button{padding:15px;display:grid;grid-template-columns:52px 1fr;column-gap:14px;align-items:start}.plat .pic{grid-row:1/4;margin:0}.plat b{font-size:20px}}
+.winvid{margin-top:18px;background:linear-gradient(130deg,#1d1026,#341a44 55%,#7a2b57);color:#f7eefc;border:1px solid rgba(255,179,205,.4);border-radius:24px;padding:20px;box-shadow:0 22px 46px rgba(40,16,54,.38)}
+.winvid h3{color:#fff;margin:0 0 6px}.winvid p{color:#e9d5f2;margin:0 0 14px}
+.winvid .soon{display:grid;place-items:center;aspect-ratio:16/9;border-radius:18px;border:2px dashed rgba(255,179,205,.55);background:radial-gradient(420px 200px at 50% 0%,rgba(255,111,165,.35),transparent 70%),rgba(255,255,255,.05);text-align:center;padding:18px}
+.winvid .soon .ic-svg{width:54px;height:54px;padding:13px;border-radius:50%;color:#fff;background:var(--fx-grad);box-shadow:0 14px 30px rgba(224,69,123,.45);animation:fx-pulse 2.2s ease-in-out infinite}
+@keyframes fx-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+.winvid .soon b{display:block;margin-top:12px;font-family:Fredoka,"Nunito Sans",sans-serif;font-size:19px}
+.winvid .soon span{color:#e9d5f2;font-size:14px}
+/* sidebar author chip + nav dots (CloudPath family) */
+.fx-author{display:flex;align-items:center;gap:10px;margin-top:16px;padding:10px;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,179,205,.35)}
+.fx-author img{width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #ff8fb5;flex:none}
+.fx-author b{display:block;color:#fff;font-size:13.5px;line-height:1.3}
+.fx-author span{color:#e9d5f2;font-size:12px}
+.contents-side,.adv-rail{background:linear-gradient(178deg,#221831 0%,#1c2438 52%,#17302c 115%)!important}
+.contents-side::before{background:radial-gradient(280px 200px at 112% -4%,rgba(255,214,228,.34),transparent 65%),radial-gradient(240px 200px at -28% 108%,rgba(211,245,223,.26),transparent 65%),radial-gradient(200px 160px at 90% 62%,rgba(255,241,184,.16),transparent 65%)!important}
+.contents-side a.adv-active{background:linear-gradient(92deg,rgba(255,111,165,.50),rgba(92,168,255,.34))!important}
+.adv-brand b{background:linear-gradient(92deg,#fff 15%,#ffd6e4 48%,#fff1b8 78%,#d3f5df)!important;-webkit-background-clip:text!important;background-clip:text!important}
+.g4b .f:nth-child(4n+2) .e,.hcards>div:nth-child(4n+2) i,.cards a:nth-child(4n+2) i,.relaycard:nth-child(4n+2) i{background:linear-gradient(135deg,#2b5ea7,#5ca8ff)}
+.g4b .f:nth-child(4n+3) .e,.hcards>div:nth-child(4n+3) i,.cards a:nth-child(4n+3) i,.relaycard:nth-child(4n+3) i{background:linear-gradient(135deg,#0f7a5c,#3fcf98)}
+.g4b .f:nth-child(4n) .e,.hcards>div:nth-child(4n) i,.cards a:nth-child(4n) i,.relaycard:nth-child(4n) i{background:linear-gradient(135deg,#b7791f,#f0c24b)}
+.plat a:nth-child(2) .pic,.plat button:nth-child(2) .pic{background:linear-gradient(135deg,#2b5ea7,#5ca8ff)}
+.winvid iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:18px;background:#120b1c;display:block}
+@media(prefers-reduced-motion:reduce){.stage,.rgcard .rglogo,.about .av,.winvid .soon .ic-svg{animation:none}.mini .bars i{animation:none;width:var(--w)}summary::after{transition:none}}
+</style>
+
+<script id="fix-24dec-js">
+(()=>{const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* smooth FAQ accordion */
+document.querySelectorAll('details:not(.contents-mobile)').forEach(d=>{
+ const s=d.querySelector('summary');if(!s||reduced)return;
+ s.addEventListener('click',e=>{e.preventDefault();
+  if(d.open){const h=d.offsetHeight;d.style.height=h+'px';d.style.overflow='hidden';
+   requestAnimationFrame(()=>{d.style.transition='height .32s cubic-bezier(.22,.9,.28,1)';d.style.height=s.offsetHeight+4+'px'});
+   setTimeout(()=>{d.open=false;d.style.cssText=''},340);}
+  else{d.open=true;const h=d.offsetHeight;d.style.height=s.offsetHeight+4+'px';d.style.overflow='hidden';
+   requestAnimationFrame(()=>{d.style.transition='height .36s cubic-bezier(.22,.9,.28,1)';d.style.height=h+'px'});
+   setTimeout(()=>{d.style.cssText=''},390);}});});
+/* card tilt, wider set */
+if(!reduced&&matchMedia('(hover:hover)').matches){
+ document.querySelectorAll('.hcards>div,.cards a,.g,.ev,.relaycard,.plat a,.plat button').forEach(card=>{
+  card.addEventListener('pointermove',e=>{const r=card.getBoundingClientRect();
+   const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+   card.style.transform=`translateY(-5px) rotateX(${(-y*3.4).toFixed(2)}deg) rotateY(${(x*3.4).toFixed(2)}deg)`});
+  card.addEventListener('pointerleave',()=>{card.style.transform=''});});}
+/* platform cards drive the guide OS switch */
+const osBtns=[...document.querySelectorAll('.os button')];
+const showOs=os=>{osBtns.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.os===os)));
+ document.querySelectorAll('[data-for]').forEach(o=>o.hidden=o.dataset.for!==os);
+ document.querySelectorAll('.plat [data-plat]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.plat===os)));};
+document.querySelectorAll('.plat [data-plat]').forEach(b=>b.addEventListener('click',()=>{
+ showOs(b.dataset.plat);history.replaceState(null,'',b.dataset.plat==='win'?'#windows':'#steps');
+ document.getElementById('steps')?.scrollIntoView({behavior:reduced?'auto':'smooth'});}));
+const loadWin=()=>{const f=document.getElementById('winVideoFrame');if(f&&!f.src)f.src='windows-video.html'};
+document.querySelectorAll('.plat [data-plat="win"]').forEach(b=>b.addEventListener('click',loadWin));
+if(location.hash==='#windows'){showOs('win');loadWin();}
+/* author chip in sidebar */
+const foot=document.querySelector('.adv-side-foot');
+if(foot&&!foot.querySelector('.fx-author')){
+ const a=document.createElement('div');a.className='fx-author';
+ a.innerHTML='<img alt="Reema A A Awad" src="data:image/jpeg;base64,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"><div><b>Reema A A Awad</b><span>reeisawake@gmail.com</span></div>';
+ foot.append(a);}
+})();
+</script>
+
 </body>
 </html>
