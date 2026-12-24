@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('rw-theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reeisawake security write-up</title>
@@ -14,7 +15,7 @@
    COLOUR/TYPE: cream paper, plum ink, pink accent; Fredoka headings, Nunito Sans body
    LAYOUT: 680px reading column, tables for the threat summary */
 :root{color-scheme:light dark;--bg:light-dark(#fffaf0,#1c1726);--ink:light-dark(#2b2138,#f6effa);--mute:light-dark(#5e5470,#c6bbd4);
---line:light-dark(#eadff0,#3d3450);--pink:light-dark(#ffdce8,#3a2231);--mint:light-dark(#d6f5e1,#1d3328);--accent:light-dark(#e0457b,#ff8fb5);--card:light-dark(#ffffff,#2a2337)}
+--line:light-dark(#eadff0,#3d3450);--pink:light-dark(#ffdce8,#4a3349);--mint:light-dark(#d6f5e1,#2b4038);--accent:light-dark(#e0457b,#ff8fb5);--card:light-dark(#ffffff,#2a2337)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "Nunito Sans",system-ui,sans-serif}
 article{max-width:680px;margin:0 auto;padding:clamp(28px,6vw,72px) 20px}
@@ -35,6 +36,7 @@ figcaption{font-size:14px;color:var(--mute);margin-top:6px}
 ul{padding-left:20px}
 footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 </style>
 
 </head>
@@ -282,7 +284,7 @@ nav .wrap{gap:14px}
 
 /* ---------- animated hero ---------- */
 .hero{position:relative;overflow:hidden;
- background:linear-gradient(130deg,var(--butter) 0%,var(--pink) 38%,light-dark(#ffdce8,#3a2231) 68%,var(--blue) 105%);
+ background:linear-gradient(130deg,var(--butter) 0%,var(--pink) 38%,light-dark(#ffdce8,#4a3349) 68%,var(--blue) 105%);
  background-size:220% 220%;animation:adv-hero 14s ease-in-out infinite alternate}
 @keyframes adv-hero{from{background-position:0% 20%}to{background-position:100% 85%}}
 .hero::after{content:"";position:absolute;width:520px;height:520px;border-radius:50%;right:-160px;top:-220px;pointer-events:none;
@@ -337,10 +339,10 @@ footer a{color:#ffb3cd}
 .adv-checks li.adv-scan{opacity:1;color:inherit;transform:translateX(5px);box-shadow:0 8px 20px rgba(120,40,100,.16)}
 .adv-checks li.adv-scan .adv-ic{animation:adv-spin .7s linear infinite}
 @keyframes adv-spin{to{transform:rotate(360deg)}}
-.adv-checks li.adv-pass{opacity:1;color:light-dark(#14663a,#8fe6b6);background:light-dark(#dcf6e6,#1d3328)}
+.adv-checks li.adv-pass{opacity:1;color:light-dark(#14663a,#8fe6b6);background:light-dark(#dcf6e6,#2b4038)}
 .adv-checks li.adv-hit{opacity:1;color:light-dark(#9c1048,#ffb3cd);background:light-dark(#ffe0ec,#3d1f33);transform:translateX(5px)}
 .adv-phone{border:3px solid light-dark(#2b2138,#0f0c16);border-radius:34px;padding:16px 16px 20px;min-height:300px;
- background:linear-gradient(170deg,light-dark(#fffaf0,#241a33),light-dark(#ffeef5,#3a2231));box-shadow:0 20px 40px rgba(40,16,54,.25);
+ background:linear-gradient(170deg,light-dark(#fffaf0,#241a33),light-dark(#ffeef5,#4a3349));box-shadow:0 20px 40px rgba(40,16,54,.25);
  transform:translateY(14px) rotate(1.2deg);opacity:.45;transition:all .45s cubic-bezier(.22,.9,.28,1)}
 .adv-phone.adv-live{transform:none;opacity:1}
 .adv-phone .adv-notch{width:76px;height:7px;border-radius:7px;background:light-dark(#2b2138,#000);margin:0 auto 14px}
@@ -354,7 +356,7 @@ footer a{color:#ffb3cd}
 .adv-allowdeny button:hover{transform:translateY(-2px)}
 .adv-allow{border:2px solid #14663a;background:#1d9e5f;color:#fff}
 .adv-deny{border:2px solid light-dark(#2b2138,#ffb3cd);background:transparent;color:inherit}
-.adv-code{margin-top:14px;background:light-dark(#fff6d9,#3a3320);border-radius:18px;padding:15px}
+.adv-code{margin-top:14px;background:light-dark(#fff6d9,#4a4238);border-radius:18px;padding:15px}
 .adv-code b{font-size:15px}
 .adv-code .adv-digits{font-family:"JetBrains Mono",monospace;font-size:30px;letter-spacing:.28em;font-weight:700;margin:6px 0}
 .adv-code form{display:flex;gap:9px;flex-wrap:wrap}
@@ -367,7 +369,7 @@ footer a{color:#ffb3cd}
 .adv-result{margin-top:16px;border-radius:18px;padding:16px 18px;font-weight:800;font-size:16px;display:none}
 .adv-result.adv-show{display:block;animation:adv-pop .4s cubic-bezier(.22,.9,.28,1)}
 @keyframes adv-pop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
-.adv-result.adv-ok{background:light-dark(#dcf6e6,#1d3328);color:light-dark(#14663a,#8fe6b6)}
+.adv-result.adv-ok{background:light-dark(#dcf6e6,#2b4038);color:light-dark(#14663a,#8fe6b6)}
 .adv-result.adv-block{background:light-dark(#ffe0ec,#3d1f33);color:light-dark(#9c1048,#ffb3cd)}
 .adv-result small{display:block;font-weight:600;margin-top:4px;opacity:.9}
 
@@ -616,7 +618,7 @@ footer .ic-svg{color:#ffb3cd}
 .qr-svg{display:block;width:148px;height:148px}
 .rgcard .rgqr svg{width:132px;height:132px}
 /* Reeguard card */
-.rgcard{background:linear-gradient(125deg,light-dark(#fff5f9,#3a2231),light-dark(#f3e8ff,#1f2c40));gap:18px;padding:20px;align-items:center}
+.rgcard{background:linear-gradient(125deg,light-dark(#fff5f9,#4a3349),light-dark(#f3e8ff,#353d5c));gap:18px;padding:20px;align-items:center}
 .rgcard .rglogo{width:92px;height:92px;filter:drop-shadow(0 12px 20px rgba(120,40,100,.30));animation:fx-floaty 5s ease-in-out infinite}
 @keyframes fx-floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 @media(max-width:640px){.rgcard{flex-direction:column;text-align:center;padding:18px}.rgcard .rgtext{flex:none}.rgcard .rgtext .btn{margin:0 auto}.rgcard .rglogo{width:76px;height:76px}}
@@ -661,8 +663,8 @@ details[open] summary::after{content:"+"!important;transform:rotate(45deg)}
 .plat .pic .ic-svg{width:28px;height:28px;color:#fff}
 .plat b{display:block;font-family:Fredoka,"Nunito Sans",sans-serif;font-size:22px;font-weight:600}
 .plat span{display:block;color:var(--mute);font-size:14.5px;margin-top:3px}
-.plat .tag2{display:inline-block;justify-self:start;margin-top:10px;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;background:light-dark(#dcf6e6,#1d3328);color:light-dark(#14663a,#8fe6b6)}
-.plat .tag2.exp{background:light-dark(#fff1b8,#3a3320);color:light-dark(#7a5b00,#ffe29a)}
+.plat .tag2{display:inline-block;justify-self:start;margin-top:10px;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;background:light-dark(#dcf6e6,#2b4038);color:light-dark(#14663a,#8fe6b6)}
+.plat .tag2.exp{background:light-dark(#fff1b8,#4a4238);color:light-dark(#7a5b00,#ffe29a)}
 .platnote{margin-top:12px;font-weight:700;color:var(--mute)}
 @media(max-width:560px){.vcap{bottom:auto;top:12px}.hcards>div,.cards a,.f{display:grid;grid-template-columns:52px 1fr;column-gap:14px;align-items:start}.hcards i,.cards i,.f .e{grid-row:1/4;margin:0}.plat{grid-template-columns:1fr;gap:10px}.plat a,.plat button{padding:15px;display:grid;grid-template-columns:52px 1fr;column-gap:14px;align-items:start}.plat .pic{grid-row:1/4;margin:0}.plat b{font-size:20px}}
 .winvid{margin-top:18px;background:linear-gradient(130deg,#2b2138,#2b2138 55%,#e0457b);color:#f7eefc;border:1px solid rgba(255,179,205,.4);border-radius:24px;padding:20px;box-shadow:0 22px 46px rgba(40,16,54,.38)}
@@ -803,5 +805,5 @@ h2 .ic-svg,h3 .ic-svg,summary .ic-svg,.btn .ic-svg,.pill .ic-svg,.os button .ic-
 .winvid{background:var(--card);color:var(--ink);border-color:var(--line)}
 .winvid h3{color:var(--ink)} .winvid p,.winvid .soon span{color:var(--mute)}
 </style>
-</body>
+<style>/* dark bands: old dark bg tone, tint stays on cards */:root[data-theme=dark] .how,:root[data-theme=dark] .phone,:root[data-theme=dark] .more,:root[data-theme=dark] .guards,:root[data-theme=dark] .inst,:root[data-theme=dark] .faq,:root[data-theme=dark] .testing-band,:root[data-theme=dark] .helpband,:root[data-theme=dark] .recs,:root[data-theme=dark] .about,:root[data-theme=dark] .fix,:root[data-theme=dark] .help{background:#211a2e}:root[data-theme=dark] .hero{background:linear-gradient(160deg,#2e2739 0%,#3a2c47 55%,#262038 100%)}</style></body>
 </html>
