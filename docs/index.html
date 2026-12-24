@@ -745,5 +745,346 @@ const els=document.querySelectorAll('.band .wrap > h2,.band .wrap > .lede,.step,
 const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}},{rootMargin:'0px 0px -8% 0px',threshold:.08});
 els.forEach((el,i)=>{el.classList.add('rv');el.style.transitionDelay=(i%4)*60+'ms';io.observe(el)});})();
 </script>
+<style id="advanced-24dec">
+/* Advanced pass 24 Dec: portfolio family. Dark plum sidebar, pink motion,
+   pastel brand kept readable in light and dark. Same content and links. */
+:root{--plum-1:#1d1026;--plum-2:#341a44;--plum-3:#5b2350;--rose:#ff6fa5;--rose-2:#ffb3cd;--side-w:252px}
+html{scroll-padding-top:84px}
+body{overflow-x:clip}
+::selection{background:#ff6fa5;color:#fff}
+
+/* scroll progress */
+.adv-progress{position:fixed;top:0;left:0;height:4px;width:0;z-index:120;background:linear-gradient(90deg,#ff6fa5,#ffb3cd,#c084fc);border-radius:0 4px 4px 0;box-shadow:0 2px 10px rgba(255,111,165,.55)}
+
+/* ---------- left sidebar (portfolio family) ---------- */
+.contents-toggle,.contents-close,.contents-mobile{display:none!important}
+.contents-side{display:flex!important;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:var(--side-w);max-height:none;z-index:90;
+ padding:26px 18px 20px;border:0;border-right:1px solid rgba(255,179,205,.22);border-radius:0;overflow-y:auto;overscroll-behavior:contain;
+ color:#f7eefc;background:linear-gradient(175deg,var(--plum-1) 0%,var(--plum-2) 46%,var(--plum-3) 82%,#7a2b57 115%);
+ background-size:100% 220%;animation:adv-plum 16s ease-in-out infinite alternate;
+ box-shadow:18px 0 44px rgba(29,16,38,.28);font:600 15px/1.45 "Nunito Sans",system-ui,sans-serif;scrollbar-width:thin;scrollbar-color:#7a4a86 transparent}
+@keyframes adv-plum{from{background-position:50% 0%}to{background-position:50% 100%}}
+.contents-side::before{content:"";position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(300px 220px at 110% -6%,rgba(255,111,165,.38),transparent 65%),radial-gradient(260px 200px at -30% 108%,rgba(192,132,252,.30),transparent 65%)}
+.contents-side>*{position:relative}
+.adv-brand{display:block;text-decoration:none;color:#fff;margin:2px 4px 6px}
+.adv-brand .adv-eyes{font-size:30px;line-height:1;display:inline-block;animation:adv-bob 4.5s ease-in-out infinite}
+@keyframes adv-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.adv-brand b{display:block;font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;font-size:27px;letter-spacing:.01em;margin-top:6px;
+ background:linear-gradient(92deg,#fff 20%,#ffb3cd 70%,#ff6fa5);-webkit-background-clip:text;background-clip:text;color:transparent}
+.adv-brand span{display:block;color:#e9d5f2;font-size:13.5px;font-weight:600;line-height:1.45;margin-top:5px}
+.adv-ver{display:inline-block;align-self:flex-start;margin:12px 4px 4px;padding:4px 11px;border-radius:999px;font-size:12.5px;font-weight:800;letter-spacing:.03em;
+ color:#ffd9e7;background:rgba(255,111,165,.16);border:1px solid rgba(255,179,205,.45)}
+.contents-side h2{font-size:12px;margin:20px 6px 8px;letter-spacing:.16em;text-transform:uppercase;color:#ff9ec2}
+.contents-side a{display:block;padding:8px 12px;margin:2px 0;border-radius:12px;text-decoration:none;color:#f3e8fa;opacity:.92;
+ transition:transform .18s ease,background .18s ease,opacity .18s ease,color .18s ease}
+.contents-side a:hover{opacity:1;color:#fff;background:rgba(255,179,205,.16);transform:translateX(4px);text-decoration:none}
+.contents-side a.adv-active{opacity:1;color:#fff;background:linear-gradient(92deg,rgba(255,111,165,.55),rgba(192,132,252,.35));
+ box-shadow:inset 0 0 0 1px rgba(255,179,205,.5),0 6px 18px rgba(255,111,165,.25)}
+.contents-side .sep{border-top:1px solid rgba(255,179,205,.25);margin:14px 6px}
+.adv-side-foot{margin-top:auto;padding:16px 6px 0;color:#dcc6ea;font-size:12.5px;line-height:1.55}
+.adv-side-foot b{color:#ffb3cd}
+
+/* burger + scrim (mobile drawer) */
+.adv-burger{display:none;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;cursor:pointer;flex:none;
+ border:2px solid var(--ink);background:linear-gradient(92deg,#341a44,#7a2b57);color:#fff;font:800 14.5px "Nunito Sans",sans-serif;
+ transition:transform .18s ease,box-shadow .18s ease}
+.adv-burger:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(90,35,80,.35)}
+.adv-burger-float{position:fixed;top:14px;left:14px;z-index:95;box-shadow:0 12px 28px rgba(29,16,38,.35)}
+.adv-scrim{position:fixed;inset:0;z-index:85;background:rgba(20,10,28,.55);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .25s ease}
+body.adv-open .adv-scrim{opacity:1;pointer-events:auto}
+
+@media(min-width:1024px){
+ body{padding-left:var(--side-w)!important}
+}
+@media(max-width:1023px){
+ .adv-burger{display:inline-flex}
+ .contents-side{transform:translateX(-106%);transition:transform .32s cubic-bezier(.22,.9,.28,1);width:min(300px,86vw)}
+ body.adv-open .contents-side{transform:none}
+ body.adv-open{overflow:hidden}
+}
+
+@media(max-width:1520px){.links a.opt2{display:none}}
+@media(max-width:1180px){.links a.opt{display:none}}
+/* ---------- top bar glass ---------- */
+nav{position:sticky;top:0;z-index:70;background:light-dark(rgba(255,250,240,.86),rgba(28,23,38,.86));backdrop-filter:blur(14px) saturate(1.4)}
+nav .wrap{gap:14px}
+.links a{position:relative;padding:6px 2px}
+.links a::after{content:"";position:absolute;left:0;right:100%;bottom:0;height:3px;border-radius:3px;background:linear-gradient(90deg,#ff6fa5,#c084fc);transition:right .25s ease}
+.links a:hover::after{right:0}
+
+/* ---------- animated hero ---------- */
+.hero{position:relative;overflow:hidden;
+ background:linear-gradient(130deg,var(--butter) 0%,var(--pink) 38%,light-dark(#f3d9ff,#43284f) 68%,var(--blue) 105%);
+ background-size:220% 220%;animation:adv-hero 14s ease-in-out infinite alternate}
+@keyframes adv-hero{from{background-position:0% 20%}to{background-position:100% 85%}}
+.hero::after{content:"";position:absolute;width:520px;height:520px;border-radius:50%;right:-160px;top:-220px;pointer-events:none;
+ background:radial-gradient(circle,light-dark(rgba(255,111,165,.35),rgba(255,111,165,.22)),transparent 65%);animation:adv-orb 9s ease-in-out infinite alternate}
+@keyframes adv-orb{from{transform:translate(0,0) scale(1)}to{transform:translate(-70px,60px) scale(1.18)}}
+.hero .wrap{position:relative;z-index:1}
+.hero h1{background:linear-gradient(94deg,light-dark(#2b2138,#ffffff) 30%,light-dark(#a4135c,#ffb3cd) 78%,light-dark(#e0457b,#ff6fa5));
+ -webkit-background-clip:text;background-clip:text;color:transparent}
+.adv-slogan{display:block;font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;font-size:clamp(19px,2.4vw,25px);
+ color:light-dark(#8f1450,#ffb3cd);margin:-2px 0 14px}
+.hero .art{animation:adv-float 6s ease-in-out infinite;will-change:transform}
+@keyframes adv-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.pill{transition:transform .18s ease,box-shadow .18s ease}
+.pill:hover{transform:translateY(-2px) rotate(-.6deg)}
+.btn.main{background:linear-gradient(92deg,#341a44,#7a2b57 70%,#c2185b);color:#fff;border-color:#341a44}
+.btn.main:hover{box-shadow:0 14px 30px rgba(150,30,90,.38)}
+
+/* ---------- sections, cards, motion ---------- */
+.band h2,.wrap>h2{position:relative}
+.band .wrap>h2::before{content:"";display:block;width:54px;height:6px;border-radius:6px;margin-bottom:14px;
+ background:linear-gradient(90deg,#ff6fa5,#c084fc)}
+.step,.ev,.feat,.f,.g,.card,.demo,.relaycard,.cards a,.st>li,.note{transition:transform .24s ease,box-shadow .24s ease}
+@media(hover:hover){
+ .step:hover,.ev:hover,.feat:hover,.f:hover,.g:hover,.relaycard:hover,.cards a:hover{
+  transform:translateY(-6px);box-shadow:0 22px 44px light-dark(rgba(120,40,100,.20),rgba(0,0,0,.45))}
+}
+.adv-rv{opacity:0;transform:translateY(26px) scale(.985);transition:opacity .65s ease,transform .65s cubic-bezier(.22,.9,.28,1)}
+.adv-rv.adv-in{opacity:1;transform:none}
+details{border-radius:18px}
+details summary{cursor:pointer;transition:color .18s ease}
+details summary:hover{color:var(--accent)}
+footer{background:linear-gradient(120deg,var(--plum-1),var(--plum-3));color:#f3e8fa!important}
+footer a{color:#ffb3cd}
+
+/* ---------- playable guard demo ---------- */
+.adv-demo{margin-top:22px;background:light-dark(rgba(255,255,255,.94),rgba(34,26,48,.96));color:light-dark(#2b2138,#f6effa);
+ border:2px solid light-dark(#2b2138,#5b4a73);border-radius:26px;padding:22px;box-shadow:0 24px 50px rgba(40,16,54,.28);text-align:left}
+.adv-demo h3{font-size:23px;margin:0 0 4px}
+.adv-demo .adv-sub{color:light-dark(#5e5470,#c6bbd4);font-size:14.5px;margin:0 0 16px;max-width:none}
+.adv-run{display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:0 24px;border-radius:999px;cursor:pointer;border:2px solid #341a44;
+ background:linear-gradient(92deg,#341a44,#7a2b57 70%,#c2185b);color:#fff;font:800 16px "Nunito Sans",sans-serif;
+ transition:transform .18s ease,box-shadow .18s ease}
+.adv-run:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(150,30,90,.38)}
+.adv-run:disabled{opacity:.55;cursor:wait;transform:none}
+.adv-stage{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:20px;margin-top:18px;align-items:start}
+@media(max-width:760px){.adv-stage{grid-template-columns:1fr}}
+.adv-checks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.adv-checks li{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:14px;font-weight:700;font-size:14.5px;
+ background:light-dark(#f6eefb,#2e2440);color:light-dark(#5e5470,#a99bc0);opacity:.55;transition:all .3s ease}
+.adv-checks li .adv-ic{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:50%;
+ background:light-dark(#e4d6f2,#44365c);font-size:14px}
+.adv-checks li.adv-scan{opacity:1;color:inherit;transform:translateX(5px);box-shadow:0 8px 20px rgba(120,40,100,.16)}
+.adv-checks li.adv-scan .adv-ic{animation:adv-spin .7s linear infinite}
+@keyframes adv-spin{to{transform:rotate(360deg)}}
+.adv-checks li.adv-pass{opacity:1;color:light-dark(#14663a,#8fe6b6);background:light-dark(#dcf6e6,#1d3328)}
+.adv-checks li.adv-hit{opacity:1;color:light-dark(#9c1048,#ffb3cd);background:light-dark(#ffe0ec,#3d1f33);transform:translateX(5px)}
+.adv-phone{border:3px solid light-dark(#2b2138,#0f0c16);border-radius:34px;padding:16px 16px 20px;min-height:300px;
+ background:linear-gradient(170deg,light-dark(#fffaf0,#241a33),light-dark(#ffeef5,#2e1a38));box-shadow:0 20px 40px rgba(40,16,54,.25);
+ transform:translateY(14px) rotate(1.2deg);opacity:.45;transition:all .45s cubic-bezier(.22,.9,.28,1)}
+.adv-phone.adv-live{transform:none;opacity:1}
+.adv-phone .adv-notch{width:76px;height:7px;border-radius:7px;background:light-dark(#2b2138,#000);margin:0 auto 14px}
+.adv-tg{background:light-dark(#ffffff,#33264a);border-radius:18px;padding:15px;box-shadow:0 10px 24px rgba(40,16,54,.14)}
+.adv-tg b{display:block;font-size:15.5px}
+.adv-tg code{display:block;margin:9px 0;padding:9px 11px;border-radius:11px;overflow-wrap:anywhere;
+ background:light-dark(#2b2138,#150e20);color:#ffd9e7;font-size:13px}
+.adv-tg p{font-size:14px;margin:0;color:light-dark(#5e5470,#c6bbd4)}
+.adv-allowdeny{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
+.adv-allowdeny button{min-height:50px;border-radius:999px;cursor:pointer;font:800 16px "Nunito Sans",sans-serif;transition:transform .16s ease,box-shadow .16s ease}
+.adv-allowdeny button:hover{transform:translateY(-2px)}
+.adv-allow{border:2px solid #14663a;background:#1d9e5f;color:#fff}
+.adv-deny{border:2px solid light-dark(#2b2138,#ffb3cd);background:transparent;color:inherit}
+.adv-code{margin-top:14px;background:light-dark(#fff6d9,#3a3320);border-radius:18px;padding:15px}
+.adv-code b{font-size:15px}
+.adv-code .adv-digits{font-family:"JetBrains Mono",monospace;font-size:30px;letter-spacing:.28em;font-weight:700;margin:6px 0}
+.adv-code form{display:flex;gap:9px;flex-wrap:wrap}
+.adv-code input{flex:1 1 140px;min-height:50px;border-radius:14px;border:2px solid light-dark(#2b2138,#8a76a8);padding:0 14px;
+ font:700 19px "JetBrains Mono",monospace;letter-spacing:.22em;background:light-dark(#fff,#1c1726);color:inherit}
+.adv-code button{min-height:50px;padding:0 20px;border-radius:999px;cursor:pointer;border:2px solid #341a44;
+ background:linear-gradient(92deg,#341a44,#c2185b);color:#fff;font:800 15px "Nunito Sans",sans-serif}
+.adv-shake{animation:adv-shake .4s ease}
+@keyframes adv-shake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.adv-result{margin-top:16px;border-radius:18px;padding:16px 18px;font-weight:800;font-size:16px;display:none}
+.adv-result.adv-show{display:block;animation:adv-pop .4s cubic-bezier(.22,.9,.28,1)}
+@keyframes adv-pop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.adv-result.adv-ok{background:light-dark(#dcf6e6,#1d3328);color:light-dark(#14663a,#8fe6b6)}
+.adv-result.adv-block{background:light-dark(#ffe0ec,#3d1f33);color:light-dark(#9c1048,#ffb3cd)}
+.adv-result small{display:block;font-weight:600;margin-top:4px;opacity:.9}
+
+@media(prefers-reduced-motion:reduce){
+ .contents-side,.hero,.hero::after,.hero .art,.adv-brand .adv-eyes,.adv-checks li.adv-scan .adv-ic{animation:none!important}
+ .adv-rv{opacity:1;transform:none;transition:none}
+ .contents-side,.adv-phone,.adv-scrim{transition:none}
+}
+@media print{.contents-side,.adv-burger,.adv-progress,.adv-scrim{display:none!important}body{padding-left:0!important}.adv-rv{opacity:1;transform:none}}
+</style>
+<script>
+/* Advanced pass 24 Dec: sidebar drawer, scrollspy, reveal, hero eyes,
+   card tilt and the playable guard demo. Simulation only, nothing runs. */
+(()=>{const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const side=document.querySelector('.contents-side');
+const home=location.pathname.includes('/guide/')||location.pathname.includes('/writeup/')?'../':'./';
+if(side&&!side.querySelector('.adv-brand')){
+ const brand=document.createElement('a');brand.className='adv-brand';brand.href=home;
+ brand.innerHTML='<span class="adv-eyes" aria-hidden="true">👀</span><b>Reeisawake</b><span>Your laptop stays awake so you don\u2019t have to.</span>';
+ side.prepend(brand);
+ const ver=document.createElement('span');ver.className='adv-ver';ver.textContent='v1.0.16 · free & open source';
+ brand.after(ver);
+ const foot=document.createElement('div');foot.className='adv-side-foot';
+ foot.innerHTML='<b>Mac tested.</b> Windows experimental, Linux planned. Web Push wake is phase 2.';
+ side.append(foot);
+}
+/* burger + scrim */
+const burger=document.createElement('button');burger.type='button';burger.className='adv-burger';
+burger.setAttribute('aria-label','Open contents menu');burger.setAttribute('aria-expanded','false');
+burger.innerHTML='☰ Contents';
+const navWrap=document.querySelector('nav .wrap');
+if(navWrap)navWrap.prepend(burger);else{burger.classList.add('adv-burger-float');document.body.append(burger)}
+const scrim=document.createElement('div');scrim.className='adv-scrim';document.body.append(scrim);
+const setOpen=v=>{document.body.classList.toggle('adv-open',v);burger.setAttribute('aria-expanded',String(v))};
+burger.addEventListener('click',()=>setOpen(!document.body.classList.contains('adv-open')));
+scrim.addEventListener('click',()=>setOpen(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')setOpen(false)});
+if(side)side.addEventListener('click',e=>{if(e.target.closest('a'))setOpen(false)});
+
+/* scroll progress */
+const bar=document.createElement('div');bar.className='adv-progress';document.body.append(bar);
+const onScroll=()=>{const h=document.documentElement;const max=h.scrollHeight-innerHeight;
+ bar.style.width=(max>0?Math.min(100,scrollY/max*100):0)+'%'};
+addEventListener('scroll',onScroll,{passive:true});onScroll();
+
+/* scrollspy */
+if(side&&'IntersectionObserver' in window){
+ const map=new Map();
+ side.querySelectorAll('a[href^="#"]').forEach(a=>{const el=document.getElementById(a.hash.slice(1));if(el)map.set(el,a)});
+ const spy=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){
+   side.querySelectorAll('.adv-active').forEach(x=>x.classList.remove('adv-active'));
+   const a=map.get(e.target);if(a)a.classList.add('adv-active')}})},
+  {rootMargin:'-30% 0px -60% 0px'});
+ map.forEach((a,el)=>spy.observe(el));
+}
+
+/* reveal on scroll */
+if(!reduced&&'IntersectionObserver' in window){
+ const els=document.querySelectorAll('.band .wrap>h2,.band .wrap>.lede,.step,.ev,.feat,.f,.g,.demo,.relaycard,.cards a,.st>li,article>h2,article>.note');
+ const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('adv-in');io.unobserve(e.target)}})},
+  {rootMargin:'0px 0px -6% 0px',threshold:.06});
+ els.forEach((el,i)=>{if(el.classList.contains('rv'))return;el.classList.add('adv-rv');
+  el.style.transitionDelay=(i%4)*55+'ms';io.observe(el)});
+}
+
+/* hero: slogan line, eyes follow the pointer, gentle art tilt */
+const h1=document.querySelector('.hero h1');
+if(h1&&!document.querySelector('.adv-slogan')){
+ const s=document.createElement('span');s.className='adv-slogan';
+ s.textContent='Your laptop stays awake so you don\u2019t have to.';h1.after(s);
+}
+const hero=document.querySelector('.hero'),look=document.querySelector('.hero .look'),art=document.querySelector('.hero .art');
+if(hero&&!reduced&&matchMedia('(hover:hover)').matches){
+ hero.addEventListener('pointermove',e=>{
+  const r=hero.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+  if(look){look.style.animation='none';look.style.transform=`translate(${x*26}px,${y*14}px)`}
+  if(art)art.style.translate=`${x*10}px ${y*8}px`;
+ });
+ hero.addEventListener('pointerleave',()=>{if(art)art.style.translate=''});
+}
+
+/* interactive card tilt */
+if(!reduced&&matchMedia('(hover:hover)').matches){
+ document.querySelectorAll('.feat,.step,.ev,.f').forEach(card=>{
+  card.addEventListener('pointermove',e=>{const r=card.getBoundingClientRect();
+   const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+   card.style.transform=`translateY(-6px) rotateX(${(-y*4).toFixed(2)}deg) rotateY(${(x*4).toFixed(2)}deg)`});
+  card.addEventListener('pointerleave',()=>{card.style.transform=''});
+ });
+}
+
+/* ---------- playable guard demo (home only) ---------- */
+const cmd=document.getElementById('cmd'),verdict=document.getElementById('verdict');
+if(!cmd||!verdict||document.querySelector('.adv-demo'))return;
+const CHECKS=[
+ ['Pipe-to-shell download',/\b(?:curl|wget)\b[^|;&]*\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b/,'Downloads a script from the internet and runs it straight away','T1105 Ingress Tool Transfer'],
+ ['Runs as administrator (sudo)',/(?:^|[\s;&|(])sudo\s/,'Runs a command as administrator (root)','T1548.003 Sudo and Sudo Caching'],
+ ['Deletes files or folders',/\brm\s+(?:-\S+\s+)*-\S*[rR]/,'Deletes your whole home folder or disk','T1485 Data Destruction'],
+ ['Force-push overwrites history',/\bgit\s+push\b[^;&|]*\s(?:--force(?:-with-lease)?|-f)(?=$|\s)/,'Force-pushes and can overwrite history on GitHub','T1565 Data Manipulation'],
+ ['Touches SSH private keys',/(?:~|\$HOME|\/Users\/[^\/\s]+)\/\.ssh\/|\bid_(?:rsa|ed25519|ecdsa|dsa)\b/,'Touches your SSH private keys','T1552.004 Private Keys'],
+ ['Reads a .env secrets file',/(?:^|[\s\/'"=@])\.env(?!\.(?:example|sample|template)\b)(?:\.[\w.-]+)?(?=$|[\s'";;|&])/,'Reads or changes a .env secrets file','T1552.001 Credentials In Files'],
+ ['Uploads a local file',/\bcurl\b[^;&|]*(?:\s-d\s*@|\s--data(?:-binary|-raw|-urlencode)?[\s=]*@|\s-F\s*\S*=@|\s-T\s|\s--upload-file\s)|\bscp\s/,'Uploads a local file to another computer (possible data leak)','T1048 Exfiltration Over Alternative Protocol'],
+ ['Can erase a whole disk',/\bdd\b[^;&|]*\bof=\/dev\/|\bdiskutil\s+(?:erase\w*|zeroDisk|secureErase|partitionDisk)\b|\bmkfs\b/,'Can erase a whole disk','T1561 Disk Wipe']
+];
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const demo=document.createElement('div');demo.className='adv-demo';
+demo.innerHTML=`<h3>▶ Play it: guard check, then phone approval</h3>
+<p class="adv-sub">Pick an example above or type your own, then run the guard. This is a simulation in your browser. Nothing runs on your Mac.</p>
+<button type="button" class="adv-run">🛡 Run the guard</button>
+<div class="adv-stage">
+ <ul class="adv-checks" aria-label="Guard rule checks">${CHECKS.map(c=>`<li><span class="adv-ic">•</span>${esc(c[0])}</li>`).join('')}</ul>
+ <div class="adv-phone" aria-live="polite"><div class="adv-notch"></div><div class="adv-phone-body">
+  <div class="adv-tg"><b>📱 Your phone is waiting</b><p>Run a risky command and the approval request lands here, like it would in Telegram or Remote.</p></div>
+ </div></div>
+</div>
+<div class="adv-result" role="status"></div>`;
+verdict.after(demo);
+const runBtn=demo.querySelector('.adv-run'),items=[...demo.querySelectorAll('.adv-checks li')],
+ phone=demo.querySelector('.adv-phone'),phoneBody=demo.querySelector('.adv-phone-body'),
+ result=demo.querySelector('.adv-result');
+const wait=ms=>new Promise(r=>setTimeout(r,reduced?0:ms));
+let busy=false;
+function showResult(kind,html){result.className='adv-result adv-show '+kind;result.innerHTML=html}
+async function run(){
+ if(busy)return;busy=true;runBtn.disabled=true;runBtn.textContent='🛡 Checking…';
+ result.className='adv-result';result.innerHTML='';
+ phone.classList.remove('adv-live');
+ phoneBody.innerHTML='<div class="adv-tg"><b>📱 Your phone is waiting</b><p>The guard is checking first.</p></div>';
+ items.forEach(li=>{li.className='';li.querySelector('.adv-ic').textContent='•'});
+ const v=cmd.value.trim();
+ if(!v){showResult('adv-block','Type a command first.<small>Try one of the examples above the demo.</small>');busy=false;runBtn.disabled=false;runBtn.textContent='🛡 Run the guard';return}
+ const hits=[];
+ for(let i=0;i<CHECKS.length;i++){
+  const li=items[i];li.classList.add('adv-scan');li.querySelector('.adv-ic').textContent='↻';
+  await wait(230);
+  li.classList.remove('adv-scan');
+  if(CHECKS[i][1].test(v)){li.classList.add('adv-hit');li.querySelector('.adv-ic').textContent='🚨';hits.push(CHECKS[i])}
+  else{li.classList.add('adv-pass');li.querySelector('.adv-ic').textContent='✔'}
+ }
+ if(!hits.length){
+  phone.classList.add('adv-live');
+  phoneBody.innerHTML='<div class="adv-tg"><b>✅ No approval needed</b><p>Nothing risky matched, so Reeisawake lets this run normally and your phone stays quiet.</p></div>';
+  showResult('adv-ok','✔ Looks fine. Reeisawake lets this run normally.<small>Safe commands never wait for your phone.</small>');
+  busy=false;runBtn.disabled=false;runBtn.textContent='🛡 Run the guard';return;
+ }
+ const hit=hits[0];
+ phone.classList.add('adv-live');
+ phoneBody.innerHTML=`<div class="adv-tg"><b>🙋 Claude Code needs your OK</b>
+  <code>${esc(v)}</code>
+  <p>🚨 ${esc(hit[2])}<br><small>${esc(hit[3])}</small></p>
+  <div class="adv-allowdeny"><button type="button" class="adv-allow">✅ Allow</button>
+  <button type="button" class="adv-deny">❌ Deny</button></div></div>`;
+ showResult('adv-block','⏸ Held before it runs.<small>While you are away, a risky command waits for your phone approval. If nobody approves it, it is blocked. Tap Allow or Deny on the phone.</small>');
+ phoneBody.querySelector('.adv-deny').addEventListener('click',()=>{
+  phoneBody.innerHTML='<div class="adv-tg"><b>❌ Denied</b><p>The command never ran. The decision is written to the tamper-evident audit log.</p></div>';
+  showResult('adv-block','❌ Blocked. The command never ran.<small>That is the safe default: no approval, no run.</small>');
+  busy=false;runBtn.disabled=false;runBtn.textContent='🛡 Run the guard again';
+ });
+ phoneBody.querySelector('.adv-allow').addEventListener('click',()=>{
+  const code=String(Math.floor(100000+Math.random()*900000));
+  phoneBody.innerHTML=`<div class="adv-tg"><b>🔐 One more step: MFA</b>
+   <p>Approving a risky command needs a 6-digit code from your authenticator app, so a stolen chat can\u2019t approve it.</p></div>
+   <div class="adv-code"><b>Authenticator (demo code)</b><div class="adv-digits">${code}</div>
+   <form><input inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-label="6-digit code" placeholder="······">
+   <button type="submit">Verify</button></form>
+   <p class="adv-code-msg" aria-live="polite"></p></div>`;
+  const form=phoneBody.querySelector('form'),input=phoneBody.querySelector('input'),msg=phoneBody.querySelector('.adv-code-msg');
+  input.focus();
+  form.addEventListener('submit',e=>{e.preventDefault();
+   if(input.value.trim()===code){
+    phoneBody.innerHTML='<div class="adv-tg"><b>✅ Allowed</b><p>Code checked. The command may run, and the approval is written to the tamper-evident audit log.</p></div>';
+    showResult('adv-ok','✅ Approved with MFA. The command may run.<small>You saw it, you approved it, and the log proves it.</small>');
+    busy=false;runBtn.disabled=false;runBtn.textContent='🛡 Run the guard again';
+   }else{
+    input.classList.remove('adv-shake');void input.offsetWidth;input.classList.add('adv-shake');
+    msg.textContent='That code does not match. The command is still held.';
+   }});
+ });
+ busy=false;runBtn.disabled=false;runBtn.textContent='🛡 Run the guard again';
+}
+runBtn.addEventListener('click',run);
+cmd.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();run()}});
+})();
+</script>
 </body>
 </html>

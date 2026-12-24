@@ -468,5 +468,69 @@ tbody tr:hover,tr:hover{background:light-dark(rgba(255,220,232,.35),rgba(255,143
 @media print{.rv{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.btn,.step,.ev,.feat,.st>li,.relaycard,.cards a,.links a,.b{transition:none}}
 </style>
+<style id="advanced-24dec">
+/* Advanced pass 24 Dec, CSS only on Remote so the CSP script hash is untouched.
+   Same plum/pink sidebar family on desktop, same app on phone. */
+.adv-rail{display:none}
+@media(min-width:1180px){
+ body{padding-left:268px}
+ .adv-rail{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:252px;z-index:60;
+  padding:26px 18px 20px;color:#f7eefc;overflow-y:auto;
+  background:linear-gradient(175deg,#1d1026 0%,#341a44 46%,#5b2350 82%,#7a2b57 115%);
+  background-size:100% 220%;animation:adv-plum 16s ease-in-out infinite alternate;
+  border-right:1px solid rgba(255,179,205,.22);box-shadow:18px 0 44px rgba(29,16,38,.28);
+  font:600 15px/1.45 "Nunito Sans",system-ui,sans-serif}
+ .adv-rail .adv-eyes{font-size:30px;line-height:1;animation:adv-bob 4.5s ease-in-out infinite}
+ .adv-rail b.brand{display:block;font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;font-size:27px;margin-top:6px;
+  background:linear-gradient(92deg,#fff 20%,#ffb3cd 70%,#ff6fa5);-webkit-background-clip:text;background-clip:text;color:transparent}
+ .adv-rail .slogan{display:block;color:#e9d5f2;font-size:13.5px;line-height:1.45;margin-top:5px}
+ .adv-rail .ver{display:inline-block;align-self:flex-start;margin:12px 0 4px;padding:4px 11px;border-radius:999px;font-size:12.5px;font-weight:800;
+  color:#ffd9e7;background:rgba(255,111,165,.16);border:1px solid rgba(255,179,205,.45)}
+ .adv-rail h2{font-size:12px;margin:20px 6px 8px;letter-spacing:.16em;text-transform:uppercase;color:#ff9ec2}
+ .adv-rail a{display:block;padding:8px 12px;margin:2px 0;border-radius:12px;text-decoration:none;color:#f3e8fa;
+  transition:transform .18s ease,background .18s ease}
+ .adv-rail a:hover{color:#fff;background:rgba(255,179,205,.16);transform:translateX(4px)}
+ .adv-rail .foot{margin-top:auto;padding-top:16px;color:#dcc6ea;font-size:12.5px;line-height:1.55}
+ .adv-rail .foot b{color:#ffb3cd}
+}
+@keyframes adv-plum{from{background-position:50% 0%}to{background-position:50% 100%}}
+@keyframes adv-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.hero{background:linear-gradient(130deg,var(--butter) 0%,var(--pink) 38%,light-dark(#f3d9ff,#43284f) 68%,var(--blue) 105%);
+ background-size:220% 220%;animation:adv-hero 14s ease-in-out infinite alternate;box-shadow:0 18px 40px light-dark(rgba(120,40,100,.16),rgba(0,0,0,.4))}
+@keyframes adv-hero{from{background-position:0% 20%}to{background-position:100% 85%}}
+.hero h2{background:linear-gradient(94deg,light-dark(#2b2138,#ffffff) 30%,light-dark(#a4135c,#ffb3cd) 85%);
+ -webkit-background-clip:text;background-clip:text;color:transparent}
+main>*{animation:adv-rise .55s cubic-bezier(.22,.9,.28,1) both}
+main>*:nth-child(2){animation-delay:.05s}main>*:nth-child(3){animation-delay:.1s}
+main>*:nth-child(4){animation-delay:.15s}main>*:nth-child(5){animation-delay:.2s}
+main>*:nth-child(6){animation-delay:.25s}main>*:nth-child(n+7){animation-delay:.3s}
+@keyframes adv-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.card,.paircard,.screen,.links a,.contents a,.b{transition:transform .2s ease,box-shadow .2s ease}
+@media(hover:hover){
+ .links a:hover,.contents a:hover{transform:translateY(-3px);box-shadow:0 12px 26px light-dark(rgba(120,40,100,.18),rgba(0,0,0,.4))}
+ .b:hover{transform:translateY(-2px)}
+}
+.contents a:hover{background:linear-gradient(92deg,rgba(255,111,165,.35),rgba(192,132,252,.3))}
+::selection{background:#ff6fa5;color:#fff}
+@media(prefers-reduced-motion:reduce){.adv-rail,.hero,main>*,.adv-rail .adv-eyes{animation:none!important}}
+@media print{.adv-rail{display:none!important}body{padding-left:16px}}
+</style>
+<aside class="adv-rail" aria-label="Contents">
+ <span class="adv-eyes" aria-hidden="true">👀</span>
+ <b class="brand">Reeisawake</b>
+ <span class="slogan">Your laptop stays awake so you don’t have to.</span>
+ <span class="ver">v1.0.16 · Remote</span>
+ <h2>Contents</h2>
+ <a href="../">Home</a>
+ <a href="../guide/">Guide</a>
+ <a href="#status">Status</a>
+ <a href="#controls">Controls</a>
+ <a href="#answers">Answers</a>
+ <a href="#insights">Insights</a>
+ <a href="#commands">All commands</a>
+ <a href="#pairingHelp">Pairing help</a>
+ <a href="#recentCard">Recent activity</a>
+ <div class="foot"><b>Mac tested.</b> Windows experimental, Linux planned. Web Push wake is phase 2.</div>
+</aside>
 </body>
 </html>
