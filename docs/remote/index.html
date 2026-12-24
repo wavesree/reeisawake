@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reeisawake Remote</title>
-<meta name="description" content="Phone remote for Reeisawake 1.0.14: live Mac status, controls, approvals and reopen through the free relay by default. Telegram fallback. Free ntfy.sh is status only. Works with Claude, Codex, Grok and Muse. Pastel light and dark design, works as a home-screen app.">
+<meta name="description" content="Phone remote for Reeisawake 1.0.16: live Mac status, controls, approvals and reopen through the free relay by default. Telegram fallback. Free ntfy.sh is status only. Works with Claude, Codex, Grok and Muse. Pastel light and dark design, works as a home-screen app.">
 <meta name="theme-color" content="#ffdce8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reeisawake">
@@ -60,7 +60,7 @@ header h1{font-size:22px;flex:1}
   <h1>Reeisawake Remote</h1>
   <button class="icon-btn" id="setupBtn" aria-label="Settings">⚙️</button>
 </header>
-<section class="hero" aria-label="About this remote"><h2>Your Mac, in your pocket 👀</h2><p>Your Mac, live in your pocket. Scan <b>Pair phone</b> and this page pairs through the free relay: status, controls, approvals and reopen work here. Telegram is the fallback.</p><div class="chips"><span class="chip">Claude</span><span class="chip">Codex</span><span class="chip">Grok</span><span class="chip">Muse</span><span class="chip">Version 1.0.14</span><span class="chip">Free relay live</span></div>
+<section class="hero" aria-label="About this remote"><h2>Your Mac, in your pocket 👀</h2><p>Your Mac, live in your pocket. Scan <b>Pair phone</b> and this page pairs through the free relay: status, controls, approvals and reopen work here. Telegram is the fallback.</p><div class="chips"><span class="chip">Claude</span><span class="chip">Codex</span><span class="chip">Grok</span><span class="chip">Muse</span><span class="chip">Version 1.0.16</span><span class="chip">Free relay live</span></div>
 <nav class="links" aria-label="Reeisawake links"><a href="../">Website <span>home</span></a><a href="../guide/">Guide <span>setup steps</span></a><a href="https://github.com/wavesree/reeisawake">GitHub <span>source</span></a><a href="https://t.me/ReeAwakeBot">Telegram <span>open bot</span></a></nav></section>
 
 <style>
@@ -85,7 +85,7 @@ header h1{font-size:22px;flex:1}
   <div class="face"><div class="emo" id="emo">…</div><div><b id="headline">Not connected yet</b><span id="sub">Tap ⚙️ to link your Mac.</span></div></div>
   <div><div class="bar"><i id="battBar"></i></div><div class="small" id="battText">Battery –</div></div>
   <div class="ready" id="ready" hidden></div>
-  <div class="facts" id="facts"><div><span>Mac</span><b>waiting</b></div><div><span>Battery</span><b>-</b></div><div><span>Lid</span><b>-</b></div><div><span>Agent apps</span><b>-</b></div><div><span>Away mode</span><b>-</b></div><div><span>Version</span><b>1.0.14</b></div></div>
+  <div class="facts" id="facts"><div><span>Mac</span><b>waiting</b></div><div><span>Battery</span><b>-</b></div><div><span>Lid</span><b>-</b></div><div><span>Agent apps</span><b>-</b></div><div><span>Away mode</span><b>-</b></div><div><span>Version</span><b>1.0.16</b></div></div>
   <div class="pending" id="pending"><b>🙋 An agent is waiting for your answer</b><small>Claude, Codex, Grok or Muse. Answer here if paired, or in Telegram @ReeAwakeBot as fallback.</small>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="b mint" data-cmd="/allow">✅ Allow</button><button class="b pink" data-cmd="/deny">❌ Deny</button></div></div>
   <div class="small" id="queue" role="status"></div><div class="small" id="updated">Waiting for your Mac. Facts below fill in when it answers.</div>
@@ -177,7 +177,7 @@ input{min-height:46px;border-radius:12px;border:2px solid var(--line);padding:0 
 
 <div id="toast" role="status"></div>
 
-<footer class="small">👀 Reeisawake 1.0.14 · <a href="../">Website</a> · <a href="../guide/">Guide</a> · <a href="https://github.com/wavesree/reeisawake">GitHub</a> · <a href="https://t.me/ReeAwakeBot">Telegram</a><br>Free and open source by Reema A A Awad.</footer>
+<footer class="small">👀 Reeisawake 1.0.16 · <a href="../">Website</a> · <a href="../guide/">Guide</a> · <a href="https://github.com/wavesree/reeisawake">GitHub</a> · <a href="https://t.me/ReeAwakeBot">Telegram</a><br>Free and open source by Reema A A Awad.</footer>
 </main>
 <script type="module">
 import { RelayConnection, b64uDec } from "./relay-client.js";
@@ -425,5 +425,48 @@ saveQueue(); startRelay(); {const h=new URLSearchParams(location.hash.slice(1));
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && (cfg.topic || relayConn)) refresh(); });
 }
 </script>
+
+<style id="polish-24dec">
+/* Polish pass 24 Dec: depth, motion and finish. Same pastel brand, same content. */
+::selection{background:light-dark(#ffd6e4,#7a3a5c);color:light-dark(#2b2138,#fff)}
+html{scrollbar-color:light-dark(#d9c6e8,#4a3d63) transparent}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3{letter-spacing:-.01em}
+.lede{line-height:1.55}
+nav{box-shadow:0 1px 0 var(--line),0 10px 30px light-dark(rgba(80,40,90,.06),rgba(0,0,0,.25))}
+.btn{transition:transform .18s ease,box-shadow .18s ease,background .18s ease;box-shadow:0 2px 0 light-dark(rgba(43,33,56,.9),rgba(0,0,0,.55))}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 18px light-dark(rgba(80,40,90,.18),rgba(0,0,0,.4))}
+.btn:active{transform:translateY(0);box-shadow:0 1px 0 light-dark(rgba(43,33,56,.9),rgba(0,0,0,.55))}
+.pill{box-shadow:0 4px 14px light-dark(rgba(80,40,90,.10),rgba(0,0,0,.3))}
+.hero{position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:
+ radial-gradient(560px 320px at 88% -10%,light-dark(rgba(255,255,255,.65),rgba(255,143,181,.14)),transparent 65%),
+ radial-gradient(520px 300px at -8% 108%,light-dark(rgba(255,255,255,.5),rgba(120,180,255,.12)),transparent 65%)}
+.hero .wrap{position:relative}
+.step,.ev,.feat,.demo,.st>li,.relaycard,.cards a,.card,.paircard,.screen{transition:transform .22s ease,box-shadow .22s ease}
+@media(hover:hover){
+ .step:hover,.ev:hover,.feat:hover,.relaycard:hover,.cards a:hover{transform:translateY(-4px);box-shadow:0 18px 36px light-dark(rgba(80,40,90,.14),rgba(0,0,0,.38))}
+ .st>li:hover{box-shadow:0 14px 30px light-dark(rgba(80,40,90,.12),rgba(0,0,0,.35))}
+}
+details{transition:box-shadow .2s ease}
+details:hover{box-shadow:0 10px 24px light-dark(rgba(80,40,90,.10),rgba(0,0,0,.32))}
+.term{box-shadow:0 14px 30px light-dark(rgba(43,33,56,.22),rgba(0,0,0,.45))}
+.term .copy{transition:background .15s ease,transform .15s ease}
+.term .copy:hover{background:#4a3d63;transform:translateY(-1px)}
+.contents-side a,.contents-mobile a{border-radius:8px;padding-left:8px;padding-right:8px;margin:0 -8px;transition:background .15s ease}
+.contents-side a:hover,.contents-mobile a:hover{background:light-dark(#fff1f6,#3a2c47);text-decoration:none}
+table tr{transition:background .15s ease}
+tbody tr:hover,tr:hover{background:light-dark(rgba(255,220,232,.35),rgba(255,143,181,.08))}
+.note{box-shadow:0 8px 22px light-dark(rgba(80,40,90,.08),rgba(0,0,0,.3))}
+.links a{transition:transform .18s ease,box-shadow .18s ease}
+.links a:hover{transform:translateY(-2px);box-shadow:0 12px 24px light-dark(rgba(80,40,90,.12),rgba(0,0,0,.35))}
+.b{transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+@media(hover:hover){.b:hover{filter:brightness(1.03);transform:translateY(-1px)}}
+.chip{box-shadow:0 3px 10px light-dark(rgba(80,40,90,.08),rgba(0,0,0,.25))}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}
+.rv.in{opacity:1;transform:none}
+@media print{.rv{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.btn,.step,.ev,.feat,.st>li,.relaycard,.cards a,.links a,.b{transition:none}}
+</style>
 </body>
 </html>
