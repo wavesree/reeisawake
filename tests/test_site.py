@@ -19,7 +19,8 @@ class TestSite(unittest.TestCase):
     def test_film_is_on_the_homepage(self):
         page = self.read("index.html")
         self.assertIn('id="film"', page)
-        self.assertIn("film/stays-awake.mp4", page)
+        self.assertIn("Real screens", page)
+        self.assertNotIn("film/stays-awake.mp4", page)
         self.assertIn("film/mac-awake.jpg", page)
 
     def test_homepage_keeps_the_illustrated_hero(self):

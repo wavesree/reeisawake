@@ -96,7 +96,7 @@ html{scroll-padding-top:150px}
 @media(max-width:1599px){.contents-toggle{display:none}}
 @media(max-width:1240px){.contents-toggle{display:none}}
 </style>
-<aside class="contents-side" aria-label="Contents"><h2>Contents</h2><a href="#top">Home</a><a href="#film">Film</a><a href="#how">How it works</a><a href="#phone">Phone approvals</a><a href="#features">Features</a><a href="#security">Security</a><a href="#guard">Guard mode</a><a href="#safety">Safety guards</a><a href="#agents">AI agents</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#help">Help</a><a href="#videos">Videos</a><div class="sep"></div><a href="guide/">Guide</a><a href="guide/#windows">Windows guide</a><a href="writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a><a href="https://github.com/wavesree/reeisawake">GitHub repo</a></aside>
+<aside class="contents-side" aria-label="Contents"><h2>Contents</h2><a href="#top">Home</a><a href="#film">Screens</a><a href="#how">How it works</a><a href="#phone">Phone approvals</a><a href="#features">Features</a><a href="#security">Security</a><a href="#guard">Guard mode</a><a href="#safety">Safety guards</a><a href="#agents">AI agents</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#help">Help</a><a href="#videos">Videos</a><div class="sep"></div><a href="guide/">Guide</a><a href="guide/#windows">Windows guide</a><a href="writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a><a href="https://github.com/wavesree/reeisawake">GitHub repo</a></aside>
 <script>
 (()=>{const side=document.querySelector('.contents-side');if(!side)return;side.id='contentsSide';
 const btn=document.createElement('button');btn.className='contents-toggle';btn.type='button';btn.textContent='Contents';btn.setAttribute('aria-controls','contentsSide');
@@ -116,7 +116,7 @@ side.addEventListener('click',e=>{if(e.target.closest('a')&&!wide())set('closed'
 const mob=document.querySelector('.contents-mobile');if(mob)mob.addEventListener('click',e=>{if(e.target.closest('a'))mob.removeAttribute('open')});
 matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
 </script>
-<details class="contents-mobile"><summary>Contents</summary><a href="#top">Home</a><a href="#film">Film</a><a href="#how">How it works</a><a href="#phone">Phone approvals</a><a href="#features">Features</a><a href="#security">Security</a><a href="#guard">Guard mode</a><a href="#safety">Safety guards</a><a href="#agents">AI agents</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#help">Help</a><a href="#videos">Videos</a><div class="sep"></div><a href="guide/">Guide</a><a href="guide/#windows">Windows guide</a><a href="writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a><a href="https://github.com/wavesree/reeisawake">GitHub repo</a></details>
+<details class="contents-mobile"><summary>Contents</summary><a href="#top">Home</a><a href="#film">Screens</a><a href="#how">How it works</a><a href="#phone">Phone approvals</a><a href="#features">Features</a><a href="#security">Security</a><a href="#guard">Guard mode</a><a href="#safety">Safety guards</a><a href="#agents">AI agents</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#help">Help</a><a href="#videos">Videos</a><div class="sep"></div><a href="guide/">Guide</a><a href="guide/#windows">Windows guide</a><a href="writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a><a href="https://github.com/wavesree/reeisawake">GitHub repo</a></details>
 
 
 <style>
@@ -156,7 +156,7 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
     <p class="lede">Normally your MacBook falls asleep the moment you close the lid, and Claude on your phone loses it. Reeisawake keeps it awake, safely, while an agent app is open, so Claude, Codex, Grok and Muse can keep reaching your Mac's files, apps and browser. It also keeps Claude Code tasks running, sends alerts to your phone or Apple Watch, and stops risky commands before they run.</p>
     <div class="ctas">
       <a class="btn main" href="https://github.com/wavesree/reeisawake"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M4.5 20h15"/></svg> Get it on GitHub</a>
-      <a class="btn" href="#film">Watch the film</a>
+      <a class="btn" href="#film">See the screens</a>
       <a class="btn" href="#how">See how it works</a>
     </div><p class="small">Remote controls through the free relay · Telegram fallback · Your code never leaves your Mac · MIT licence · Version 1.0.16</p>
   </div>
@@ -202,15 +202,8 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
   </svg><div class="demo" aria-label="Animated demo: close the lid, phone buzzes, tap Allow, Mac stays awake"><h2>Watch it work</h2><div class="demo-steps"><div class="demo-step"><span class="ic lid"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4.5" width="14" height="10" rx="1.8"/><path d="M3 19h18l-1.2-2.5H4.2z"/></svg></span>1. Close the lid</div><div class="demo-step"><span class="ic buzz"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>2. Phone buzzes</div><div class="demo-step"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg></span>3. Tap Allow</div><div class="demo-step"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></span>4. Mac stays awake</div></div></div></div></header>
 
 <section class="band filmband" id="film"><div class="wrap">
-  <h2>The film</h2>
-  <p class="lede">A short film of the night the laptop stays awake. Real Reeisawake screens, the people who need a file after the lid is closed, and the line the project is built on.</p>
-  <div class="filmstage">
-    <video id="filmPlayer" controls playsinline preload="metadata" poster="film/poster.jpg" width="1280" height="720">
-      <source src="film/stays-awake.mp4" type="video/mp4">
-      <track kind="captions" src="film/stays-awake.vtt" srclang="en" label="English" default>
-    </video>
-  </div>
-  <p class="filmnote">Your laptop stays awake, so you don't have to. The earlier full tour is still on <a href="https://youtu.be/5b6y3fpVqxk">YouTube</a>.</p>
+  <h2>Real screens</h2>
+  <p class="lede">Real Reeisawake screens from the Mac app. Your laptop stays awake, so you don't have to. The earlier full tour is on <a href="https://youtu.be/5b6y3fpVqxk">YouTube</a>.</p>
   <div class="shotgrid" aria-label="Real Reeisawake screens">
     <figure><img src="film/mac-awake.jpg" alt="Real Reeisawake Mac app while the Mac is staying awake" width="500" height="674" loading="lazy"><figcaption>Real Mac app, staying awake</figcaption></figure>
     <figure><img src="film/mac-paused.jpg" alt="Real Reeisawake Mac app while paused" width="500" height="674" loading="lazy"><figcaption>Real Mac app, paused</figcaption></figure>
