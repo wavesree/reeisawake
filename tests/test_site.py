@@ -22,11 +22,14 @@ class TestSite(unittest.TestCase):
         self.assertIn("film/stays-awake.mp4", page)
         self.assertIn("film/mac-awake.jpg", page)
 
-    def test_homepage_has_the_live_stage(self):
+    def test_homepage_keeps_the_illustrated_hero(self):
         page = self.read("index.html")
-        self.assertIn('id="awakeStage"', page)
+        self.assertIn('class="art"', page)
+        self.assertIn("Watch it work", page)
+        self.assertNotIn('id="awakeStage"', page)
+        self.assertNotIn('id="awakeGL"', page)
+        self.assertNotIn('id="awakeField"', page)
         self.assertIn('id="howPlay"', page)
-        self.assertIn('id="howGL"', page)
         self.assertIn('src="awake.js"', page)
         self.assertIn('href="awake.css"', page)
         self.assertTrue(os.path.isfile(os.path.join(DOCS, "awake.js")))
