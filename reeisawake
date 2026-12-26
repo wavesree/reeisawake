@@ -466,11 +466,52 @@ def _glob_hits_protected(variants):
     return False
 
 
+# Cheap word checks before a rule's regex. A rule only runs when one of its words
+# is present, so a huge harmless file cannot make the guard crawl. Custom rules
+# have no entry here and always run. Keep this in sync when a rule gains a new word.
+_RULE_HINTS = {
+    "wipe-home-or-root": ("rm",),
+    "pipe-to-shell": ("curl", "wget", "fetch", "sh", "source"),
+    "decode-and-run": ("base64",),
+    "reverse-shell": ("/dev/tcp", "nc", "ncat", "socat"),
+    "sudo": ("sudo",),
+    "world-writable": ("chmod",),
+    "force-push": ("git",),
+    "ssh-keys": (".ssh", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"),
+    "cloud-creds": (".aws", "gcloud", ".azure", ".kube", ".docker", ".netrc"),
+    "dotenv": (".env",),
+    "keychain": ("security",),
+    "upload-file": ("curl", "scp"),
+    "persistence": ("crontab", "launchctl", "launchagents", "launchdaemons"),
+    "disk-wipe": ("dd", "diskutil", "mkfs"),
+    "disable-security": ("csrutil", "spctl", "xattr", "socketfilterfw"),
+    "reeisawake-tamper": (
+        "reeisawake", ".claude", ".mcp", ".grok", ".cursor", ".codex", "codex_home",
+        "grok_home", "grok_claude", "launchctl", "pkill", "killall", "kill",
+        "sudoers", "claude_desktop", "dangerously-bypass-hook-trust", "hooks.json",
+    ),
+    "pipe-into-shell": ("|", "sh", "source", "xargs"),
+    "indirect-exec": (
+        "rg", "checkpoint", "to-command", "compress-program", "git", "proxycommand",
+        "localcommand", "zip", "exec", "eval",
+    ),
+    "history-wipe": ("history", "histfile", "bash_history", "zsh_history"),
+}
+
+
+def _rule_may_match(rid, variants):
+    hints = _RULE_HINTS.get(rid)
+    if not hints:
+        return True
+    blob = "\n".join(variants).lower()
+    return any(h in blob for h in hints)
+
+
 def check_danger(tool_input, cfg=None):
     variants = _variants(tool_text(tool_input))
     hits = []
     for rid, rx, why, mitre in get_rules(cfg):
-        if any(rx.search(v) for v in variants):
+        if _rule_may_match(rid, variants) and any(rx.search(v) for v in variants):
             hits.append({"rule": rid, "why": why, "mitre": mitre})
     off = set((cfg or {}).get("disabled_rules") or [])
     if "reeisawake-tamper" not in off and not any(h["rule"] == "reeisawake-tamper" for h in hits) \

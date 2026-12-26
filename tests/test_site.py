@@ -1,0 +1,29 @@
+"""The public site must keep the slogan, the film, and a working remote policy."""
+import os
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DOCS = os.path.join(HERE, "..", "docs")
+SLOGAN = "Your laptop stays awake, so you don't have to."
+
+
+class TestSite(unittest.TestCase):
+    def read(self, *parts):
+        with open(os.path.join(DOCS, *parts), encoding="utf-8") as f:
+            return f.read()
+
+    def test_slogan_is_on_the_pages(self):
+        for parts in (("index.html",), ("guide", "index.html"), ("writeup", "index.html"), ("remote", "index.html")):
+            self.assertIn(SLOGAN, self.read(*parts), parts)
+
+    def test_film_is_on_the_homepage(self):
+        page = self.read("index.html")
+        self.assertIn('id="film"', page)
+        self.assertIn("film/stays-awake.mp4", page)
+        self.assertIn("film/mac-awake.jpg", page)
+
+    def test_guard_demos_agree_on_a_home_wipe(self):
+        page = self.read("index.html")
+        self.assertIn("rm -rf ~", page)
+        self.assertNotIn("rm -rf node_modules", page)
+        self.assertIn("Deletes home folder or disk", page)
