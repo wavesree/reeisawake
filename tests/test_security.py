@@ -239,10 +239,12 @@ class TestRemotePage(unittest.TestCase):
             self.page = f.read()
 
     def test_csp_hash_matches_the_script(self):
-        script = re.search(r'<script type="module">(.*?)</script>', self.page, re.S).group(1)
-        h = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
-        self.assertIn("'sha256-%s'" % h, self.page,
-                      "The remote page's script changed: update the sha256 in its Content-Security-Policy")
+        scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", self.page, re.S)
+        self.assertGreaterEqual(len(scripts), 2)
+        for script in scripts:
+            h = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+            self.assertIn("'sha256-%s'" % h, self.page,
+                          "The remote page's script changed: update the sha256 in its Content-Security-Policy")
 
     def test_only_https_servers(self):
         self.assertIn("okServer", self.page)
