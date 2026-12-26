@@ -58,6 +58,9 @@ jobs:
   install:
     # Runs the real installer twice on a Mac (first install, then an update),
     # so installer bugs are caught before anyone runs it.
+    # macOS jobs run one after another. Four at once left Homebrew waiting
+    # for a hosted runner until GitHub cancelled it.
+    needs: test
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -80,6 +83,7 @@ jobs:
 
   mac-app:
     # Builds the menu bar app exactly the way install.sh does on your Mac.
+    needs: install
     runs-on: macos-latest
     permissions:
       contents: write
@@ -118,6 +122,7 @@ jobs:
 
   homebrew:
     # Installs Reeisawake with Homebrew from this repo and runs its setup.
+    needs: mac-app
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
