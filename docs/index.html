@@ -20,8 +20,10 @@
 
 <meta name="description" content="Reeisawake keeps your laptop awake with the lid closed so Claude stays reachable from your phone, and guards AI agents while you are away. Free and open source.">
 <link rel="stylesheet" href="next.css">
+<link rel="stylesheet" href="awake.css">
+<script src="awake.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <style>
 /* VOICE: friendly, cosy, a little playful but trustworthy (security tool by a student engineer)
    IDEA: a cosy café sticker sheet: a sleepy closed MacBook with a coffee cup, still busy inside
@@ -48,6 +50,8 @@ code,pre,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
 
 </head>
 <body>
+<div id="awakeProgress" aria-hidden="true"></div>
+<div id="awakeCursor" aria-hidden="true"></div>
 
 <style>
 nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -195,7 +199,17 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
       <rect x="18" y="242" width="120" height="36" rx="14" fill="#ffd6e4"/>
       <svg x="28" y="254" width="12" height="12" style="color:#e58bb0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg><text x="44" y="264" font-family="Nunito Sans" font-weight="800" font-size="10" fill="#2b2138">Mac is sleeping</text>
     </g>
-  </svg><div class="demo" aria-label="Animated demo: close the lid, phone buzzes, tap Allow, Mac stays awake"><h2>Watch it work</h2><div class="demo-steps"><div class="demo-step"><span class="ic lid"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4.5" width="14" height="10" rx="1.8"/><path d="M3 19h18l-1.2-2.5H4.2z"/></svg></span>1. Close the lid</div><div class="demo-step"><span class="ic buzz"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>2. Phone buzzes</div><div class="demo-step"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg></span>3. Tap Allow</div><div class="demo-step"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></span>4. Mac stays awake</div></div></div></div></header>
+  </svg><canvas id="awakeField" aria-hidden="true"></canvas><div class="awake-stage" id="awakeStage" hidden data-lid="closed" data-state="asking">
+    <canvas id="awakeGL" role="img" aria-label="A 3D laptop you can turn. Close the lid, answer the phone, and see whether the Mac stays awake."></canvas>
+    <p class="awake-hint">Drag to turn the laptop. The eyes follow you.</p>
+    <div class="awake-bar">
+      <button class="main" type="button" id="awakeLid">Open the lid</button>
+      <button type="button" id="awakeMode" aria-pressed="true">Reeisawake on</button>
+      <button class="allow awake-answer" type="button" id="awakeAllow">Allow</button>
+      <button class="awake-answer" type="button" id="awakeDeny">Deny</button>
+      <p class="awake-status" id="awakeStatus" aria-live="polite">Lid closed. Reeisawake is keeping the Mac awake.</p>
+    </div>
+  </div><div class="demo" aria-label="Animated demo: close the lid, phone buzzes, tap Allow, Mac stays awake"><h2>Watch it work</h2><div class="demo-steps"><div class="demo-step"><span class="ic lid"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4.5" width="14" height="10" rx="1.8"/><path d="M3 19h18l-1.2-2.5H4.2z"/></svg></span>1. Close the lid</div><div class="demo-step"><span class="ic buzz"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>2. Phone buzzes</div><div class="demo-step"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg></span>3. Tap Allow</div><div class="demo-step"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></span>4. Mac stays awake</div></div></div></div></header>
 
 <section class="band filmband" id="film"><div class="wrap">
   <h2>The film</h2>
@@ -216,7 +230,7 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
 
 <style>
 .how{background:var(--blue)}
-.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:28px;counter-reset:s}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:28px;counter-reset:s;perspective:900px}
 .step{background:var(--card);border-radius:24px;padding:22px;box-shadow:0 10px 24px rgba(60,40,90,.08)}
 .step .ic{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;font-size:28px;margin-bottom:14px}
 .step p{color:var(--mute);margin:0;font-size:15.5px}
@@ -225,11 +239,22 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
 <section class="band how" id="how"><div class="wrap">
   <h2>Four steps, no babysitting</h2>
   <p class="lede">Reeisawake keeps your Mac awake only when there's a reason: the Claude app is open, you switched on Stay awake, or a Claude Code task is running. Otherwise your Mac sleeps as usual.</p>
+  <div class="howplay" id="howPlay" data-step="1">
+    <div class="howplay-stage">
+      <canvas id="howGL" aria-hidden="true"></canvas>
+      <div class="howplay-laptop" aria-hidden="true">
+        <div class="howplay-lid"><div class="howplay-eyes"><i></i><i></i></div><div class="howplay-screen"><b>Claude stays reachable</b><span>Your laptop stays awake, so you don't have to.</span></div></div>
+        <div class="howplay-base"></div>
+      </div>
+      <div class="howplay-phone"><div class="screen"><b id="howPlayTitle">Claude is open</b><p id="howPlayNote">Leave the app running before you go.</p></div></div>
+    </div>
+    <p class="howplay-copy" id="howPlayCopy">Step 1. Leave Claude open.</p>
+  </div>
   <div class="steps">
-    <div class="step"><div class="ic" style="background:#fff1b8"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></svg></div><h3>Leave Claude open</h3><p>Keep the Claude desktop app open, or tap <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/></svg> Stay awake in the menu bar before you leave.</p></div>
-    <div class="step"><div class="ic" style="background:#ffd6e4"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4.5" width="14" height="10" rx="1.8"/><path d="M3 19h18l-1.2-2.5H4.2z"/></svg></div><h3>Close the lid</h3><p>Your Mac stays awake with Wi-Fi on, even on battery, down to a 10% floor. Your phone gets a <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> "staying awake" alert.</p></div>
-    <div class="step"><div class="ic" style="background:#d6f5e1"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></div><h3>Use Claude from your phone</h3><p>Keep chatting with Claude on your phone. It can still use your Mac, and alerts come to Telegram or ntfy.</p></div>
-    <div class="step"><div class="ic" style="background:#d9ecff;border:2px solid #b9d7f7"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></div><h3>Sleep when you say</h3><p>Send /sleep, close the Claude app, or let your timer run out, and the Mac goes to sleep.</p></div>
+    <div class="step" tabindex="0" role="button"><div class="ic" style="background:#fff1b8"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></svg></div><h3>Leave Claude open</h3><p>Keep the Claude desktop app open, or tap <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/></svg> Stay awake in the menu bar before you leave.</p></div>
+    <div class="step" tabindex="0" role="button"><div class="ic" style="background:#ffd6e4"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4.5" width="14" height="10" rx="1.8"/><path d="M3 19h18l-1.2-2.5H4.2z"/></svg></div><h3>Close the lid</h3><p>Your Mac stays awake with Wi-Fi on, even on battery, down to a 10% floor. Your phone gets a <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> "staying awake" alert.</p></div>
+    <div class="step" tabindex="0" role="button"><div class="ic" style="background:#d6f5e1"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></div><h3>Use Claude from your phone</h3><p>Keep chatting with Claude on your phone. It can still use your Mac, and alerts come to Telegram or ntfy.</p></div>
+    <div class="step" tabindex="0" role="button"><div class="ic" style="background:#d9ecff;border:2px solid #b9d7f7"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></div><h3>Sleep when you say</h3><p>Send /sleep, close the Claude app, or let your timer run out, and the Mac goes to sleep.</p></div>
   </div>
 </div></section>
 
@@ -1004,7 +1029,7 @@ if(!reduced&&matchMedia('(hover:hover)').matches){
  document.querySelectorAll('.feat,.step,.ev,.f').forEach(card=>{
   card.addEventListener('pointermove',e=>{const r=card.getBoundingClientRect();
    const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
-   card.style.transform=`translateY(-6px) rotateX(${(-y*4).toFixed(2)}deg) rotateY(${(x*4).toFixed(2)}deg)`});
+   card.style.transform=`translateY(-8px) rotateX(${(-y*9).toFixed(2)}deg) rotateY(${(x*11).toFixed(2)}deg)`});
   card.addEventListener('pointerleave',()=>{card.style.transform=''});
  });
 }
@@ -1374,5 +1399,7 @@ summary::after{background:linear-gradient(135deg,#ffdce8,#ffb3cd)!important;colo
 .vplay b{background:var(--pink);color:var(--ink)}
 .vplay .ic-svg{color:var(--ink)}
 .mbbar{background:linear-gradient(92deg,#ffdce8,#ffb3cd);color:var(--ink)}
-</style></body>
+</style>
+<link rel="stylesheet" href="awake.css">
+</body>
 </html>
