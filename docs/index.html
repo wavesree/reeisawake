@@ -18,12 +18,9 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://wavesree.github.io/reeisawake/og.png">
 
-<meta name="description" content="Reeisawake keeps your laptop awake with the lid closed so Claude stays reachable from your phone, and guards AI agents while you are away. Free and open source.">
-<link rel="stylesheet" href="next.css">
-<link rel="stylesheet" href="awake.css">
-<script src="awake.js" defer></script>
+<meta name="description" content="Landing page for Reeisawake, a free open-source macOS tool that keeps a MacBook awake with the lid closed so the Claude app can still be used from a phone, and keeps Claude Code tasks running. Pastel butter yellow, baby blue, pink and mint design with light and dark modes, a live risky-command checker, install steps and FAQ. Similar to a product landing page or open-source project homepage.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <style>
 /* VOICE: friendly, cosy, a little playful but trustworthy (security tool by a student engineer)
    IDEA: a cosy café sticker sheet: a sleepy closed MacBook with a coffee cup, still busy inside
@@ -50,8 +47,6 @@ code,pre,kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
 
 </head>
 <body>
-<div id="awakeProgress" aria-hidden="true"></div>
-<div id="awakeCursor" aria-hidden="true"></div>
 
 <style>
 nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -96,7 +91,7 @@ html{scroll-padding-top:150px}
 @media(max-width:1599px){.contents-toggle{display:none}}
 @media(max-width:1240px){.contents-toggle{display:none}}
 </style>
-<aside class="contents-side" aria-label="Contents"><h2>Contents</h2><a href="#top">Home</a><a href="#film">Screens</a><a href="#how">How it works</a><a href="#phone">Phone approvals</a><a href="#features">Features</a><a href="#security">Security</a><a href="#guard">Guard mode</a><a href="#safety">Safety guards</a><a href="#agents">AI agents</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#help">Help</a><a href="#videos">Videos</a><div class="sep"></div><a href="guide/">Guide</a><a href="guide/#windows">Windows guide</a><a href="writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a><a href="https://github.com/wavesree/reeisawake">GitHub repo</a></aside>
+<aside class="contents-side" aria-label="Contents"><h2>Contents</h2><a href="#top">Home</a><a href="#how">How it works</a><a href="#phone">Phone approvals</a><a href="#features">Features</a><a href="#security">Security</a><a href="#guard">Guard mode</a><a href="#safety">Safety guards</a><a href="#agents">AI agents</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#help">Help</a><a href="#videos">Videos</a><div class="sep"></div><a href="guide/">Guide</a><a href="guide/#windows">Windows guide</a><a href="writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a><a href="https://github.com/wavesree/reeisawake">GitHub repo</a></aside>
 <script>
 (()=>{const side=document.querySelector('.contents-side');if(!side)return;side.id='contentsSide';
 const btn=document.createElement('button');btn.className='contents-toggle';btn.type='button';btn.textContent='Contents';btn.setAttribute('aria-controls','contentsSide');
@@ -116,7 +111,7 @@ side.addEventListener('click',e=>{if(e.target.closest('a')&&!wide())set('closed'
 const mob=document.querySelector('.contents-mobile');if(mob)mob.addEventListener('click',e=>{if(e.target.closest('a'))mob.removeAttribute('open')});
 matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
 </script>
-<details class="contents-mobile"><summary>Contents</summary><a href="#top">Home</a><a href="#film">Screens</a><a href="#how">How it works</a><a href="#phone">Phone approvals</a><a href="#features">Features</a><a href="#security">Security</a><a href="#guard">Guard mode</a><a href="#safety">Safety guards</a><a href="#agents">AI agents</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#help">Help</a><a href="#videos">Videos</a><div class="sep"></div><a href="guide/">Guide</a><a href="guide/#windows">Windows guide</a><a href="writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a><a href="https://github.com/wavesree/reeisawake">GitHub repo</a></details>
+<details class="contents-mobile"><summary>Contents</summary><a href="#top">Home</a><a href="#how">How it works</a><a href="#phone">Phone approvals</a><a href="#features">Features</a><a href="#security">Security</a><a href="#guard">Guard mode</a><a href="#safety">Safety guards</a><a href="#agents">AI agents</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#help">Help</a><a href="#videos">Videos</a><div class="sep"></div><a href="guide/">Guide</a><a href="guide/#windows">Windows guide</a><a href="writeup/">Writeup</a><a href="https://github.com/wavesree/reeisawake/blob/main/THREAT_MODEL.md">Threat model</a><a href="https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/wavesree/reeisawake/blob/main/SECURITY.md">Security policy</a><a href="https://github.com/wavesree/reeisawake">GitHub repo</a></details>
 
 
 <style>
@@ -152,11 +147,9 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
   <div>
     <span class="pill"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> Free &amp; open source · macOS and Windows</span> <a class="pill testing" href="#testing"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 3h4M10.5 3v5.5L5 19a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 19L13.5 8.5V3"/><path d="M7.5 15h9"/></svg> In user testing: your feedback shapes it</a>
     <h1>Close the lid. Keep using Claude from your phone.</h1>
-    <p class="adv-slogan">Your laptop stays awake, so you don't have to.</p>
     <p class="lede">Normally your MacBook falls asleep the moment you close the lid, and Claude on your phone loses it. Reeisawake keeps it awake, safely, while an agent app is open, so Claude, Codex, Grok and Muse can keep reaching your Mac's files, apps and browser. It also keeps Claude Code tasks running, sends alerts to your phone or Apple Watch, and stops risky commands before they run.</p>
     <div class="ctas">
       <a class="btn main" href="https://github.com/wavesree/reeisawake"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M4.5 20h15"/></svg> Get it on GitHub</a>
-      <a class="btn" href="#film">See the screens</a>
       <a class="btn" href="#how">See how it works</a>
     </div><p class="small">Remote controls through the free relay · Telegram fallback · Your code never leaves your Mac · MIT licence · Version 1.0.16</p>
   </div>
@@ -201,19 +194,9 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
     </g>
   </svg><div class="demo" aria-label="Animated demo: close the lid, phone buzzes, tap Allow, Mac stays awake"><h2>Watch it work</h2><div class="demo-steps"><div class="demo-step"><span class="ic lid"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4.5" width="14" height="10" rx="1.8"/><path d="M3 19h18l-1.2-2.5H4.2z"/></svg></span>1. Close the lid</div><div class="demo-step"><span class="ic buzz"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>2. Phone buzzes</div><div class="demo-step"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg></span>3. Tap Allow</div><div class="demo-step"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></span>4. Mac stays awake</div></div></div></div></header>
 
-<section class="band filmband" id="film"><div class="wrap">
-  <h2>Real screens</h2>
-  <p class="lede">Real Reeisawake screens from the Mac app. Your laptop stays awake, so you don't have to. The earlier full tour is on <a href="https://youtu.be/5b6y3fpVqxk">YouTube</a>.</p>
-  <div class="shotgrid" aria-label="Real Reeisawake screens">
-    <figure><img src="film/mac-awake.jpg" alt="Real Reeisawake Mac app while the Mac is staying awake" width="500" height="674" loading="lazy"><figcaption>Real Mac app, staying awake</figcaption></figure>
-    <figure><img src="film/mac-paused.jpg" alt="Real Reeisawake Mac app while paused" width="500" height="674" loading="lazy"><figcaption>Real Mac app, paused</figcaption></figure>
-    <figure><img src="film/eyes.jpg" alt="The Reeisawake eyes icon" width="160" height="160" loading="lazy"><figcaption>The menu bar eyes</figcaption></figure>
-  </div>
-</div></section>
-
 <style>
 .how{background:var(--blue)}
-.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:28px;counter-reset:s;perspective:900px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:28px;counter-reset:s}
 .step{background:var(--card);border-radius:24px;padding:22px;box-shadow:0 10px 24px rgba(60,40,90,.08)}
 .step .ic{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;font-size:28px;margin-bottom:14px}
 .step p{color:var(--mute);margin:0;font-size:15.5px}
@@ -222,22 +205,11 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
 <section class="band how" id="how"><div class="wrap">
   <h2>Four steps, no babysitting</h2>
   <p class="lede">Reeisawake keeps your Mac awake only when there's a reason: the Claude app is open, you switched on Stay awake, or a Claude Code task is running. Otherwise your Mac sleeps as usual.</p>
-  <div class="howplay" id="howPlay" data-step="1">
-    <div class="howplay-stage">
-      <canvas id="howGL" aria-hidden="true"></canvas>
-      <div class="howplay-laptop" aria-hidden="true">
-        <div class="howplay-lid"><div class="howplay-eyes"><i></i><i></i></div><div class="howplay-screen"><b>Claude stays reachable</b><span>Your laptop stays awake, so you don't have to.</span></div></div>
-        <div class="howplay-base"></div>
-      </div>
-      <div class="howplay-phone"><div class="screen"><b id="howPlayTitle">Claude is open</b><p id="howPlayNote">Leave the app running before you go.</p></div></div>
-    </div>
-    <p class="howplay-copy" id="howPlayCopy">Step 1. Leave Claude open.</p>
-  </div>
   <div class="steps">
-    <div class="step" tabindex="0" role="button"><div class="ic" style="background:#fff1b8"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></svg></div><h3>Leave Claude open</h3><p>Keep the Claude desktop app open, or tap <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/></svg> Stay awake in the menu bar before you leave.</p></div>
-    <div class="step" tabindex="0" role="button"><div class="ic" style="background:#ffd6e4"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4.5" width="14" height="10" rx="1.8"/><path d="M3 19h18l-1.2-2.5H4.2z"/></svg></div><h3>Close the lid</h3><p>Your Mac stays awake with Wi-Fi on, even on battery, down to a 10% floor. Your phone gets a <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> "staying awake" alert.</p></div>
-    <div class="step" tabindex="0" role="button"><div class="ic" style="background:#d6f5e1"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></div><h3>Use Claude from your phone</h3><p>Keep chatting with Claude on your phone. It can still use your Mac, and alerts come to Telegram or ntfy.</p></div>
-    <div class="step" tabindex="0" role="button"><div class="ic" style="background:#d9ecff;border:2px solid #b9d7f7"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></div><h3>Sleep when you say</h3><p>Send /sleep, close the Claude app, or let your timer run out, and the Mac goes to sleep.</p></div>
+    <div class="step"><div class="ic" style="background:#fff1b8"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></svg></div><h3>Leave Claude open</h3><p>Keep the Claude desktop app open, or tap <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/></svg> Stay awake in the menu bar before you leave.</p></div>
+    <div class="step"><div class="ic" style="background:#ffd6e4"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4.5" width="14" height="10" rx="1.8"/><path d="M3 19h18l-1.2-2.5H4.2z"/></svg></div><h3>Close the lid</h3><p>Your Mac stays awake with Wi-Fi on, even on battery, down to a 10% floor. Your phone gets a <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> "staying awake" alert.</p></div>
+    <div class="step"><div class="ic" style="background:#d6f5e1"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></div><h3>Use Claude from your phone</h3><p>Keep chatting with Claude on your phone. It can still use your Mac, and alerts come to Telegram or ntfy.</p></div>
+    <div class="step"><div class="ic" style="background:#d9ecff;border:2px solid #b9d7f7"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></div><h3>Sleep when you say</h3><p>Send /sleep, close the Claude app, or let your timer run out, and the Mac goes to sleep.</p></div>
   </div>
 </div></section>
 
@@ -658,7 +630,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 .qrrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 @media(max-width:820px){.vgrid{grid-template-columns:1fr}}
 </style>
-<section class="band" id="videos"><div class="wrap"><h2>Videos</h2><p>Watch the film above, or the earlier full tour. The tour shows install, pairing, phone approvals, the guard, and Remote.</p><div class="vgrid"><div>
+<section class="band" id="videos"><div class="wrap"><h2>Videos</h2><p>Watch Reeisawake in action. The full tour shows install, pairing, phone approvals, the guard, and Remote.</p><div class="vgrid"><div>
 <a class="vpreview" href="https://youtu.be/5b6y3fpVqxk" aria-label="Watch the Reeisawake full tour video on YouTube, 7 minutes">
 <img src="https://i.ytimg.com/vi/5b6y3fpVqxk/maxresdefault.jpg" alt="Preview of the Reeisawake full tour video" width="1280" height="720" loading="lazy" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='og.png'">
 <span class="vplay"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4.5l13 7.5-13 7.5z" fill="currentColor" stroke="none"/></svg> Watch full tour</b></span><span class="vcap">Reeisawake full tour &middot; 7 min</span></a>
@@ -687,7 +659,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <script>
 {
 const R=[
-["Deletes your whole home folder or disk","T1485 Data Destruction",/\brm\s+(?:-\S+\s+)*-\S*[rR]\S*\s+(?:-\S+\s+)*(?:\/\*?|~\/?\*?|\$HOME\/?\*?|"\$HOME"\/?\*?|\.\.\/?\*?)(?=$|[\s;&|'\")\]])/],
+["Deletes your whole home folder or disk","T1485 Data Destruction",/\brm\s+(?:-\S+\s+)*-\S*[rR]\S*\s+(?:-\S+\s+)*(?:\/\*?|~\/?\*?|\$HOME\/?\*?|"\$HOME"\/?\*?|\.\.\/?\*?)(?=$|[\s;&|])/],
 ["Downloads a script from the internet and runs it straight away","T1105 Ingress Tool Transfer",/\b(?:curl|wget)\b[^|;&]*\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b/],
 ["Decodes hidden code and runs it","T1027 Obfuscated Files or Information",/\bbase64\s+(?:-d|--decode|-D)\b[^;]*\|\s*(?:ba|z)?sh\b/],
 ["Looks like a reverse shell (gives someone remote control)","T1059.004 Unix Shell",/\/dev\/tcp\/|\bn(?:c|cat)\b[^|;]*\s-e\s|\bsocat\b[^|;]*exec:/],
@@ -943,7 +915,7 @@ const side=document.querySelector('.contents-side');
 const home=location.pathname.includes('/guide/')||location.pathname.includes('/writeup/')?'../':'./';
 if(side&&!side.querySelector('.adv-brand')){
  const brand=document.createElement('a');brand.className='adv-brand';brand.href=home;
- brand.innerHTML='<span class="adv-eyes" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></span><b>Reeisawake</b><span>Your laptop stays awake, so you don\u2019t have to.</span>';
+ brand.innerHTML='<span class="adv-eyes" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></span><b>Reeisawake</b><span>Your laptop stays awake so you don\u2019t have to.</span>';
  side.prepend(brand);
  const ver=document.createElement('span');ver.className='adv-ver';ver.textContent='v1.0.16 · free & open source';
  brand.after(ver);
@@ -994,7 +966,7 @@ if(!reduced&&'IntersectionObserver' in window){
 const h1=document.querySelector('.hero h1');
 if(h1&&!document.querySelector('.adv-slogan')){
  const s=document.createElement('span');s.className='adv-slogan';
- s.textContent="Your laptop stays awake, so you don't have to.";h1.after(s);
+ s.textContent='Your laptop stays awake so you don\u2019t have to.';h1.after(s);
 }
 const hero=document.querySelector('.hero'),look=document.querySelector('.hero .look'),art=document.querySelector('.hero .art');
 if(hero&&!reduced&&matchMedia('(hover:hover)').matches){
@@ -1012,7 +984,7 @@ if(!reduced&&matchMedia('(hover:hover)').matches){
  document.querySelectorAll('.feat,.step,.ev,.f').forEach(card=>{
   card.addEventListener('pointermove',e=>{const r=card.getBoundingClientRect();
    const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
-   card.style.transform=`translateY(-8px) rotateX(${(-y*9).toFixed(2)}deg) rotateY(${(x*11).toFixed(2)}deg)`});
+   card.style.transform=`translateY(-6px) rotateX(${(-y*4).toFixed(2)}deg) rotateY(${(x*4).toFixed(2)}deg)`});
   card.addEventListener('pointerleave',()=>{card.style.transform=''});
  });
 }
@@ -1382,7 +1354,5 @@ summary::after{background:linear-gradient(135deg,#ffdce8,#ffb3cd)!important;colo
 .vplay b{background:var(--pink);color:var(--ink)}
 .vplay .ic-svg{color:var(--ink)}
 .mbbar{background:linear-gradient(92deg,#ffdce8,#ffb3cd);color:var(--ink)}
-</style>
-<link rel="stylesheet" href="awake.css">
-</body>
+</style></body>
 </html>
