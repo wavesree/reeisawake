@@ -7,6 +7,12 @@ on:
 permissions:
   contents: read
 
+# A push and the matching pull request used to start the full macOS set twice.
+# Those jobs then waited for a hosted runner and were cancelled before any test ran.
+concurrency:
+  group: tests-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ${{ matrix.os }}
