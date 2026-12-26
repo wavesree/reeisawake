@@ -22,6 +22,16 @@ class TestSite(unittest.TestCase):
         self.assertIn("film/stays-awake.mp4", page)
         self.assertIn("film/mac-awake.jpg", page)
 
+    def test_homepage_has_the_live_stage(self):
+        page = self.read("index.html")
+        self.assertIn('id="awakeStage"', page)
+        self.assertIn('id="howPlay"', page)
+        self.assertIn('id="howGL"', page)
+        self.assertIn('src="awake.js"', page)
+        self.assertIn('href="awake.css"', page)
+        self.assertTrue(os.path.isfile(os.path.join(DOCS, "awake.js")))
+        self.assertTrue(os.path.isfile(os.path.join(DOCS, "awake.css")))
+
     def test_guard_demos_agree_on_a_home_wipe(self):
         page = self.read("index.html")
         self.assertIn("rm -rf ~", page)
