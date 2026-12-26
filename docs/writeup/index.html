@@ -6,8 +6,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reeisawake security write-up</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="icon" href="../favicon.png" type="image/png" sizes="64x64">
-<meta name="description" content="Security write-up for Reeisawake, an open-source macOS tool that keeps a MacBook awake with the lid closed so Claude can be used from a phone. Covers the threat model, least-privilege design, risky-command guard mapped to MITRE ATT&CK, secret redaction, a hash-chained audit log and testing on real Macs. Reads like an engineering blog post or case study.">
+<meta name="description" content="Your laptop stays awake, so you don't have to. Security write-up for Reeisawake, an open-source macOS tool that keeps a MacBook awake with the lid closed so Claude can be used from a phone. Covers the threat model, least-privilege design, risky-command guard mapped to MITRE ATT&CK, secret redaction, a hash-chained audit log and testing on real Macs. Reads like an engineering blog post or case study.">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../next.css">
 <style>
 /* VOICE: a calm engineering case study, first person, plain words
    IDEA: a printed lab notebook page: one column, margin notes in pastel
@@ -388,7 +389,7 @@ const side=document.querySelector('.contents-side');
 const home=location.pathname.includes('/guide/')||location.pathname.includes('/writeup/')?'../':'./';
 if(side&&!side.querySelector('.adv-brand')){
  const brand=document.createElement('a');brand.className='adv-brand';brand.href=home;
- brand.innerHTML='<span class="adv-eyes" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></span><b>Reeisawake</b><span>Your laptop stays awake so you don\u2019t have to.</span>';
+ brand.innerHTML='<span class="adv-eyes" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></span><b>Reeisawake</b><span>Your laptop stays awake, so you don\u2019t have to.</span>';
  side.prepend(brand);
  const ver=document.createElement('span');ver.className='adv-ver';ver.textContent='v1.0.16 · free & open source';
  brand.after(ver);
@@ -439,7 +440,7 @@ if(!reduced&&'IntersectionObserver' in window){
 const h1=document.querySelector('.hero h1');
 if(h1&&!document.querySelector('.adv-slogan')){
  const s=document.createElement('span');s.className='adv-slogan';
- s.textContent='Your laptop stays awake so you don\u2019t have to.';h1.after(s);
+ s.textContent="Your laptop stays awake, so you don't have to.";h1.after(s);
 }
 const hero=document.querySelector('.hero'),look=document.querySelector('.hero .look'),art=document.querySelector('.hero .art');
 if(hero&&!reduced&&matchMedia('(hover:hover)').matches){

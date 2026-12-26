@@ -8,6 +8,9 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 ## Unreleased
 
+- **Remote works again.** The phone remote's Content Security Policy still named an old script hash, so the browser blocked the page script and Remote stayed on "Not connected yet". The policy now matches both inline scripts, including the light-theme line added when dark mode was removed.
+- **Guard stays fast on huge files.** A 2 MB script is checked in well under the old crawl. Each rule first looks for its own words, then runs its pattern. The same risky commands are still caught.
+- **Website.** The slogan is on the page as written: "Your laptop stays awake, so you don't have to." The security band is pastel again, the two guard demos agree, Copy copies only the Homebrew install, and the write-up Contents button no longer covers the title on a phone. A short film uses the real Mac app screens.
 - **Guard bypass closed (T1202).** git can start any program through its own settings, and the guard only knew a few of them. It now also flags `git -c`, `git config`, `--config-env` and `GIT_CONFIG_KEY_n` with `diff.external`, `sequence.editor`, `credential.helper=!cmd`, `core.askPass`, `gpg.program`, `uploadpack.packObjectsHook`, `filter.*.smudge`, `pager.*`, `merge.*.driver`, `alias.*=!cmd`, `include.path` and others, in any letter case, plus `GIT_EXTERNAL_DIFF`, `GIT_EDITOR`, `GIT_ASKPASS` and `GIT_PAGER` set to a program. Harmless values such as `GIT_EDITOR=true`, `core.pager=cat` and `sequence.editor=:` are still allowed. Same class as CVE-2026-85735 in mcp-shell-server; found by the Reeguard intel run on 23 Dec.
 
 ## 1.0.16 - 2026-12-21

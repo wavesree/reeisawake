@@ -1,0 +1,31 @@
+/* Next-level pass: pastel security band, film, real screens, write-up mobile header. */
+.filmband{background:linear-gradient(180deg,#fffaf0,#ffdce8 55%,#d9ecff)}
+.filmstage{margin-top:18px;border:2px solid #2b2138;border-radius:28px;overflow:hidden;background:#120b1c;box-shadow:0 22px 48px rgba(43,33,56,.18)}
+.filmstage video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#120b1c}
+.filmnote{margin-top:14px;font-weight:700}
+.shotgrid{display:grid;grid-template-columns:1.2fr 1.2fr .7fr;gap:16px;margin-top:22px;align-items:end}
+.shotgrid figure{margin:0;background:#fff;border:2px solid #2b2138;border-radius:22px;padding:10px;box-shadow:0 14px 30px rgba(43,33,56,.12)}
+.shotgrid img{display:block;width:100%;height:auto;border-radius:14px}
+.shotgrid figcaption{margin-top:8px;font-weight:800;text-align:center;font-size:14px}
+@media(max-width:820px){.shotgrid{grid-template-columns:1fr 1fr}.shotgrid figure:last-child{grid-column:1/-1;max-width:220px;justify-self:center}}
+
+/* Security band was a dark leftover. Keep the pastel page all the way through. */
+.sec{background:linear-gradient(180deg,#ffdce8,#fffaf0)!important;color:#2b2138!important}
+.sec .lede{color:#5e5470!important}
+.try{background:#fff!important;border:2px solid #2b2138;box-shadow:0 16px 34px rgba(43,33,56,.12)}
+.try input{background:#fffaf0!important;color:#2b2138!important;border-color:#eadff0!important}
+.chips button{border-color:#eadff0!important;color:#2b2138!important;background:#fff!important}
+.chips button:hover{border-color:#c75b87!important;color:#2b2138!important}
+.hit{background:#ffdce8!important;color:#2b2138!important}
+.hit small{color:#8a3d62!important}
+.okv{background:#d6f5e1!important;color:#2b2138!important}
+.adv-demo{background:#fff!important;color:#2b2138!important;border:2px solid #2b2138}
+
+table td, table th{color:#2b2138}
+.yes, td.yes{color:#14663a!important;font-weight:800}
+
+@media(max-width:1023px){
+  body:has(.adv-burger-float){padding-top:76px}
+  body:has(.adv-burger-float) article{padding-top:4px}
+  body.adv-open .adv-burger-float{visibility:hidden}
+}
