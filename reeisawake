@@ -238,8 +238,39 @@ SECRET_PATTERNS = [
 def redact(text):
     if not text:
         return text
-    for pat, repl in SECRET_PATTERNS:
+    # Each pattern needs its own marker. A huge harmless file should not pay for
+    # every secret regex when none of those markers are present.
+    low = None
+    hints = (
+        "-----BEGIN",
+        "://",
+        "AKIA",
+        "gh",
+        "github_pat_",
+        "sk-",
+        "xai-",
+        "xox",
+        "eyJ",
+        ":",
+        "bearer",
+        None,
+    )
+    for (pat, repl), hint in zip(SECRET_PATTERNS, hints):
+        if hint == "bearer" or hint is None:
+            if low is None:
+                low = text.lower()
+            if hint == "bearer" and "bearer" not in low:
+                continue
+            if hint is None and not any(word in low for word in (
+                "api_key", "api-key", "apikey", "access_token", "access-token", "auth_token",
+                "auth-token", "client_secret", "client-secret", "secret", "password", "passwd",
+                "pwd", "token",
+            )):
+                continue
+        elif hint not in text:
+            continue
         text = pat.sub(repl, text)
+        low = None
     return text
 
 
@@ -338,6 +369,24 @@ DANGER_RULES = [
      "Deletes command history (hides activity)", "T1070.003 Clear Command History"),
 ]
 _DANGER = [(rid, re.compile(rx), why, mitre) for rid, rx, why, mitre in DANGER_RULES]
+# One combined regex is much slower on a long line than the same alternatives searched one by one.
+_INDIRECT_PARTS = tuple(re.compile(part) for part in (
+    r"\brg\b[^;&|\n]*\s--pre(?:=|\s)",
+    r"--checkpoint-action\s*=?\s*exec",
+    r"--to-command\b",
+    r"--use-compress-program\b",
+    _GIT_EXEC_RX,
+    r"\bGIT_SSH_COMMAND\s*=",
+    r"\b(?:ProxyCommand|LocalCommand)\b",
+    r"\bzip\b[^;&|\n]*\s-TT\b",
+    r"\b(?:exec|eval)\s*\([^\n]{0,200}?\b(?:urlopen|requests\.get|urllib|fetch|http\.get|curl|wget)\b",
+))
+
+
+def _rule_hits(rid, rx, variant):
+    if rid == "indirect-exec":
+        return any(part.search(variant) for part in _INDIRECT_PARTS)
+    return rx.search(variant)
 
 
 def patch_input(tool_input):
@@ -458,6 +507,9 @@ def _glob_hits_protected(variants):
     """True when a glob like ~/.rees*/ or ~/.cl?ude would open one of the protected folders."""
     import fnmatch
     for v in variants:
+        # A protected-folder glob always contains *, ?, or [. Skip the word split when none are present.
+        if not any(c in v for c in "*?["):
+            continue
         # Split once into words (linear time; a regex search here was quadratic on long input: ReDoS).
         for tok in re.split(r"[\s/'\";|&()=<>]+", v):
             if tok.startswith(".") and len(tok) <= 64 and any(c in tok for c in "*?[") \
@@ -499,19 +551,28 @@ _RULE_HINTS = {
 }
 
 
-def _rule_may_match(rid, variants):
+def _hint_blob(variants):
+    blob = "\n".join(variants).lower()
+    # A script path ending in .sh is not the shell command "sh". Without this,
+    # every large .sh write runs the pipe rules across the whole file.
+    return re.sub(r"\.(?:sh|bash|zsh|command|tool)\b", " ", blob)
+
+
+def _rule_may_match(rid, variants, blob=None):
     hints = _RULE_HINTS.get(rid)
     if not hints:
         return True
-    blob = "\n".join(variants).lower()
+    if blob is None:
+        blob = _hint_blob(variants)
     return any(h in blob for h in hints)
 
 
 def check_danger(tool_input, cfg=None):
     variants = _variants(tool_text(tool_input))
+    blob = _hint_blob(variants)
     hits = []
     for rid, rx, why, mitre in get_rules(cfg):
-        if _rule_may_match(rid, variants) and any(rx.search(v) for v in variants):
+        if _rule_may_match(rid, variants, blob) and any(_rule_hits(rid, rx, v) for v in variants):
             hits.append({"rule": rid, "why": why, "mitre": mitre})
     off = set((cfg or {}).get("disabled_rules") or [])
     if "reeisawake-tamper" not in off and not any(h["rule"] == "reeisawake-tamper" for h in hits) \
