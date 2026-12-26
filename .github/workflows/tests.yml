@@ -16,10 +16,7 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -55,22 +52,32 @@ jobs:
           & "$env:USERPROFILE\.reeisawake\bin\reeisawake.cmd" --version
           powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1
 
-  install:
-    # Runs the real installer twice on a Mac (first install, then an update),
-    # so installer bugs are caught before anyone runs it.
-    # macOS jobs run one after another. Four at once left Homebrew waiting
-    # for a hosted runner until GitHub cancelled it.
-    needs: test
+  macos:
+    # One Mac runner does the unit tests, installer, app build, and Homebrew
+    # install. Separate Mac jobs each waited for a hosted runner, and GitHub
+    # cancelled a job that was not picked up within about 15 minutes.
     runs-on: macos-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check shell scripts
+        run: bash -n install.sh && bash -n uninstall.sh && bash -n extras/menubar/reeisawake.10s.sh
+      - name: Unit tests
+        run: python -W ignore -m unittest discover -v tests
+
+      # Runs the real installer twice on a Mac (first install, then an update),
+      # so installer bugs are caught before anyone runs it.
       - name: First install
         run: printf 'y\ns\n' | ./install.sh
       - name: Update (second run)
         run: printf 'y\ns\n' | ./install.sh | tee second.log && ! grep -q "Could not start" second.log
       - name: Update from the menu bar button (no questions)
         run: REEISAWAKE_UPDATE=1 ./install.sh < /dev/null | tee third.log && ! grep -q "Could not start" third.log
-      - name: Check
+      - name: Install check
         run: |
           ~/.reeisawake/bin/reeisawake --version
           ~/.reeisawake/bin/reeisawake status
@@ -81,14 +88,7 @@ jobs:
       - name: Uninstall
         run: printf 'y\n' | ./uninstall.sh
 
-  mac-app:
-    # Builds the menu bar app exactly the way install.sh does on your Mac.
-    needs: install
-    runs-on: macos-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
+      # Builds the menu bar app exactly the way install.sh does on your Mac.
       - name: Build Reeisawake.app
         run: app/build.sh "$RUNNER_TEMP/out"
       - name: Build again with the newest Xcode on the runner (newer Swift is stricter)
@@ -120,12 +120,7 @@ jobs:
           git -c user.name="ci" -c user.email="ci@users.noreply.github.com" commit -qm "App pictures for ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-previews
 
-  homebrew:
-    # Installs Reeisawake with Homebrew from this repo and runs its setup.
-    needs: mac-app
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
+      # Installs Reeisawake with Homebrew from this repo and runs its setup.
       - name: brew install (from main)
         run: |
           brew tap wavesree/reeisawake "https://github.com/${{ github.repository }}"
@@ -135,5 +130,5 @@ jobs:
           brew test reeisawake
       - name: reeisawake-setup
         run: printf 'y\ns\n' | reeisawake-setup | tee setup.log && ! grep -q "Could not start" setup.log
-      - name: Check
+      - name: Homebrew check
         run: ~/.reeisawake/bin/reeisawake doctor | tee doctor.log; grep -q "Background service running" doctor.log
