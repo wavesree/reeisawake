@@ -8,6 +8,10 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 ## Unreleased
 
+## 1.0.18 - 2026-12-30
+
+- **Status is right when you ask from inside an AI app.** Asking Claude for the Mac's status said "Claude app: closed" and "Not ready" while Claude was open. macOS `pgrep` leaves out the apps that started it, so the check now asks for those too. The same fix covers ChatGPT, Grok Build and Muse.
+
 ## 1.0.17 - 2026-12-29
 
 - **Remote works again.** The phone remote's Content Security Policy still named an old script hash, so the browser blocked the page script and Remote stayed on "Not connected yet". The policy now matches both inline scripts, including the light-theme line added when dark mode was removed.

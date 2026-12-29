@@ -43,7 +43,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.17"
+VERSION = "1.0.18"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -1385,10 +1385,11 @@ def decide(sessions, cfg, batt, hot, paused, t, stay=False, claude_app=False, sc
 # ---------------------------------------------------------------------------
 def claude_app_open():
     """True while the Claude desktop app is running (so it can be used from your phone)."""
-    code, _ = run(["/usr/bin/pgrep", "-x", "Claude"])
+    # -a: macOS pgrep leaves out the apps that started it, so asking from inside Claude said "closed"
+    code, _ = run(["/usr/bin/pgrep", "-a", "-x", "Claude"])
     if code == 0:
         return True
-    code, _ = run(["/usr/bin/pgrep", "-f", "/Claude.app/Contents/MacOS/"])
+    code, _ = run(["/usr/bin/pgrep", "-a", "-f", "/Claude.app/Contents/MacOS/"])
     return code == 0
 
 
@@ -1407,7 +1408,7 @@ def agent_apps_open():
                 code, out = run(["tasklist", "/FI", "IMAGENAME eq %s" % win_exe, "/NH"])
                 if code == 0 and win_exe in out.lower():
                     found.append(name)
-        elif run(["/usr/bin/pgrep", "-f", mac_path])[0] == 0:
+        elif run(["/usr/bin/pgrep", "-a", "-f", mac_path])[0] == 0:
             found.append(name)
     return found
 
@@ -5152,6 +5153,9 @@ NEWS_STATE = os.path.join(STATE, "news.json")
 CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
 # Short, plain notes shown once after an update. Newest first. Keep each line short.
 WHATS_NEW = {
+    "1.0.18": [
+        "Asking for your status from inside Claude no longer says the app is closed",
+    ],
     "1.0.17": [
         "Guard now has 39 rules, up from 19, and catches 107 known bypass tricks",
         "Phone Remote connects again (its page was blocked by its own security policy)",
