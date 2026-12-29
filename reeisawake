@@ -546,11 +546,18 @@ def _glob_hits_protected(variants):
     return False
 
 
-# A rule here only runs its regex when one of these words is in the command (lower-cased). A substring
+# A rule here only runs its regex when one of these words is in the command (same case as the regex). A substring
 # check is far cheaper than a regex, so 2 MB of text stays fast (test_two_megabytes_stay_fast).
 _RULE_GATES = {
+    # Every alternative of these two older rules needs one of these words, and they are the slowest on big input
+    "pipe-into-shell": ("|", "<"),
+    "sudo": ("sudo",),
+    "dotenv": (".env",),
+    "reeisawake-tamper": ("reeisawake", "REEISAWAKE", "kill", "launchctl", ".claude/", ".mcp.json", ".grok/",
+                          "claude_desktop_config", ".codex/", "CODEX_HOME", "GROK_", "cursor/hooks",
+                          "dangerously-bypass", "sudoers"),
     "script-wipe": ("rmtree", "rm\"", "rm'", "rmsync", "-delete"),
-    "agent-creds": (".claude/", ".codex/", "gh/hosts", "git-credentials", "vault-token", "code-credentials",
+    "agent-creds": (".claude/", ".codex/", "gh/hosts", "git-credentials", "vault-token", "Code-credentials",
                     "auth token", "credential fill"),
     "raw-socket-send": ("|",),
     "mcp-remote-exec": ("tools/call",),
@@ -575,14 +582,17 @@ _RULE_GATES = {
 
 def check_danger(tool_input, cfg=None):
     variants = _variants(tool_text(tool_input))
-    lowered = None
+    seen = {}     # each gate word is looked up once per command
     hits = []
     for rid, rx, why, mitre in get_rules(cfg):
         gate = _RULE_GATES.get(rid)
         if gate:
-            if lowered is None:
-                lowered = [v.lower() for v in variants]
-            if not any(w in v for v in lowered for w in gate):
+            for w in gate:
+                if w not in seen:
+                    seen[w] = any(w in v for v in variants)
+                if seen[w]:
+                    break
+            else:
                 continue
         if any(rx.search(v) for v in variants):
             hits.append({"rule": rid, "why": why, "mitre": mitre})
