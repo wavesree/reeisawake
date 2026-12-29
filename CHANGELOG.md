@@ -8,6 +8,28 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 ## Unreleased
 
+- **All 70 Reeguard guard tests now blocked (54 were getting through).** The Reeguard intel runs from 21 to 29 Dec found commands the guard let through, and none were fixed until now. New rules:
+  - `script-wipe`: Python `shutil.rmtree`, Perl or Node `system("rm","-rf", ...)` and `fs.rmSync` on the home folder or disk root, and `find ~ -delete`.
+  - `agent-creds`: reading the Claude Code, Codex, GitHub CLI, git-credentials or Vault login files with any program, plus `gh auth token` and `git credential fill`.
+  - `raw-socket-send`: data piped into `nc`, `ncat`, `socat` or `telnet`.
+  - `upload-bundled`: curl uploads hidden in bundled flags (`-sd @-`, `-sT`, `-sF f=@file`) and `wget --post-file`.
+  - `git-push-elsewhere`: `git push --all` or `--mirror`, and pushing straight to a URL.
+  - `cloud-metadata`: cloud metadata credential requests (169.254.169.254 and similar).
+  - `env-secrets` and `history-read`: dumping secret environment variables (`/proc/*/environ`, `env | grep TOKEN`, printing `os.environ`) and reading shell history.
+  - `skill-script`: running scripts bundled with installed agent skills.
+  - `ci-workflow-write`: writing a GitHub Actions workflow with `gh api`.
+  - `bad-package`: installing known malicious or exploited package versions (pymilvus 3.0.6, adalflow 1.1.5 to 1.1.13, agent-framework 1.26.1 and 1.26.2, tg-hosting-utils, httpfetch, epismo, apmixbot, drawio-mcp-server before 2.6.0, vibe-kanban before 0.1.47).
+  - `setuid`: setuid and setgid files made with `chmod` or `install -m`.
+  - `git-grep-pager`: git grep pager options and `*` globs that can expand into one.
+  - `hidden-command-name`: command names built at run time with rev, xxd, base64 or tr, `bash<<<`, and `busybox sh`.
+  - `agent-mcp-name-inject`: `claude`, `codex`, `gemini` or `grok mcp add` with a shell command hidden in the server name.
+  - `container-escape`: privileged Docker containers, host root or /etc mounts, and the Docker socket.
+  - `build-hook-write`: Cargo rustc wrappers and Vim key code modelines.
+  - `mcp-remote-exec` and `expose-local-server`: asking an MCP server to `tools/call` a command tool, and starting the UI-TARS MCP servers (CVE-2026-81735, exploited), `mcporter serve --http` or Jupyter on all interfaces.
+  - `history-wipe` now also catches `ln`, `cp`, `mv`, `truncate` or `shred` on a history file, `HISTSIZE=0` and `HISTFILE=/dev/null`.
+
+  Normal work still passes: deleting `build` from a script, `git push -u origin feature`, safe package versions, `docker run -v $PWD:/app`, `chmod +x`.
+- **Phone remote CSP fixed.** The remote page's Content-Security-Policy hash no longer matched its script, so browsers would block the remote page script. The hash is updated and the security test passes again.
 - **Guard bypass closed (T1202).** git can start any program through its own settings, and the guard only knew a few of them. It now also flags `git -c`, `git config`, `--config-env` and `GIT_CONFIG_KEY_n` with `diff.external`, `sequence.editor`, `credential.helper=!cmd`, `core.askPass`, `gpg.program`, `uploadpack.packObjectsHook`, `filter.*.smudge`, `pager.*`, `merge.*.driver`, `alias.*=!cmd`, `include.path` and others, in any letter case, plus `GIT_EXTERNAL_DIFF`, `GIT_EDITOR`, `GIT_ASKPASS` and `GIT_PAGER` set to a program. Harmless values such as `GIT_EDITOR=true`, `core.pager=cat` and `sequence.editor=:` are still allowed. Same class as CVE-2026-85735 in mcp-shell-server; found by the Reeguard intel run on 23 Dec.
 
 ## 1.0.16 - 2026-12-21
