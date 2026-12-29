@@ -130,12 +130,12 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
 .demo{grid-column:1/-1;background:var(--card);border:2px solid var(--ink);border-radius:28px;padding:20px;box-shadow:0 16px 32px rgba(80,40,90,.14)}
 .demo h2{font-size:26px;margin-bottom:14px}
 .demo-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.demo-step{border-radius:20px;padding:18px 14px;text-align:center;font-weight:800;background:var(--mint);opacity:.45;animation:demoglow 6s ease-in-out infinite}
+.demo-step{border-radius:20px;padding:18px 14px;text-align:center;font-weight:800;background:var(--mint);opacity:.78;animation:demoglow 6s ease-in-out infinite}
 .demo-step .ic{font-size:36px;display:block;margin-bottom:8px}
 .demo-step:nth-child(2){background:var(--butter);animation-delay:1.5s}
 .demo-step:nth-child(3){background:var(--pink);animation-delay:3s}
 .demo-step:nth-child(4){background:var(--blue);animation-delay:4.5s}
-@keyframes demoglow{0%,100%{opacity:.45;transform:none}8%,22%{opacity:1;transform:translateY(-4px) scale(1.02)}}
+@keyframes demoglow{0%,100%{opacity:.78;transform:none}8%,22%{opacity:1;transform:translateY(-4px) scale(1.02)}}
 .lid{display:inline-block;animation:lidclose 6s ease-in-out infinite;transform-origin:bottom center}
 @keyframes lidclose{0%,5%{transform:rotate(-18deg)}15%,100%{transform:rotate(0)}}
 .buzz{display:inline-block;animation:buzz 6s ease-in-out infinite}
@@ -153,7 +153,7 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
       <a class="btn" href="#how">See how it works</a>
     </div><p class="small">Remote controls through the free relay · Telegram fallback · Your code never leaves your Mac · MIT licence · Version 1.0.17</p>
   </div>
-  <svg class="art" viewBox="0 0 560 440" role="img" aria-label="A closed MacBook with a pair of wide-awake cartoon eyes on top, and a phone showing an approval request with Allow and Deny buttons">
+  <div class="playart" id="playart"><svg class="art" viewBox="0 0 560 440" role="group" aria-label="A closed MacBook with wide-awake cartoon eyes on top, and a phone asking to approve npm run deploy. Allow and Deny work.">
     <ellipse cx="270" cy="392" rx="250" ry="26" fill="#2b2138" opacity=".10"/>
     <!-- laptop closed -->
     <rect x="40" y="300" width="400" height="70" rx="22" fill="#cfd3dc"/>
@@ -170,7 +170,9 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
         <ellipse cx="148" cy="72" rx="44" ry="62" fill="#ffffff" stroke="#2b2138" stroke-width="6"/>
         <g class="look"><circle cx="70" cy="80" r="20" fill="#2b2138"/><circle cx="166" cy="80" r="20" fill="#2b2138"/>
         <circle cx="77" cy="71" r="7" fill="#fff"/><circle cx="173" cy="71" r="7" fill="#fff"/></g>
+        <g class="lids"><path d="M5 62a47 52 0 0 1 94 0z" fill="#f2a7c3" stroke="#2b2138" stroke-width="6"/><path d="M101 62a47 52 0 0 1 94 0z" fill="#f2a7c3" stroke="#2b2138" stroke-width="6"/></g>
       </g>
+      <g class="joy" fill="none" stroke="#2b2138" stroke-width="10" stroke-linecap="round"><path d="M22 84c8-26 52-26 60 0M118 84c8-26 52-26 60 0"/></g>
       <ellipse cx="30" cy="122" rx="12" ry="6" fill="#ffb3cd" opacity=".8"/><ellipse cx="170" cy="122" rx="12" ry="6" fill="#ffb3cd" opacity=".8"/>
       <path d="M-14 20l-14-10M-16 44h-18M214 20l14-10" stroke="#f3b63f" stroke-width="5" stroke-linecap="round"/>
     </g>
@@ -179,20 +181,25 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
       <rect width="156" height="300" rx="28" fill="#2b2138"/>
       <rect x="8" y="8" width="140" height="284" rx="22" fill="#fffaf0"/>
       <rect x="56" y="16" width="44" height="10" rx="5" fill="#2b2138"/>
+      <g class="ask">
       <rect x="18" y="46" width="120" height="104" rx="16" fill="#d6f5e1"/>
       <svg x="28" y="58" width="12" height="12" style="color:#e58bb0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5v-1a1.5 1.5 0 0 1 3 0V11m0-6a1.5 1.5 0 0 1 3 0v7m0-4a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1c-3 0-4.5-1.2-6-4l-1.8-3.6A1.6 1.6 0 0 1 7 9.6L8 11"/></svg><text x="44" y="68" font-family="Nunito Sans" font-weight="800" font-size="11" fill="#2b2138">Claude needs</text>
       <text x="28" y="83" font-family="Nunito Sans" font-weight="800" font-size="11" fill="#2b2138">your OK</text>
       <text x="28" y="102" font-family="JetBrains Mono" font-size="9.5" fill="#5e5470">npm run deploy</text>
-      <rect x="26" y="114" width="50" height="26" rx="13" fill="#2b2138"/><text x="51" y="131" text-anchor="middle" font-family="Nunito Sans" font-weight="800" font-size="11" fill="#fff">Allow</text>
-      <rect x="82" y="114" width="48" height="26" rx="13" fill="#ffffff" stroke="#2b2138" stroke-width="1.5"/><text x="106" y="131" text-anchor="middle" font-family="Nunito Sans" font-weight="800" font-size="11" fill="#2b2138">Deny</text>
+      <g class="tapb" id="tapAllow" role="button" tabindex="0" aria-label="Allow"><rect x="26" y="114" width="50" height="26" rx="13" fill="#2b2138"/><text x="51" y="131" text-anchor="middle" font-family="Nunito Sans" font-weight="800" font-size="11" fill="#fff">Allow</text><rect x="20" y="104" width="59" height="46" fill="transparent"/></g>
+      <g class="tapb" id="tapDeny" role="button" tabindex="0" aria-label="Deny"><rect x="82" y="114" width="48" height="26" rx="13" fill="#ffffff" stroke="#2b2138" stroke-width="1.5"/><text x="106" y="131" text-anchor="middle" font-family="Nunito Sans" font-weight="800" font-size="11" fill="#2b2138">Deny</text><rect x="79" y="104" width="59" height="46" fill="transparent"/></g>
+      </g>
+      <g class="ans yes"><rect x="18" y="46" width="120" height="104" rx="16" fill="#8fe6b6"/><circle cx="78" cy="84" r="20" fill="#fff"/><path class="tick" d="M68 85l7 7 13-15" fill="none" stroke="#1f7a4d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><text x="78" y="126" text-anchor="middle" font-family="Fredoka" font-weight="600" font-size="14" fill="#2b2138">Allowed</text><text x="78" y="141" text-anchor="middle" font-family="Nunito Sans" font-size="9.5" fill="#2b2138">Running on your Mac</text></g>
+      <g class="ans no"><rect x="18" y="46" width="120" height="104" rx="16" fill="#ffb3cd"/><circle cx="78" cy="84" r="20" fill="#fff"/><path class="tick" d="M70 76l16 16M86 76L70 92" fill="none" stroke="#a02c5b" stroke-width="5" stroke-linecap="round"/><text x="78" y="126" text-anchor="middle" font-family="Fredoka" font-weight="600" font-size="14" fill="#2b2138">Denied</text><text x="78" y="141" text-anchor="middle" font-family="Nunito Sans" font-size="9.5" fill="#2b2138">Nothing ran</text></g>
       <rect x="18" y="162" width="120" height="68" rx="16" fill="#fff1b8"/>
       <svg x="28" y="174" width="12" height="12" style="color:#e58bb0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg><text x="44" y="184" font-family="Nunito Sans" font-weight="800" font-size="11" fill="#2b2138">Task done</text>
       <text x="28" y="202" font-family="Nunito Sans" font-size="9.5" fill="#5e5470">42 min · 37 tools</text>
       <svg x="28" y="207" width="12" height="12" style="color:#e58bb0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="16" height="8" rx="2.5"/><path d="M21.5 11v2"/><rect x="5" y="10.5" width="8" height="3" rx="1" fill="currentColor" stroke="none"/></svg><text x="44" y="217" font-family="Nunito Sans" font-size="9.5" fill="#5e5470">6% battery</text>
       <rect x="18" y="242" width="120" height="36" rx="14" fill="#ffd6e4"/>
-      <svg x="28" y="254" width="12" height="12" style="color:#e58bb0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg><text x="44" y="264" font-family="Nunito Sans" font-weight="800" font-size="10" fill="#2b2138">Mac is sleeping</text>
+      <svg x="28" y="254" width="12" height="12" style="color:#e58bb0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg><text x="44" y="264" font-family="Nunito Sans" font-weight="800" font-size="10" fill="#2b2138">Lid closed, awake</text>
     </g>
-  </svg><div class="demo" aria-label="Animated demo: close the lid, phone buzzes, tap Allow, Mac stays awake"><h2>Watch it work</h2><div class="demo-steps"><div class="demo-step"><span class="ic lid"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4.5" width="14" height="10" rx="1.8"/><path d="M3 19h18l-1.2-2.5H4.2z"/></svg></span>1. Close the lid</div><div class="demo-step"><span class="ic buzz"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>2. Phone buzzes</div><div class="demo-step"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg></span>3. Tap Allow</div><div class="demo-step"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></span>4. Mac stays awake</div></div></div></div></header>
+  <g class="bits" id="bits"></g>
+  </svg><p class="playhint" id="playhint" aria-live="polite">Your turn: tap <b>Allow</b> or <b>Deny</b> on the phone.</p></div><div class="demo" aria-label="Animated demo: close the lid, phone buzzes, tap Allow, Mac stays awake"><h2>Watch it work</h2><div class="demo-steps"><div class="demo-step"><span class="ic lid"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4.5" width="14" height="10" rx="1.8"/><path d="M3 19h18l-1.2-2.5H4.2z"/></svg></span>1. Close the lid</div><div class="demo-step"><span class="ic buzz"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>2. Phone buzzes</div><div class="demo-step"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg></span>3. Tap Allow</div><div class="demo-step"><span class="ic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></span>4. Mac stays awake</div></div></div></div></header>
 
 <style>
 .how{background:var(--blue)}
@@ -435,7 +442,7 @@ matchMedia('(min-width:1600px)').addEventListener('change',apply);apply();})();
     <div class="plat"><a href="guide/"><span class="pic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4.5" width="14" height="10" rx="1.8"/><path d="M3 19h18l-1.2-2.5H4.2z"/></svg></span><b>Mac guide</b><span>Menu bar app, lid closed, phone approvals. macOS 13+.</span><span class="tag2">Mac tested</span></a><a href="guide/#windows"><span class="pic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M4 12h16"/></svg></span><b>Windows guide</b><span>Same guards, tray icon, PowerShell install. No admin rights needed.</span><span class="tag2 exp">Windows experimental</span></a></div><p class="platnote">Linux planned. Web Push wake is phase 2.</p><div class="need"><span>macOS 13+</span><span>Windows (experimental)</span><span>Linux planned</span><span>Xcode Command Line Tools</span><span>Claude, Codex, Grok or Muse (all optional)</span></div>
   </div>
   <div class="term">
-    <button class="copy" id="copyBtn">Copy</button>
+    <button class="copy" id="copyBtn" aria-label="Copy the install command">Copy</button>
 <pre id="installCode">brew tap wavesree/reeisawake https://github.com/wavesree/reeisawake
 brew trust wavesree/reeisawake
 brew install reeisawake
@@ -1354,5 +1361,34 @@ summary::after{background:linear-gradient(135deg,#ffdce8,#ffb3cd)!important;colo
 .vplay b{background:var(--pink);color:var(--ink)}
 .vplay .ic-svg{color:var(--ink)}
 .mbbar{background:linear-gradient(92deg,#ffdce8,#ffb3cd);color:var(--ink)}
-</style></body>
+</style><style id="playart-css">
+.playart{align-self:center}.playart .art{width:100%;overflow:visible}
+.tapb{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}.tapb:hover>rect:first-child,.tapb:focus-visible>rect:first-child{stroke:#c75b87;stroke-width:3}
+.ask,.ans,.lids,.joy{transition:opacity .25s}.ans,.lids,.joy{opacity:0;pointer-events:none}
+.playart.yes .ask,.playart.no .ask{opacity:0;pointer-events:none}.playart.yes .ans.yes,.playart.no .ans.no,.playart.yes .joy,.playart.no .lids{opacity:1}
+.playart.yes .look{opacity:0}
+.tick{stroke-dasharray:60;stroke-dashoffset:60}.playart.yes .yes .tick,.playart.no .no .tick{stroke-dashoffset:0;transition:stroke-dashoffset .5s .1s}
+.playhint{margin:6px auto 0;text-align:center;font-weight:700;color:var(--ink);min-height:3.2em}
+.bits i{display:block}
+@media(prefers-reduced-motion:no-preference){.playart.yes .art{animation:hop .6s cubic-bezier(.3,1.6,.6,1)}.playart.no .art{animation:shake .45s}.playart.wait #tapAllow{animation:nudge 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}}
+@keyframes hop{40%{transform:translateY(-18px)}}@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}@keyframes nudge{0%,70%,100%{transform:none}80%{transform:scale(1.13)}}
+.logo,.links a:not(.btn),footer a{min-height:44px;display:inline-flex;align-items:center}
+</style>
+<script>
+/* Hero: the phone's Allow and Deny work. Picture only, nothing runs. */
+(()=>{const box=document.getElementById('playart');if(!box)return;
+const hint=document.getElementById('playhint'),bits=document.getElementById('bits'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ask=hint.innerHTML,buttons=['tapAllow','tapDeny'].map(i=>document.getElementById(i));let timer;
+const reset=()=>{box.className='playart wait';hint.innerHTML=ask;buttons.forEach(b=>b.setAttribute('tabindex','0'))};
+const answer=yes=>{if(!box.classList.contains('wait'))return;box.className='playart '+(yes?'yes':'no');buttons.forEach(b=>b.setAttribute('tabindex','-1'));
+ hint.textContent=yes?'Allowed. Claude carries on, and the lid never opened.':'Denied. The command never ran.';
+ if(yes&&!still&&bits.animate){const c=['#f2a7c3','#fff1b8','#8fe6b6','#b9d7f7','#c75b87'];
+  for(let n=0;n<46;n++){const e=document.createElementNS('http://www.w3.org/2000/svg',n%3?'rect':'circle');
+   if(n%3){e.setAttribute('width',9);e.setAttribute('height',14);e.setAttribute('rx',3)}else e.setAttribute('r',6);
+   e.setAttribute('fill',c[n%5]);bits.append(e);const x=60+Math.random()*340,h=120+Math.random()*170;
+   e.animate([{transform:`translate(${190+Math.random()*20}px,230px) rotate(0)`,opacity:1},{transform:`translate(${x}px,${230-h}px) rotate(${Math.random()*360}deg)`,opacity:1,offset:.4,easing:'ease-in'},{transform:`translate(${x+(Math.random()-.5)*90}px,430px) rotate(${Math.random()*900}deg)`,opacity:0}],{duration:1500+Math.random()*900,easing:'cubic-bezier(.1,.7,.3,1)'}).onfinish=()=>e.remove()}}
+ clearTimeout(timer);timer=setTimeout(reset,4200)};
+buttons.forEach((b,i)=>{b.addEventListener('click',()=>answer(!i));b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();answer(!i)}})});
+reset()})();
+</script></body>
 </html>
