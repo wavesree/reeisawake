@@ -6,8 +6,8 @@
 class Reeisawake < Formula
   desc "Keep your Mac awake, lid closed too, with Telegram phone approvals for AI agents"
   homepage "https://wavesree.github.io/reeisawake/"
-  url "https://github.com/wavesree/reeisawake.git", revision: "74dfd7dcd03d781feb0396d69fe72716b9bbd4c2"
-  version "1.0.16"
+  url "https://github.com/wavesree/reeisawake.git", revision: "87eeda43cafbabaec9c9a140d1870556277c9f20"
+  version "1.0.17"
   license "MIT"
   head "https://github.com/wavesree/reeisawake.git", branch: "main"
 
