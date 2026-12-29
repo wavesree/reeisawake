@@ -457,6 +457,14 @@ class TestAgentApps(Base):
         self.assertIn("/ChatGPT.app/Contents/MacOS/", seen)
         self.assertIn("/Muse.app/Contents/MacOS/", seen)
 
+    def test_app_check_counts_the_app_that_asked(self):
+        """macOS pgrep skips its own ancestors without -a, so a status asked inside Claude said "closed"."""
+        def fake(cmd, timeout=10):
+            return (0, "1") if "-a" in cmd else (1, "")
+        with mock.patch.object(self.r, "IS_WINDOWS", False), mock.patch.object(self.r, "run", fake):
+            self.assertTrue(self.r.claude_app_open())
+            self.assertEqual(self.r.agent_apps_open(), ["ChatGPT", "Grok Build", "Muse"])
+
     def test_toggle(self):
         with redirect_stdout(io.StringIO()):
             self.r.cmd_agent_apps(["off"])
