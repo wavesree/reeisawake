@@ -546,10 +546,44 @@ def _glob_hits_protected(variants):
     return False
 
 
+# A rule here only runs its regex when one of these words is in the command (lower-cased). A substring
+# check is far cheaper than a regex, so 2 MB of text stays fast (test_two_megabytes_stay_fast).
+_RULE_GATES = {
+    "script-wipe": ("rmtree", "rm\"", "rm'", "rmsync", "-delete"),
+    "agent-creds": (".claude/", ".codex/", "gh/hosts", "git-credentials", "vault-token", "code-credentials",
+                    "auth token", "credential fill"),
+    "raw-socket-send": ("|",),
+    "mcp-remote-exec": ("tools/call",),
+    "expose-local-server": ("@agent-infra", "mcporter", "jupyter"),
+    "upload-bundled": ("curl", "wget"),
+    "git-push-elsewhere": ("push",),
+    "cloud-metadata": ("169.254.", "metadata.google", "fd00:ec2"),
+    "skill-script": ("/skills/",),
+    "env-secrets": ("environ", "env", "set", "export"),
+    "history-read": ("_history",),
+    "ci-workflow-write": (".github/workflows",),
+    "bad-package": ("pymilvus", "adalflow", "agent-framework", "tg-hosting", "httpfetch", "epismo", "apmixbot",
+                    "drawio-mcp", "vibe-kanban"),
+    "setuid": ("chmod", "install"),
+    "git-grep-pager": ("grep",),
+    "hidden-command-name": ("$(", "`", "<<<", "busybox"),
+    "agent-mcp-name-inject": ("mcp",),
+    "container-escape": ("docker", "podman"),
+    "build-hook-write": (".cargo", "rustc", "vi:", "vim:"),
+}
+
+
 def check_danger(tool_input, cfg=None):
     variants = _variants(tool_text(tool_input))
+    lowered = None
     hits = []
     for rid, rx, why, mitre in get_rules(cfg):
+        gate = _RULE_GATES.get(rid)
+        if gate:
+            if lowered is None:
+                lowered = [v.lower() for v in variants]
+            if not any(w in v for v in lowered for w in gate):
+                continue
         if any(rx.search(v) for v in variants):
             hits.append({"rule": rid, "why": why, "mitre": mitre})
     off = set((cfg or {}).get("disabled_rules") or [])
