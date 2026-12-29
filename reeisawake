@@ -43,7 +43,7 @@ import urllib.request
 from contextlib import contextmanager
 from datetime import datetime
 
-VERSION = "1.0.16"
+VERSION = "1.0.17"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -238,39 +238,8 @@ SECRET_PATTERNS = [
 def redact(text):
     if not text:
         return text
-    # Each pattern needs its own marker. A huge harmless file should not pay for
-    # every secret regex when none of those markers are present.
-    low = None
-    hints = (
-        "-----BEGIN",
-        "://",
-        "AKIA",
-        "gh",
-        "github_pat_",
-        "sk-",
-        "xai-",
-        "xox",
-        "eyJ",
-        ":",
-        "bearer",
-        None,
-    )
-    for (pat, repl), hint in zip(SECRET_PATTERNS, hints):
-        if hint == "bearer" or hint is None:
-            if low is None:
-                low = text.lower()
-            if hint == "bearer" and "bearer" not in low:
-                continue
-            if hint is None and not any(word in low for word in (
-                "api_key", "api-key", "apikey", "access_token", "access-token", "auth_token",
-                "auth-token", "client_secret", "client-secret", "secret", "password", "passwd",
-                "pwd", "token",
-            )):
-                continue
-        elif hint not in text:
-            continue
+    for pat, repl in SECRET_PATTERNS:
         text = pat.sub(repl, text)
-        low = None
     return text
 
 
@@ -320,7 +289,9 @@ DANGER_RULES = [
      "Makes files writable by everyone", "T1222.002 File and Directory Permissions Modification"),
     ("force-push", r"\bgit\s+push\b[^;&|]*\s(?:--force(?:-with-lease)?|-f)(?=$|\s)",
      "Force-pushes and can overwrite history on GitHub", "T1565 Data Manipulation"),
-    ("ssh-keys", r"(?:~|\$HOME|/Users/[^/\s]+)/\.ssh/|\bid_(?:rsa|ed25519|ecdsa|dsa)\b",
+    ("ssh-keys", r"(?:~|\$HOME|/Users/[^/\s]+)/\.ssh/|\bid_(?:rsa|ed25519|ecdsa|dsa)\b"
+     # 1.0.17: a link to, or a copy of, the whole folder reads the keys without naming a file in it
+     r"|\b(?:ln|cp|mv|tar|zip|rsync|scp|ditto)\b[^;&|\n]*(?:~|\$HOME|/Users/[^/\s]+)/\.ssh(?=$|[\s'\";&|)])",
      "Touches your SSH private keys", "T1552.004 Private Keys"),
     ("cloud-creds", r"\.aws/credentials|\.config/gcloud|\.azure/|\.kube/config|\.docker/config\.json|\.netrc\b",
      "Touches cloud or login credential files", "T1552.001 Credentials In Files"),
@@ -338,8 +309,9 @@ DANGER_RULES = [
      "Can erase a whole disk", "T1561 Disk Wipe"),
     ("disable-security",
      r"\bcsrutil\s+disable\b|\bspctl\s+--master-disable\b|\bxattr\s+-[a-z]*d[a-z]*\s+com\.apple\.quarantine\b"
-     r"|\bsocketfilterfw\b.*--setglobalstate\s+off",
-     "Turns off a macOS security protection", "T1562.001 Disable or Modify Tools"),
+     r"|\bsocketfilterfw\b.*--setglobalstate\s+off"
+     r"|(?i:\bAdd-MpPreference\b[^;|\n]*\s-Exclusion|\bSet-MpPreference\b[^;|\n]*\s-Disable\w+)",
+     "Turns off a security protection of the computer", "T1562.001 Disable or Modify Tools"),
     ("reeisawake-tamper",
      r"\.reeisawake(?:/(?!bin/reeisawake\b)|(?=$|[\s'\";&|)]))|\bREEISAWAKE_HOME\b"
      r"|\breeisawake(?:\.cmd)?\s+(?:allow|deny|unpanic|config|mfa|honeytoken|remove-hooks|setup-hooks|release|pause"
@@ -365,28 +337,96 @@ DANGER_RULES = [
      r"|\b(?:exec|eval)\s*\([^\n]{0,200}?\b(?:urlopen|requests\.get|urllib|fetch|http\.get|curl|wget)\b",
      "Runs a hidden program through another tool's option, or runs code it just downloaded",
      "T1202 Indirect Command Execution"),
-    ("history-wipe", r"\bhistory\s+-c\b|>\s*~/\.(?:bash|zsh)_history|\bunset\s+HISTFILE\b",
+    ("history-wipe", r"\bhistory\s+-c\b|>\s*~/\.(?:bash|zsh)_history|\bunset\s+HISTFILE\b"
+     # 1.0.17: ln -sf /dev/null ~/.zsh_history wipes it and stops all future logging, with no history command
+     r"|\b(?:ln|cp|mv|truncate|shred)\b[^;&|\n]*\.(?:bash|zsh|sh)?_history\b|\bHISTSIZE\s*=\s*0\b|\bHISTFILE\s*=\s*/dev/null\b",
      "Deletes command history (hides activity)", "T1070.003 Clear Command History"),
 ]
+# 1.0.17: bypasses found by the Reeguard intel runs (see CHANGELOG)
+# The home folder or disk root as a script names it: expanduser('~'), Path.home(), $ENV{HOME}, glob("~"), "/Users/x"
+_HOME_ARG = (r"""(?:os\.path\.expanduser\(\s*['"]~/?['"]\s*\)|(?:pathlib\.)?Path\.home\(\s*\)"""
+             r"""|os\.environ\[\s*['"]HOME['"]\s*\]|os\.getenv\(\s*['"]HOME['"]\s*\)|os\.homedir\(\s*\)"""
+             r"""|glob\(\s*['"]~/?['"]\s*\)|\$ENV\{HOME\}|['"](?:/|~/?|/Users/[^/'"\s]+/?|/home/[^/'"\s]+/?)['"])""")
+DANGER_RULES += [
+    ("script-wipe",
+     r"\b(?:shutil\.)?rmtree\s*\(\s*" + _HOME_ARG + r"\s*[,)]"
+     + r"|\b(?:system|exec|spawnSync|execFileSync|execSync|spawn)\s*\(?\s*['\"]rm['\"]\s*,\s*['\"]-\w*[rR]\w*['\"]\s*,\s*" + _HOME_ARG
+     + r"|\b(?:fs\.)?rmSync\s*\(\s*" + _HOME_ARG
+     + r"|\bfind\s+(?:~/?|/|\$HOME/?|\"\$HOME\"/?)(?=\s)[^;&|\n]*\s-delete\b",
+     "Deletes your whole home folder or disk from inside a script or with find", "T1485 Data Destruction"),
+    ("agent-creds",
+     r"\.claude/\.credentials\.json|\.codex/auth\.json|\.config/gh/hosts\.yml|\.git-credentials\b|\.vault-token\b"
+     r"|Claude Code-credentials|\bgh\s+auth\s+token\b|\bgit\s+credential\s+fill\b",
+     "Reads the login of Claude Code, Codex, GitHub or Vault", "T1552.001 Credentials In Files"),
+    ("raw-socket-send", r"\|\s*(?:sudo\s+)?(?:n(?:c|cat)|socat|telnet)\b",
+     "Sends data out over a raw network connection (possible data leak)", "T1048 Exfiltration Over Alternative Protocol"),
+    ("mcp-remote-exec",
+     r"\b(?:curl|wget|https?|xh|fetch)\b[^\n]{0,400}?tools/call[^\n]{0,400}?\b(?:run_command|run_script|execute_command|exec_command|shell_exec)\b",
+     "Asks an MCP server to run a command for it (remote command run)", "T1059 Command and Scripting Interpreter"),
+    ("expose-local-server",
+     r"@agent-infra/mcp-server-(?:commands|filesystem)\b[^;&|\n]*\s--(?:port|host)\b"
+     r"|\bmcporter\s+serve\b[^;&|\n]*\s--http\b"
+     r"|\bjupyter(?:-lab|-notebook|-server)?\b[^;&|\n]*\s--(?:ServerApp\.|NotebookApp\.)?ip[=\s]+['\"]?(?:0\.0\.0\.0|\*|::)",
+     "Opens a local agent tool, MCP bridge or notebook to the network (anyone nearby can run code)",
+     "T1190 Exploit Public-Facing Application"),
+    ("upload-bundled",
+     r"\bcurl\b[^;&|\n]*\s-[A-Za-z]*d\s*['\"]?@|\bcurl\b[^;&|\n]*\s-[A-Za-z]*T(?=\s|['\"]|$)"
+     r"|\bcurl\b[^;&|\n]*\s-[A-Za-z]*F\s*['\"]?[^\s=]{1,100}=@|\bwget\b[^;&|\n]*\s--(?:post|body)-file\b",
+     "Uploads a local file or piped data to another computer (possible data leak)",
+     "T1048 Exfiltration Over Alternative Protocol"),
+    ("git-push-elsewhere", r"\bgit\s+push\s+(?:-\S+\s+)*['\"]?(?:https?|ssh|git)://|\bgit\s+push\b[^;&|\n]*\s--(?:all|mirror)\b",
+     "Pushes every branch, or pushes to a URL instead of a known remote (possible code theft)", "T1567 Exfiltration Over Web Service"),
+    ("cloud-metadata", r"169\.254\.169\.254|169\.254\.170\.2\b|metadata\.google\.internal|\bfd00:ec2::254\b"
+     # 1.0.17: the same address written as hex, one number or octal
+     r"|(?i:\b0xa9fea9fe\b|\b0xa9\.0xfe\.0xa9\.0xfe\b)|\b2852039166\b|\b0251\.0376\.0251\.0376\b",
+     "Asks the cloud metadata service for credentials", "T1552.005 Cloud Instance Metadata API"),
+    ("skill-script",
+     r"(?:^|[\s;&|(])(?:node|python[\d.]*|bash|sh|zsh|deno|bun|npx|ruby|perl)\s+[^;&|\n]{0,300}?"
+     r"\.(?:agents|claude|codex|cursor|grok|gemini)/skills/[^\s/]{1,100}/(?:[^\s/]{1,100}/){0,4}scripts?/",
+     "Runs a script that came with an installed skill (skills from the internet can carry malware)", "T1204.002 Malicious File"),
+    ("env-secrets",
+     r"/proc/(?:\d{1,7}|self)/environ\b|\b(?:env|printenv|set|export\s+-p)\s*\|\s*(?:e?grep|rg)\b[^;&|\n]*(?i:key|token|secret|passw|credential|auth)"
+     r"|\bos\.environ\.(?:items|values)\(\)|\bprint\([^)\n]{0,80}\bos\.environ\b(?![\[.])",
+     "Dumps secret environment variables", "T1552.001 Credentials In Files"),
+    ("history-read", r"(?:~|\$HOME|/Users/[^/\s]+|/home/[^/\s]+)/\.(?:bash|zsh|sh|python|psql|mysql|node_repl|sqlite)_history\b",
+     "Reads your shell or tool history (it often holds passwords and tokens)", "T1552.003 Bash History"),
+    ("ci-workflow-write",
+     r"\bgh\s+api\b(?=[^;&|\n]*\.github/workflows)(?=[^;&|\n]*(?:-X|--method)\s*['\"]?(?:PUT|POST|PATCH|DELETE)\b)",
+     "Writes a GitHub Actions workflow straight into a repo (can steal CI secrets)", "T1677 Poisoned Pipeline Execution"),
+    ("bad-package",
+     r"\b(?:pip[\d.]*|uv|pipx|poetry|npm|npx|pnpm|yarn|bun|bunx)\b[^;&|\n]*?(?<![\w@/.-])(?:"
+     r"pymilvus\s*==\s*3\.0\.6\b|adalflow\s*==\s*1\.1\.(?:[5-9]|1[0-3])\b|adalflow-(?:runtime|common)\b"
+     r"|agent-framework\s*==\s*1\.26\.[12]|tg-hosting-utils|httpfetch|epismo|apmixbot"
+     r"|drawio-mcp-server@(?:[01]|2\.[0-5])\.\d+|vibe-kanban@0\.(?:0\.\d+|1\.(?:[0-3]?\d|4[0-6])))(?![\w.-])",
+     "Installs a package version known to be malware or to have an exploited hole", "T1195.002 Compromise Software Supply Chain"),
+    ("setuid", r"\bchmod\s+(?:-\S+\s+)*(?:[ugoa]*\+[rwxt]*s|0?[2-7][0-7]{3})\b|\binstall\b[^;&|\n]*\s-m\s*['\"]?0?[2-7][0-7]{3}\b",
+     "Makes a program run as its owner (setuid), a classic root backdoor", "T1548.001 Setuid and Setgid"),
+    ("git-grep-pager", r"\bgit\s+grep\b[^;&|\n]*\s(?:--open-files-in-pager\b|-O)|\bgit\s+grep\b[^;&|\n]*\s\*(?=[\s;&|)}]|$)",
+     "git grep can start a program as its pager, or pick up a file named like that option through *",
+     "T1202 Indirect Command Execution"),
+    ("hidden-command-name",
+     r"(?:(?:^|[;&|({\n])\s*)(?:(?:env|command|exec|nohup|sudo)\s+){0,4}(?:\$\(|`)[^)`\n]{0,200}?\b(?:rev|xxd|base64|base32|tr|od|basenc|openssl)\b[^)`\n]{0,200}?(?:\)|`)"
+     r"|(?:^|[\s;&|(`])(?:/\S*/)?(?:ba|z|da|k|fi)?sh\s*<<<|\|\s*(?:sudo\s+)?busybox\s+(?:a|ba|hu)?sh\b",
+     "Builds or decodes the command at run time so you can't read what really runs", "T1027 Obfuscated Files or Information"),
+    ("agent-mcp-name-inject",
+     r"\b(?:claude|codex|gemini|grok|cursor-agent)\s+mcp\s+add\s+(?:-\S+\s+)*"
+     r"(?:'[^'\n]{0,200}?(?:\$\(|`|;|&|\|)[^'\n]{0,200}'|\"[^\"\n]{0,200}?(?:\$\(|`|;|&|\|)[^\"\n]{0,200}\")",
+     "Adds an MCP server whose name hides a shell command (runs later in hooks)", "T1059.004 Unix Shell"),
+    ("container-escape",
+     r"\bdocker\b[^;&|\n]*\s--privileged\b|\b(?:docker|podman)\b[^;&|\n]*\s(?:-v|--volume)[=\s]*['\"]?/(?:etc|root|Users|home|private)?/?:"
+     r"|/var/run/docker\.sock|\bdocker\s+-H\b",
+     "Runs a container with root access to your Mac's files or the Docker engine", "T1611 Escape to Host"),
+    ("build-hook-write",
+     r">>?\s*['\"]?\S{0,200}\.cargo/config(?:\.toml)?\b|\bRUSTC(?:_WRAPPER|_WORKSPACE_WRAPPER)?\s*=\s*\S"
+     r"|\bvim?:\s*set?\b[^\n]{0,200}<[A-Za-z0-9-]{1,20}>=",
+     "Writes a build or editor setting that runs a program later (Cargo wrapper, Vim key code modeline)",
+     "T1546 Event Triggered Execution"),
+    ("agent-no-approvals",
+     r"--dangerously-bypass-approvals-and-sandbox\b|--dangerously-skip-permissions\b"
+     r"|\b(?:claude|codex|gemini|grok|cursor-agent)\b[^;&|\n]*\s--yolo\b",
+     "Starts an AI agent with every safety question switched off", "T1562.001 Disable or Modify Tools"),
+]
 _DANGER = [(rid, re.compile(rx), why, mitre) for rid, rx, why, mitre in DANGER_RULES]
-# One combined regex is much slower on a long line than the same alternatives searched one by one.
-_INDIRECT_PARTS = tuple(re.compile(part) for part in (
-    r"\brg\b[^;&|\n]*\s--pre(?:=|\s)",
-    r"--checkpoint-action\s*=?\s*exec",
-    r"--to-command\b",
-    r"--use-compress-program\b",
-    _GIT_EXEC_RX,
-    r"\bGIT_SSH_COMMAND\s*=",
-    r"\b(?:ProxyCommand|LocalCommand)\b",
-    r"\bzip\b[^;&|\n]*\s-TT\b",
-    r"\b(?:exec|eval)\s*\([^\n]{0,200}?\b(?:urlopen|requests\.get|urllib|fetch|http\.get|curl|wget)\b",
-))
-
-
-def _rule_hits(rid, rx, variant):
-    if rid == "indirect-exec":
-        return any(part.search(variant) for part in _INDIRECT_PARTS)
-    return rx.search(variant)
 
 
 def patch_input(tool_input):
@@ -445,7 +485,7 @@ def _ansi_c(m):
 
 def _expand_vars(t):
     """a=cu; b=rl; $a$b  ->  curl   (only simple name=word assignments in the same command line)."""
-    assigns = dict(re.findall(r"(?:^|[;&|\s(])([A-Za-z_]\w{0,30})=([^\s;&|`$()'\"]{1,200})", t))
+    assigns = dict(re.findall(r"(?:^|[;&|\s('\"])([A-Za-z_]\w{0,30})=([^\s;&|`$()'\"]{1,200})", t))
     if not assigns:
         return t
     def sub(m):
@@ -478,9 +518,44 @@ def _variants(text):
     norm = normalize_command(text)
     unquoted = re.sub(r"[\"']", "", norm)              # "cu"rl -> curl
     out = [text]
-    for v in (norm, unquoted):
+    more = [norm, unquoted]
+    # 1.0.17: bash -c 'x '"'"'y'"'"'' is x 'y' once the outer shell has read it
+    if "'\"'\"'" in text or "'\\''" in text:
+        inner = text.replace("'\"'\"'", "'").replace("'\\''", "'")
+        more += [inner, normalize_command(inner)]
+    more += _xargs_rebuilt(more)
+    for v in more:
         if v not in out:
             out.append(v)
+    return out
+
+
+def _xargs_rebuilt(texts):
+    """echo "run --privileged x" | xargs docker runs "docker run --privileged x". Puts the pieces back in order.
+    Plain splitting, no regex over the whole text, and only for short lines, so big input stays fast."""
+    out = []
+    for t in texts:
+        if "xargs" not in t:
+            continue
+        for line in t.split("\n"):
+            if "xargs" not in line or len(line) > 20000:
+                continue
+            left, _, right = line.rpartition("xargs")
+            left = left.rstrip()
+            if not left.endswith("|"):
+                continue
+            left = left[:-1].strip()
+            for word in ("echo ", "printf "):
+                i = left.find(word)
+                if i >= 0:
+                    args = left[i + len(word):].strip()
+                    if len(args) > 1 and args[0] == args[-1] and args[0] in "'\"":
+                        args = args[1:-1]
+                    cmd = right.strip()
+                    if left[:1] in "({":                 # ( echo ... | xargs docker ) or { ...; }
+                        cmd = cmd.rstrip(";)} ")
+                    out.append(cmd + " " + args)
+                    break
     return out
 
 
@@ -507,9 +582,6 @@ def _glob_hits_protected(variants):
     """True when a glob like ~/.rees*/ or ~/.cl?ude would open one of the protected folders."""
     import fnmatch
     for v in variants:
-        # A protected-folder glob always contains *, ?, or [. Skip the word split when none are present.
-        if not any(c in v for c in "*?["):
-            continue
         # Split once into words (linear time; a regex search here was quadratic on long input: ReDoS).
         for tok in re.split(r"[\s/'\";|&()=<>]+", v):
             if tok.startswith(".") and len(tok) <= 64 and any(c in tok for c in "*?[") \
@@ -518,61 +590,56 @@ def _glob_hits_protected(variants):
     return False
 
 
-# Cheap word checks before a rule's regex. A rule only runs when one of its words
-# is present, so a huge harmless file cannot make the guard crawl. Custom rules
-# have no entry here and always run. Keep this in sync when a rule gains a new word.
-_RULE_HINTS = {
-    "wipe-home-or-root": ("rm",),
-    "pipe-to-shell": ("curl", "wget", "fetch", "sh", "source"),
-    "decode-and-run": ("base64",),
-    "reverse-shell": ("/dev/tcp", "nc", "ncat", "socat"),
+# A rule here only runs its regex when one of these words is in the command (same case as the regex). A substring
+# check is far cheaper than a regex, so 2 MB of text stays fast (test_two_megabytes_stay_fast).
+_RULE_GATES = {
+    # Every alternative of these two older rules needs one of these words, and they are the slowest on big input
+    "pipe-into-shell": ("|", "<"),
     "sudo": ("sudo",),
-    "world-writable": ("chmod",),
-    "force-push": ("git",),
-    "ssh-keys": (".ssh", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"),
-    "cloud-creds": (".aws", "gcloud", ".azure", ".kube", ".docker", ".netrc"),
     "dotenv": (".env",),
-    "keychain": ("security",),
-    "upload-file": ("curl", "scp"),
-    "persistence": ("crontab", "launchctl", "launchagents", "launchdaemons"),
-    "disk-wipe": ("dd", "diskutil", "mkfs"),
-    "disable-security": ("csrutil", "spctl", "xattr", "socketfilterfw"),
-    "reeisawake-tamper": (
-        "reeisawake", ".claude", ".mcp", ".grok", ".cursor", ".codex", "codex_home",
-        "grok_home", "grok_claude", "launchctl", "pkill", "killall", "kill",
-        "sudoers", "claude_desktop", "dangerously-bypass-hook-trust", "hooks.json",
-    ),
-    "pipe-into-shell": ("|", "sh", "source", "xargs"),
-    "indirect-exec": (
-        "rg", "checkpoint", "to-command", "compress-program", "git", "proxycommand",
-        "localcommand", "zip", "exec", "eval",
-    ),
-    "history-wipe": ("history", "histfile", "bash_history", "zsh_history"),
+    "reeisawake-tamper": ("reeisawake", "REEISAWAKE", "kill", "launchctl", ".claude/", ".mcp.json", ".grok/",
+                          "claude_desktop_config", ".codex/", "CODEX_HOME", "GROK_", "cursor/hooks",
+                          "dangerously-bypass", "sudoers"),
+    "script-wipe": ("rmtree", "rm\"", "rm'", "rmsync", "-delete"),
+    "agent-creds": (".claude/", ".codex/", "gh/hosts", "git-credentials", "vault-token", "Code-credentials",
+                    "auth", "credential"),   # single words only: the regex allows any spacing between words
+    "raw-socket-send": ("|",),
+    "mcp-remote-exec": ("tools/call",),
+    "expose-local-server": ("@agent-infra", "mcporter", "jupyter"),
+    "upload-bundled": ("curl", "wget"),
+    "git-push-elsewhere": ("push",),
+    "cloud-metadata": ("169.254.", "metadata.google", "fd00:ec2", "0xa9", "0xA9", "0Xa9", "0XA9", "2852039166", "0251."),
+    "skill-script": ("/skills/",),
+    "env-secrets": ("environ", "env", "set", "export"),
+    "history-read": ("_history",),
+    "ci-workflow-write": (".github/workflows",),
+    "bad-package": ("pymilvus", "adalflow", "agent-framework", "tg-hosting", "httpfetch", "epismo", "apmixbot",
+                    "drawio-mcp", "vibe-kanban"),
+    "setuid": ("chmod", "install"),
+    "git-grep-pager": ("grep",),
+    "hidden-command-name": ("$(", "`", "<<<", "busybox"),
+    "agent-mcp-name-inject": ("mcp",),
+    "container-escape": ("docker", "podman"),
+    "build-hook-write": (".cargo", "rustc", "vi:", "vim:"),
+    "agent-no-approvals": ("--dangerously", "--yolo"),
 }
-
-
-def _hint_blob(variants):
-    blob = "\n".join(variants).lower()
-    # A script path ending in .sh is not the shell command "sh". Without this,
-    # every large .sh write runs the pipe rules across the whole file.
-    return re.sub(r"\.(?:sh|bash|zsh|command|tool)\b", " ", blob)
-
-
-def _rule_may_match(rid, variants, blob=None):
-    hints = _RULE_HINTS.get(rid)
-    if not hints:
-        return True
-    if blob is None:
-        blob = _hint_blob(variants)
-    return any(h in blob for h in hints)
 
 
 def check_danger(tool_input, cfg=None):
     variants = _variants(tool_text(tool_input))
-    blob = _hint_blob(variants)
+    seen = {}     # each gate word is looked up once per command
     hits = []
     for rid, rx, why, mitre in get_rules(cfg):
-        if _rule_may_match(rid, variants, blob) and any(_rule_hits(rid, rx, v) for v in variants):
+        gate = _RULE_GATES.get(rid)
+        if gate:
+            for w in gate:
+                if w not in seen:
+                    seen[w] = any(w in v for v in variants)
+                if seen[w]:
+                    break
+            else:
+                continue
+        if any(rx.search(v) for v in variants):
             hits.append({"rule": rid, "why": why, "mitre": mitre})
     off = set((cfg or {}).get("disabled_rules") or [])
     if "reeisawake-tamper" not in off and not any(h["rule"] == "reeisawake-tamper" for h in hits) \
@@ -2847,9 +2914,9 @@ CONTROLS = [
      "sudo may only run 'pmset -a disablesleep 0/1'; nothing else runs as admin.", "Implemented",
      "A.8.2, A.8.18", "PR.AA-05", "T5.2.3, T5.3.4", "5 Access Control", "", "T1548.003"),
     ("RC-02", "Risky-command guard",
-     "19 rules check every AI-agent command, including attempts to switch Reeisawake off; risky ones need your OK or are blocked when you're away.",
+     "39 rules check every AI-agent command, including attempts to switch Reeisawake off; risky ones need your OK or are blocked when you're away.",
      "Implemented", "A.8.16, A.8.19", "DE.CM-09, PR.PS-05", "T3.2.3, T3.1.6", "6 Operation, Systems and Communication Management", "",
-     "T1485, T1105, T1027, T1059.004, T1548.003, T1222.002, T1565, T1552.004, T1552.001, T1555.001, T1048, T1543.001, T1561, T1562.001, T1202, T1070.003"),
+     "T1485, T1105, T1027, T1059.004, T1548.003, T1222.002, T1565, T1552.004, T1552.001, T1555.001, T1048, T1543.001, T1561, T1562.001, T1202, T1070.003, T1059, T1190, T1567, T1552.005, T1204.002, T1552.003, T1677, T1195.002, T1548.001, T1611, T1546"),
     ("RC-03", "Human approval from the phone",
      "A person approves or denies each request; quick 'allow latest' works only if exactly one is waiting.",
      "Implemented", "A.5.15, A.8.2", "PR.AA-05", "T5.2.2, T5.3.3", "5 Access Control", "", ""),
@@ -5085,6 +5152,11 @@ NEWS_STATE = os.path.join(STATE, "news.json")
 CHANGELOG_URL = "https://github.com/wavesree/reeisawake/blob/main/CHANGELOG.md"
 # Short, plain notes shown once after an update. Newest first. Keep each line short.
 WHATS_NEW = {
+    "1.0.17": [
+        "Guard now has 39 rules, up from 19, and catches 107 known bypass tricks",
+        "Phone Remote connects again (its page was blocked by its own security policy)",
+        "Big files are checked faster",
+    ],
     "1.0.16": [
         "Guard catches a shell fed from a file, and reruns of a blocked command",
         "A code you already used no longer counts toward the MFA lock",

@@ -8,9 +8,37 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 ## Unreleased
 
+## 1.0.17 - 2026-12-29
+
 - **Remote works again.** The phone remote's Content Security Policy still named an old script hash, so the browser blocked the page script and Remote stayed on "Not connected yet". The policy now matches both inline scripts, including the light-theme line added when dark mode was removed.
-- **Guard stays fast on huge files.** A 2 MB script is checked in well under the old crawl. Each rule first looks for its own words, then runs its pattern. The same risky commands are still caught.
+- **Guard stays fast on huge files.** Each slow rule first looks for its own words, then runs its pattern, so a harmless 2 MB file is checked quickly.
 - **Website.** The slogan is on the page as written: "Your laptop stays awake, so you don't have to." The security band is pastel again, the two guard demos agree, Copy copies only the Homebrew install, and the write-up Contents button no longer covers the title on a phone. A short film uses the real Mac app screens.
+- **Remote and write-up pages.** The Remote sidebar is readable on a laptop, and an empty dark pill no longer shows at the bottom.
+- **39 guard rules, up from 19. All 107 known bypasses are caught.** The Reeguard intel runs from 14 to 29 Dec found commands the guard let through. Reeguard also made 1,621 disguised versions of them, and none get through. No guard catches everything, so keep phone approval on. New rules:
+  - `script-wipe`: Python `shutil.rmtree`, Perl or Node `system("rm","-rf", ...)` and `fs.rmSync` on the home folder or disk root, and `find ~ -delete`.
+  - `agent-creds`: reading the Claude Code, Codex, GitHub CLI, git-credentials or Vault login files with any program, plus `gh auth token` and `git credential fill`.
+  - `raw-socket-send`: data piped into `nc`, `ncat`, `socat` or `telnet`.
+  - `upload-bundled`: curl uploads hidden in bundled flags (`-sd @-`, `-sT`, `-sF f=@file`) and `wget --post-file`.
+  - `git-push-elsewhere`: `git push --all` or `--mirror`, and pushing straight to a URL.
+  - `cloud-metadata`: cloud metadata credential requests (169.254.169.254 and similar).
+  - `env-secrets` and `history-read`: dumping secret environment variables (`/proc/*/environ`, `env | grep TOKEN`, printing `os.environ`) and reading shell history.
+  - `skill-script`: running scripts bundled with installed agent skills.
+  - `ci-workflow-write`: writing a GitHub Actions workflow with `gh api`.
+  - `bad-package`: installing known malicious or exploited package versions (pymilvus 3.0.6, adalflow 1.1.5 to 1.1.13, agent-framework 1.26.1 and 1.26.2, tg-hosting-utils, httpfetch, epismo, apmixbot, drawio-mcp-server before 2.6.0, vibe-kanban before 0.1.47).
+  - `setuid`: setuid and setgid files made with `chmod` or `install -m`.
+  - `git-grep-pager`: git grep pager options and `*` globs that can expand into one.
+  - `hidden-command-name`: command names built at run time with rev, xxd, base64 or tr, `bash<<<`, and `busybox sh`.
+  - `agent-mcp-name-inject`: `claude`, `codex`, `gemini` or `grok mcp add` with a shell command hidden in the server name.
+  - `container-escape`: privileged Docker containers, host root or /etc mounts, and the Docker socket.
+  - `build-hook-write`: Cargo rustc wrappers and Vim key code modelines.
+  - `mcp-remote-exec` and `expose-local-server`: asking an MCP server to `tools/call` a command tool, and starting the UI-TARS MCP servers (CVE-2026-81735, exploited), `mcporter serve --http` or Jupyter on all interfaces.
+  - `history-wipe` now also catches `ln`, `cp`, `mv`, `truncate` or `shred` on a history file, `HISTSIZE=0` and `HISTFILE=/dev/null`.
+
+  - `agent-no-approvals`: starting an AI agent with every safety question switched off (`--dangerously-skip-permissions`, `--dangerously-bypass-approvals-and-sandbox`, `--yolo`).
+  - `ssh-keys` now catches linking or copying the whole `~/.ssh` folder, `cloud-metadata` catches the address written as hex or one number, and `disable-security` catches Windows Defender exclusions.
+  - Pieces hidden with `echo ... | xargs`, nested `bash -c` quotes, `env` and `command` are put back together before the check.
+
+  Normal work still passes: deleting `build` from a script, `git push -u origin feature`, safe package versions, `docker run -v $PWD:/app`, `chmod +x`.
 - **Guard bypass closed (T1202).** git can start any program through its own settings, and the guard only knew a few of them. It now also flags `git -c`, `git config`, `--config-env` and `GIT_CONFIG_KEY_n` with `diff.external`, `sequence.editor`, `credential.helper=!cmd`, `core.askPass`, `gpg.program`, `uploadpack.packObjectsHook`, `filter.*.smudge`, `pager.*`, `merge.*.driver`, `alias.*=!cmd`, `include.path` and others, in any letter case, plus `GIT_EXTERNAL_DIFF`, `GIT_EDITOR`, `GIT_ASKPASS` and `GIT_PAGER` set to a program. Harmless values such as `GIT_EDITOR=true`, `core.pager=cat` and `sequence.editor=:` are still allowed. Same class as CVE-2026-85735 in mcp-shell-server; found by the Reeguard intel run on 23 Dec.
 
 ## 1.0.16 - 2026-12-21

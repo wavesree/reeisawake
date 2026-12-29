@@ -62,7 +62,7 @@ Relay self-host steps: [relay/README.md](relay/README.md). Protocol: [docs/relay
 
 ### 🔐 Security features
 
-1. **Risky-command guard.** Each command is checked against 19 rules, and every rule is mapped to a **MITRE ATT&CK** technique, the industry's catalogue of attacker behaviour. What happens next depends on where you are:
+1. **Risky-command guard.** Each command is checked against 39 rules, and every rule is mapped to a **MITRE ATT&CK** technique, the industry's catalogue of attacker behaviour. What happens next depends on where you are:
    - *At your Mac:* Claude Code has to ask you first, even in auto-approve modes.
    - *Away:* you get a red 🚨 alert on your phone. If you don't approve, the command is **blocked**.
 2. **Your own rules.** You can add custom patterns or switch built-in rules off (see [Custom rules](#custom-rules)).

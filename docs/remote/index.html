@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reeisawake Remote</title>
-<meta name="description" content="Phone remote for Reeisawake 1.0.16: live Mac status, controls, approvals and reopen through the free relay by default. Telegram fallback. Free ntfy.sh is status only. Works with Claude, Codex, Grok and Muse. Pastel light and dark design, works as a home-screen app.">
+<meta name="description" content="Phone remote for Reeisawake 1.0.17: live Mac status, controls, approvals and reopen through the free relay by default. Telegram fallback. Free ntfy.sh is status only. Works with Claude, Codex, Grok and Muse. Pastel light and dark design, works as a home-screen app.">
 <meta name="theme-color" content="#ffdce8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Reeisawake">
@@ -63,7 +63,7 @@ header h1{font-size:22px;flex:1}
   <h1>Reeisawake Remote</h1>
   <button class="icon-btn" id="setupBtn" aria-label="Settings"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg></button>
 </header>
-<section class="hero" aria-label="About this remote"><h2>Your Mac, in your pocket <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></h2><p>Your Mac, live in your pocket. Scan <b>Pair phone</b> and this page pairs through the free relay: status, controls, approvals and reopen work here. Telegram is the fallback.</p><div class="chips"><span class="chip">Claude</span><span class="chip">Codex</span><span class="chip">Grok</span><span class="chip">Muse</span><span class="chip">Version 1.0.16</span><span class="chip">Free relay live</span></div>
+<section class="hero" aria-label="About this remote"><h2>Your Mac, in your pocket <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></h2><p>Your Mac, live in your pocket. Scan <b>Pair phone</b> and this page pairs through the free relay: status, controls, approvals and reopen work here. Telegram is the fallback.</p><div class="chips"><span class="chip">Claude</span><span class="chip">Codex</span><span class="chip">Grok</span><span class="chip">Muse</span><span class="chip">Version 1.0.17</span><span class="chip">Free relay live</span></div>
 <nav class="links" aria-label="Reeisawake links"><a href="../">Website <span>home</span></a><a href="../guide/">Guide <span>setup steps</span></a><a href="https://github.com/wavesree/reeisawake">GitHub <span>source</span></a><a href="https://t.me/ReeAwakeBot">Telegram <span>open bot</span></a></nav></section>
 
 <style>
@@ -88,7 +88,7 @@ header h1{font-size:22px;flex:1}
   <div class="face"><div class="emo" id="emo">…</div><div><b id="headline">Not connected yet</b><span id="sub">Tap <svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg> to link your Mac.</span></div></div>
   <div><div class="bar"><i id="battBar"></i></div><div class="small" id="battText">Battery –</div></div>
   <div class="ready" id="ready" hidden></div>
-  <div class="facts" id="facts"><div><span>Mac</span><b>waiting</b></div><div><span>Battery</span><b>-</b></div><div><span>Lid</span><b>-</b></div><div><span>Agent apps</span><b>-</b></div><div><span>Away mode</span><b>-</b></div><div><span>Version</span><b>1.0.16</b></div></div>
+  <div class="facts" id="facts"><div><span>Mac</span><b>waiting</b></div><div><span>Battery</span><b>-</b></div><div><span>Lid</span><b>-</b></div><div><span>Agent apps</span><b>-</b></div><div><span>Away mode</span><b>-</b></div><div><span>Version</span><b>1.0.17</b></div></div>
   <div class="pending" id="pending"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5v-1a1.5 1.5 0 0 1 3 0V11m0-6a1.5 1.5 0 0 1 3 0v7m0-4a1.5 1.5 0 0 1 3 0v5a7 7 0 0 1-7 7h-1c-3 0-4.5-1.2-6-4l-1.8-3.6A1.6 1.6 0 0 1 7 9.6L8 11"/></svg> An agent is waiting for your answer</b><small>Claude, Codex, Grok or Muse. Answer here if paired, or in Telegram @ReeAwakeBot as fallback.</small>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="b mint" data-cmd="/allow"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg> Allow</button><button class="b pink" data-cmd="/deny"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg> Deny</button></div></div>
   <div class="small" id="queue" role="status"></div><div class="small" id="updated">Waiting for your Mac. Facts below fill in when it answers.</div>
@@ -124,7 +124,7 @@ box-shadow:0 6px 0 rgba(43,33,56,.12);transition:transform .08s}
   <button class="b plain" data-cmd="/back"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg> Back<small>stop away mode</small></button>
   <button class="b pink wide" id="panicBtn" data-cmd="/panic"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16v-4a6 6 0 0 1 12 0v4"/><path d="M4 16h16v3H4z"/><path d="M12 2.5v2M4.5 5l1.4 1.4M19.5 5L18.1 6.4"/></svg> Panic<small>deny everything, lock and sleep. Turn off only at the Mac.</small></button>
 </div></section>
-<section class="group" id="reopen" aria-label="Reopen agent app"><h2>Reopen agent app</h2><p class="small" id="reopenNote">Live in 1.0.16. Pair with Pair phone, keep the computer awake and online, then tap an app. Only these four known apps can open, never a random app, file, link or command. Telegram fallback: <code>/open claude</code> (or codex, grok, muse).</p><div class="grid">
+<section class="group" id="reopen" aria-label="Reopen agent app"><h2>Reopen agent app</h2><p class="small" id="reopenNote">Live in 1.0.17. Pair with Pair phone, keep the computer awake and online, then tap an app. Only these four known apps can open, never a random app, file, link or command. Telegram fallback: <code>/open claude</code> (or codex, grok, muse).</p><div class="grid">
   <button class="b mint" data-agent="claude" disabled>Open Claude<small>desktop app</small></button>
   <button class="b blue" data-agent="codex" disabled>Open Codex<small>in ChatGPT</small></button>
   <button class="b butter" data-agent="grok" disabled>Open Grok<small>Grok Build app</small></button>
@@ -146,9 +146,9 @@ box-shadow:0 6px 0 rgba(43,33,56,.12);transition:transform .08s}
 #recent li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding-bottom:5px}
 #recent time{color:var(--mute);white-space:nowrap}
 </style>
-<section class="card" id="commands"><h2>All commands</h2><p class="small">The buttons above work here after Pair phone pairing. These Telegram commands in <a href="https://t.me/ReeAwakeBot">@ReeAwakeBot</a> stay as fallback.</p><table class="cmds"><tr><td><code>/ready</code></td><td>Can my agents reach the Mac?</td></tr><tr><td><code>/panic</code></td><td>Emergency: deny all, lock, sleep</td></tr><tr><td><code>/score</code></td><td>Mac security score</td></tr><tr><td><code>/story</code></td><td>This week as a short story</td></tr><tr><td><code>/stay</code></td><td>Keep awake, lid closed too. Add hours: /stay 2</td></tr><tr><td><code>/stopstay</code></td><td>Stop staying awake</td></tr><tr><td><code>/sleep</code></td><td>Sleep the Mac now</td></tr><tr><td><code>/status</code></td><td>What is running</td></tr><tr><td><code>/lock</code></td><td>Lock the screen now</td></tr><tr><td><code>/screen on|off</code></td><td>Keep screen on or let it turn off</td></tr><tr><td><code>/schedule</code></td><td>Show schedules</td></tr><tr><td><code>/allow</code></td><td>Approve latest request</td></tr><tr><td><code>/deny</code></td><td>Deny latest request</td></tr><tr><td><code>/pause</code></td><td>Let the Mac sleep normally</td></tr><tr><td><code>/resume</code></td><td>Undo pause</td></tr><tr><td><code>/away</code></td><td>Approvals to phone even with lid open</td></tr><tr><td><code>/back</code></td><td>Stop away mode</td></tr><tr><td><code>/report</code></td><td>Today summary</td></tr><tr><td><code>/audit</code></td><td>Check audit log</td></tr><tr><td><code>/open claude|codex|grok|muse</code></td><td>Reopen that agent app (1.0.16)</td></tr></table></section>
+<section class="card" id="commands"><h2>All commands</h2><p class="small">The buttons above work here after Pair phone pairing. These Telegram commands in <a href="https://t.me/ReeAwakeBot">@ReeAwakeBot</a> stay as fallback.</p><table class="cmds"><tr><td><code>/ready</code></td><td>Can my agents reach the Mac?</td></tr><tr><td><code>/panic</code></td><td>Emergency: deny all, lock, sleep</td></tr><tr><td><code>/score</code></td><td>Mac security score</td></tr><tr><td><code>/story</code></td><td>This week as a short story</td></tr><tr><td><code>/stay</code></td><td>Keep awake, lid closed too. Add hours: /stay 2</td></tr><tr><td><code>/stopstay</code></td><td>Stop staying awake</td></tr><tr><td><code>/sleep</code></td><td>Sleep the Mac now</td></tr><tr><td><code>/status</code></td><td>What is running</td></tr><tr><td><code>/lock</code></td><td>Lock the screen now</td></tr><tr><td><code>/screen on|off</code></td><td>Keep screen on or let it turn off</td></tr><tr><td><code>/schedule</code></td><td>Show schedules</td></tr><tr><td><code>/allow</code></td><td>Approve latest request</td></tr><tr><td><code>/deny</code></td><td>Deny latest request</td></tr><tr><td><code>/pause</code></td><td>Let the Mac sleep normally</td></tr><tr><td><code>/resume</code></td><td>Undo pause</td></tr><tr><td><code>/away</code></td><td>Approvals to phone even with lid open</td></tr><tr><td><code>/back</code></td><td>Stop away mode</td></tr><tr><td><code>/report</code></td><td>Today summary</td></tr><tr><td><code>/audit</code></td><td>Check audit log</td></tr><tr><td><code>/open claude|codex|grok|muse</code></td><td>Reopen that agent app (1.0.17)</td></tr></table></section>
 <section class="card" id="plannedRelay"><h2>Relay: live and free</h2><ul class="steps small">
-<li><b>Default:</b> Pair phone pairs Remote through the free relay in 1.0.16.</li>
+<li><b>Default:</b> Pair phone pairs Remote through the free relay in 1.0.17.</li>
 <li><b>Sealed and signed:</b> the relay passes letters on. It cannot read or fake them.</li>
 <li><b>Your choice:</b> your own relay wins. Sovereign mode blocks the default relay.</li>
 <li><b>Fallback:</b> Telegram. Free ntfy.sh is status only.</li>
@@ -180,7 +180,7 @@ input{min-height:46px;border-radius:12px;border:2px solid var(--line);padding:0 
 
 <div id="toast" role="status"></div>
 
-<footer class="small"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> Reeisawake 1.0.16 · <a href="../">Website</a> · <a href="../guide/">Guide</a> · <a href="https://github.com/wavesree/reeisawake">GitHub</a> · <a href="https://t.me/ReeAwakeBot">Telegram</a><br>Free and open source by Reema A A Awad.</footer>
+<footer class="small"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg> Reeisawake 1.0.17 · <a href="../">Website</a> · <a href="../guide/">Guide</a> · <a href="https://github.com/wavesree/reeisawake">GitHub</a> · <a href="https://t.me/ReeAwakeBot">Telegram</a><br>Free and open source by Reema A A Awad.</footer>
 </main>
 <script type="module">
 import { RelayConnection, b64uDec } from "./relay-client.js";
@@ -522,7 +522,7 @@ main>*:nth-child(6){animation-delay:.25s}main>*:nth-child(n+7){animation-delay:.
  <span class="adv-eyes" aria-hidden="true"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17" cy="12" rx="4.6" ry="6.4" fill="#fff" stroke="currentColor" stroke-width="1.7"/><circle cx="8.2" cy="13.4" r="2.1" fill="#2b2138"/><circle cx="18.2" cy="13.4" r="2.1" fill="#2b2138"/></svg></span>
  <b class="brand">Reeisawake</b>
  <span class="slogan">Your laptop stays awake so you don’t have to.</span>
- <span class="ver">v1.0.16 · Remote</span>
+ <span class="ver">v1.0.17 · Remote</span>
  <h2>Contents</h2>
  <a href="../">Home</a>
  <a href="../guide/">Guide</a>
@@ -749,5 +749,18 @@ summary::after{background:linear-gradient(135deg,#ffdce8,#ffb3cd)!important;colo
 .vplay b{background:var(--pink);color:var(--ink)}
 .vplay .ic-svg{color:var(--ink)}
 .mbbar{background:linear-gradient(92deg,#ffdce8,#ffb3cd);color:var(--ink)}
-</style></body>
+</style><style id="fix-1017">
+/* the light sidebar needs dark text (it kept the old plum sidebar's pale text) */
+.adv-rail{color:var(--ink)!important;border-right:2px solid var(--line)}
+.adv-rail a,.adv-rail b,.adv-rail strong,.adv-rail span,.adv-rail p,.adv-rail small{color:var(--ink)!important}
+.adv-rail .brand b,.adv-rail b{-webkit-text-fill-color:currentColor;background:none}
+.adv-rail h2,.adv-rail .lab,.adv-rail .cap{color:#b0446f!important;-webkit-text-fill-color:currentColor}
+.adv-rail .ver{background:var(--pink)!important;color:var(--ink)!important}
+.adv-rail a:hover{background:var(--butter)!important}
+.adv-rail div,.adv-rail footer{color:#5e5470!important}
+nav.links{background:none!important}
+/* no empty pill while there is no message */
+#toast{visibility:hidden;transition:transform .25s,visibility 0s .25s}#toast.on{visibility:visible;transition:transform .25s}
+</style>
+</body>
 </html>
