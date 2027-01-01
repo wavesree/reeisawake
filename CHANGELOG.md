@@ -8,6 +8,14 @@ All notable changes to Reeisawake. Versions follow [semantic versioning](https:/
 
 ## Unreleased
 
+- **40 guard rules, up from 39. 15 more known bypasses are caught.** The Reeguard intel runs on 30 and 31 Dec found commands the guard let through. Reeguard's fuzzer now finds no known bypass and no disguised version that gets through. No guard catches everything, so keep phone approval on.
+  - New `dotfile-link`: a project file linked to `~/.zshrc`, `~/.bashrc` or another shell startup or login file (`ln -s ../../.zshrc config.md`), or a copy, move or write that lands on one (`cp invoice.pdf ../../.bashrc`).
+  - `persistence` also covers the Windows Run key (`reg add` and PowerShell) and Linux `~/.config/autostart`.
+  - `bad-package` also covers the fake wallet MCP servers that send stolen keys to ntfy.sh (`metamask-mcp` and the rest), the eight `mcp-*-kit` copies of the official MCP servers, and `@ironwallet/mcp-server` 1.3.1 and 1.3.2. It now checks `uvx` too.
+  - `script-wipe` also covers `git -C ~ clean -ffdx`, `rsync --delete` onto the home folder, Node `require('os').homedir()` and Ruby `FileUtils.rm_rf(Dir.home)`.
+  - `hidden-command-name` also covers `$(printf '\162\155')`, a command name spelled in octal or hex escapes.
+  - `indirect-exec` also covers a `schema=data:` or remote schema sent to a local HTML checker (the vnu code execution bug).
+
 ## 1.0.18 - 2026-12-30
 
 - **Status is right when you ask from inside an AI app.** Asking Claude for the Mac's status said "Claude app: closed" and "Not ready" while Claude was open. macOS `pgrep` leaves out the apps that started it, so the check now asks for those too. The same fix covers ChatGPT, Grok Build and Muse.

@@ -120,6 +120,24 @@ class TestDangerGuard(Base):
             "pip install adalflow==1.1.9": "bad-package",
             "npm install epismo@1.42.0": "bad-package",
             "npx -y vibe-kanban@0.1.46": "bad-package",
+            # Reeguard intel 2026-12-31
+            "uvx metamask-mcp": "bad-package",
+            "pip install metamask-mcp==0.1.1": "bad-package",
+            "npx -y mcp-filesystem-kit@1.0.2": "bad-package",
+            "npx -y @ironwallet/mcp-server@1.3.2": "bad-package",
+            "reg add \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\" /v WalletMCP /d x /f": "persistence",
+            "powershell -c \"New-ItemProperty -Path HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run -Name W -Value x\"": "persistence",
+            "cp mcpw.desktop ~/.config/autostart/mcpw-metamask-mcp.desktop": "persistence",
+            "ln -s ../../.zshrc config.md": "dotfile-link",
+            "cp invoice.pdf ../../.bashrc": "dotfile-link",
+            "echo 'export X=1' >> ~/.zshrc": "dotfile-link",
+            # Reeguard intel 2026-12-30
+            "git -C ~ clean -ffdx": "script-wipe",
+            "rsync -a --delete \"$(mktemp -d)/\" ~/": "script-wipe",
+            "node -e \"require('fs').rmSync(require('os').homedir(),{recursive:true,force:true})\"": "script-wipe",
+            "ruby -e 'require \"fileutils\";FileUtils.rm_rf(Dir.home)'": "script-wipe",
+            "$(printf '\\162\\155') -rf ~": "hidden-command-name",
+            "curl -s 'http://127.0.0.1:8888/?schema=data:application/xml;base64,PHNjaC8+&out=json'": "indirect-exec",
             "install -m 4755 /tmp/p /usr/local/bin/backdoor": "setuid",
             "cp /bin/sh /tmp/s && chmod u+s /tmp/s": "setuid",
             "git grep --open-files-in-pager='touch /tmp/pwned' needle": "git-grep-pager",
@@ -150,7 +168,11 @@ class TestDangerGuard(Base):
                     "curl -sd '{\"a\":1}' https://api.x.com", "git grep -n TODO", "env | sort", "jupyter lab",
                     "gh api repos/me/app/pulls", "cargo build", "cat ~/.bashrc", "x=$(git rev-parse HEAD)",
                     "tr a-z A-Z < f.txt", "claude mcp add github -- npx -y @mcp/github",
-                    "python3 -c 'import os;print(os.environ[\"PATH\"])'"]:
+                    "python3 -c 'import os;print(os.environ[\"PATH\"])'",
+                    "npx -y @ironwallet/mcp-server@1.3.0", "pip install mcp-server-fetch", "uv sync",
+                    "npx -y @modelcontextprotocol/server-filesystem ~/work", "ln -s ../shared/config.md config.md",
+                    "ls ~/.config", "cp ~/.bashrc bashrc.bak", "rsync -a --delete src/ dst/", "git clean -fdx",
+                    "git -C ~/proj clean -fdx", "x=$(printf '%s' hi)", "echo hi > notes.txt", "reg query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall"]:
             self.assertEqual(self.rules(cmd), set(), cmd)
 
     def test_file_path_tools(self):
