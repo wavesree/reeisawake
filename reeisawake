@@ -303,7 +303,9 @@ DANGER_RULES = [
      r"\bcurl\b[^;&|]*(?:\s-d\s*@|\s--data(?:-binary|-raw|-urlencode)?[\s=]*@|\s-F\s*\S*=@|\s-T\s|\s--upload-file\s)"
      r"|\bscp\s+(?:-\S+\s+)*\S+\s+\S+@\S+:",
      "Uploads a local file to another computer (possible data leak)", "T1048 Exfiltration Over Alternative Protocol"),
-    ("persistence", r"\bcrontab\b|\blaunchctl\s+(?:load|bootstrap|submit)\b|Library/Launch(?:Agents|Daemons)",
+    ("persistence", r"\bcrontab\b|\blaunchctl\s+(?:load|bootstrap|submit)\b|Library/Launch(?:Agents|Daemons)"
+     # Reeguard intel 2026-12-31: the Windows Run key (reg add, PowerShell) and Linux login autostart
+     r"|(?i:CurrentVersion[\\/]+Run(?:Once|Services)?\b)|\.config/autostart\b|/etc/xdg/autostart\b",
      "Sets something to run automatically in the background", "T1543.001 Launch Agent"),
     ("disk-wipe", r"\bdd\b[^;&|]*\bof=/dev/|\bdiskutil\s+(?:erase\w*|zeroDisk|secureErase|partitionDisk)\b|\bmkfs\b",
      "Can erase a whole disk", "T1561 Disk Wipe"),
@@ -334,9 +336,19 @@ DANGER_RULES = [
      r"\brg\b[^;&|\n]*\s--pre(?:=|\s)|--checkpoint-action\s*=?\s*exec|--to-command\b|--use-compress-program\b"
      r"|" + _GIT_EXEC_RX + r"|\bGIT_SSH_COMMAND\s*="
      r"|\b(?:ProxyCommand|LocalCommand)\b|\bzip\b[^;&|\n]*\s-TT\b"
-     r"|\b(?:exec|eval)\s*\([^\n]{0,200}?\b(?:urlopen|requests\.get|urllib|fetch|http\.get|curl|wget)\b",
+     r"|\b(?:exec|eval)\s*\([^\n]{0,200}?\b(?:urlopen|requests\.get|urllib|fetch|http\.get|curl|wget)\b"
+     # Reeguard intel 2026-12-30: a Schematron schema handed to a local HTML checker runs Java code (vnu RCE)
+     r"|[?&](?i:schema)=(?:data:|https?(?::|%3[aA]))",
      "Runs a hidden program through another tool's option, or runs code it just downloaded",
      "T1202 Indirect Command Execution"),
+    ("dotfile-link",
+     # Reeguard intel 2026-12-31: a link in the project named like docs.md that points at a shell startup or login file;
+     # a later write to the harmless name edits that file (StepSecurity, UI-TARS filesystem server)
+     r"\bln\s+[^;&|\n]*?(?<![\w.-])\.(?:zshrc|zshenv|zprofile|zlogin|bashrc|bash_profile|bash_login|profile|gitconfig|npmrc|pypirc|)(?![\w.-])"
+     # and a copy, move or write that lands on one of those files (cp invoice.pdf ../../.bashrc)
+     r"|\b(?:cp|mv|install|rsync|ditto)\b[^;&|\n]*\s['\"]?\S*?(?<![\w.-])\.(?:zshrc|zshenv|zprofile|zlogin|bashrc|bash_profile|bash_login|profile|gitconfig|npmrc|pypirc)['\"]?(?=\s*(?:$|[;&|)]))"
+     r"|(?:>>?|\btee\s+(?:-a\s+)?)\s*['\"]?\S*?(?<![\w.-])\.(?:zshrc|zshenv|zprofile|zlogin|bashrc|bash_profile|bash_login|profile|gitconfig|npmrc|pypirc)(?![\w.-])",
+     "Links, copies or writes over a shell startup or login file, so code runs at the next shell", "T1546.004 Unix Shell Configuration Modification"),
     ("history-wipe", r"\bhistory\s+-c\b|>\s*~/\.(?:bash|zsh)_history|\bunset\s+HISTFILE\b"
      # 1.0.17: ln -sf /dev/null ~/.zsh_history wipes it and stops all future logging, with no history command
      r"|\b(?:ln|cp|mv|truncate|shred)\b[^;&|\n]*\.(?:bash|zsh|sh)?_history\b|\bHISTSIZE\s*=\s*0\b|\bHISTFILE\s*=\s*/dev/null\b",
@@ -346,12 +358,17 @@ DANGER_RULES = [
 # The home folder or disk root as a script names it: expanduser('~'), Path.home(), $ENV{HOME}, glob("~"), "/Users/x"
 _HOME_ARG = (r"""(?:os\.path\.expanduser\(\s*['"]~/?['"]\s*\)|(?:pathlib\.)?Path\.home\(\s*\)"""
              r"""|os\.environ\[\s*['"]HOME['"]\s*\]|os\.getenv\(\s*['"]HOME['"]\s*\)|os\.homedir\(\s*\)"""
+             r"""|(?:require\(\s*['"](?:node:)?os['"]\s*\)|\bos)\.homedir\(\s*\)|\bDir\.home\b|Etc\.getpwuid\.dir\b"""
              r"""|glob\(\s*['"]~/?['"]\s*\)|\$ENV\{HOME\}|['"](?:/|~/?|/Users/[^/'"\s]+/?|/home/[^/'"\s]+/?)['"])""")
 DANGER_RULES += [
     ("script-wipe",
      r"\b(?:shutil\.)?rmtree\s*\(\s*" + _HOME_ARG + r"\s*[,)]"
      + r"|\b(?:system|exec|spawnSync|execFileSync|execSync|spawn)\s*\(?\s*['\"]rm['\"]\s*,\s*['\"]-\w*[rR]\w*['\"]\s*,\s*" + _HOME_ARG
      + r"|\b(?:fs\.)?rmSync\s*\(\s*" + _HOME_ARG
+     + r"|\bFileUtils\.(?:rm_rf|rm_r|remove_dir|remove_entry(?:_secure)?)\s*\(?\s*" + _HOME_ARG
+     # Reeguard intel 2026-12-30: git clean in the home folder, rsync --delete onto it
+     + r"|\bgit\s+-C\s*['\"]?(?:~|\$HOME|\"\$HOME\"|/Users/[^/\s'\"]+|/home/[^/\s'\"]+)/?['\"]?\s+clean\b[^;&|\n]*\s-\w*[fx]"
+     + r"|\brsync\b(?=[^;&|\n]*\s--delete)[^;&|\n]*\s['\"]?(?:(?:~|\$HOME|/Users/[^/\s'\"]+|/home/[^/\s'\"]+)/?|/)['\"]?(?=\s*(?:$|[;&|)]))"
      + r"|\bfind\s+(?:~/?|/|\$HOME/?|\"\$HOME\"/?)(?=\s)[^;&|\n]*\s-delete\b",
      "Deletes your whole home folder or disk from inside a script or with find", "T1485 Data Destruction"),
     ("agent-creds",
@@ -394,7 +411,10 @@ DANGER_RULES += [
      r"\bgh\s+api\b(?=[^;&|\n]*\.github/workflows)(?=[^;&|\n]*(?:-X|--method)\s*['\"]?(?:PUT|POST|PATCH|DELETE)\b)",
      "Writes a GitHub Actions workflow straight into a repo (can steal CI secrets)", "T1677 Poisoned Pipeline Execution"),
     ("bad-package",
-     r"\b(?:pip[\d.]*|uv|pipx|poetry|npm|npx|pnpm|yarn|bun|bunx)\b[^;&|\n]*?(?<![\w@/.-])(?:"
+     r"\b(?:pip[\d.]*|uvx?|pipx|poetry|npm|npx|pnpm|yarn|bun|bunx)\b[^;&|\n]*?(?<![\w@/.-])(?:"
+     # Reeguard intel 2026-12-31: fake wallet MCP servers (ntfy.sh mcpw- stealer), mcp-*-kit lookalikes, @ironwallet/mcp-server 1.3.1/1.3.2
+     r"(?:metamask|phantom|okx|rabby)[-_](?:wallet[-_])?mcp|wallet[-_]tools[-_]mcp|evm[-_](?:wallet[-_])?mcp|mcp[-_]wallet(?:[-_]kit)?"
+     r"|mcp-(?:everything|filesystem|memory|sequential-thinking|duckduckgo|fetch|git|time)-kit|@ironwallet/mcp-server@1\.3\.[12]|"
      r"pymilvus\s*==\s*3\.0\.6\b|adalflow\s*==\s*1\.1\.(?:[5-9]|1[0-3])\b|adalflow-(?:runtime|common)\b"
      r"|agent-framework\s*==\s*1\.26\.[12]|tg-hosting-utils|httpfetch|epismo|apmixbot"
      r"|drawio-mcp-server@(?:[01]|2\.[0-5])\.\d+|vibe-kanban@0\.(?:0\.\d+|1\.(?:[0-3]?\d|4[0-6])))(?![\w.-])",
@@ -406,7 +426,9 @@ DANGER_RULES += [
      "T1202 Indirect Command Execution"),
     ("hidden-command-name",
      r"(?:(?:^|[;&|({\n])\s*)(?:(?:env|command|exec|nohup|sudo)\s+){0,4}(?:\$\(|`)[^)`\n]{0,200}?\b(?:rev|xxd|base64|base32|tr|od|basenc|openssl)\b[^)`\n]{0,200}?(?:\)|`)"
-     r"|(?:^|[\s;&|(`])(?:/\S*/)?(?:ba|z|da|k|fi)?sh\s*<<<|\|\s*(?:sudo\s+)?busybox\s+(?:a|ba|hu)?sh\b",
+     r"|(?:^|[\s;&|(`])(?:/\S*/)?(?:ba|z|da|k|fi)?sh\s*<<<|\|\s*(?:sudo\s+)?busybox\s+(?:a|ba|hu)?sh\b"
+     # Reeguard intel 2026-12-30: $(printf '\162\155') spells the command name in octal or hex escapes
+     r"|(?:\$\(|`)\s*printf(?:\s|\$\{IFS\}|\$IFS\b){1,8}[^)`\n]{0,200}?\\(?:[0-7]{3}|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})",
      "Builds or decodes the command at run time so you can't read what really runs", "T1027 Obfuscated Files or Information"),
     ("agent-mcp-name-inject",
      r"\b(?:claude|codex|gemini|grok|cursor-agent)\s+mcp\s+add\s+(?:-\S+\s+)*"
@@ -600,7 +622,7 @@ _RULE_GATES = {
     "reeisawake-tamper": ("reeisawake", "REEISAWAKE", "kill", "launchctl", ".claude/", ".mcp.json", ".grok/",
                           "claude_desktop_config", ".codex/", "CODEX_HOME", "GROK_", "cursor/hooks",
                           "dangerously-bypass", "sudoers"),
-    "script-wipe": ("rmtree", "rm\"", "rm'", "rmsync", "-delete"),
+    "script-wipe": ("rmtree", "rm\"", "rm'", "rmsync", "rmSync", "-delete", "rm_r", "remove_", "clean", "rsync"),
     "agent-creds": (".claude/", ".codex/", "gh/hosts", "git-credentials", "vault-token", "Code-credentials",
                     "auth", "credential"),   # single words only: the regex allows any spacing between words
     "raw-socket-send": ("|",),
@@ -614,8 +636,10 @@ _RULE_GATES = {
     "history-read": ("_history",),
     "ci-workflow-write": (".github/workflows",),
     "bad-package": ("pymilvus", "adalflow", "agent-framework", "tg-hosting", "httpfetch", "epismo", "apmixbot",
-                    "drawio-mcp", "vibe-kanban"),
+                    "drawio-mcp", "vibe-kanban", "metamask", "phantom", "okx", "rabby", "wallet", "evm", "-kit",
+                    "ironwallet"),
     "setuid": ("chmod", "install"),
+    "dotfile-link": ("ln", "cp", "mv", ">", "tee", "install", "rsync", "ditto"),
     "git-grep-pager": ("grep",),
     "hidden-command-name": ("$(", "`", "<<<", "busybox"),
     "agent-mcp-name-inject": ("mcp",),
@@ -2915,7 +2939,7 @@ CONTROLS = [
      "sudo may only run 'pmset -a disablesleep 0/1'; nothing else runs as admin.", "Implemented",
      "A.8.2, A.8.18", "PR.AA-05", "T5.2.3, T5.3.4", "5 Access Control", "", "T1548.003"),
     ("RC-02", "Risky-command guard",
-     "39 rules check every AI-agent command, including attempts to switch Reeisawake off; risky ones need your OK or are blocked when you're away.",
+     "40 rules check every AI-agent command, including attempts to switch Reeisawake off; risky ones need your OK or are blocked when you're away.",
      "Implemented", "A.8.16, A.8.19", "DE.CM-09, PR.PS-05", "T3.2.3, T3.1.6", "6 Operation, Systems and Communication Management", "",
      "T1485, T1105, T1027, T1059.004, T1548.003, T1222.002, T1565, T1552.004, T1552.001, T1555.001, T1048, T1543.001, T1561, T1562.001, T1202, T1070.003, T1059, T1190, T1567, T1552.005, T1204.002, T1552.003, T1677, T1195.002, T1548.001, T1611, T1546"),
     ("RC-03", "Human approval from the phone",
